@@ -1,0 +1,486 @@
+### Foundations | The skeleton of a web page
+=== first | Your first web page | Blank Bug
+**HTML** describes "what is here": this is a heading, this is a paragraph. Looks are CSS's job, and behaviour is JavaScript's.
+
+```run
+<h1>My website</h1>
+<p>This is an <strong>important</strong> sentence.</p>
+```
+
+- Most elements have an opening `<p>` and a closing `</p>`, with the content in between.
+- `<h1>` to `<h6>` are six levels of heading. A page usually has only one `<h1>`.
+- Pressing Enter in the code does not start a new line. Wrap each paragraph in its own `<p>`.
+--- task
+Introduce yourself: one `<h1>` with your name and two `<p>` paragraphs, one of which uses `<strong>` to emphasise a word.
+--- start
+<h1></h1>
+--- sol
+<h1>Slink</h1>
+<p>I am learning to <strong>build web pages</strong>.</p>
+<p>My goal is to join a hackathon.</p>
+--- hints
+Tags come in pairs: <p>content</p>.
+Put <strong> inside <p>.
+--- tests
+Has one main heading ;; $$("h1").length === 1 && text("h1").length > 0
+Has two paragraphs ;; $$("p").filter(p => p.textContent.trim()).length >= 2
+Has an emphasised word ;; $$("p strong").some(s => s.textContent.trim())
+=== document | A complete page | Skeleton Bug
+A proper web page file always looks like this:
+
+```
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Name on the tab</title>
+</head>
+<body>
+  Everything you can see goes here
+</body>
+</html>
+```
+
+- `lang` lets screen readers use the right pronunciation.
+- Without `charset`, special characters may turn into gibberish.
+- Without `viewport`, text on phones is too small to read. **This line is forgotten most often.**
+--- task
+Write a complete page: the language is `en`, it has charset and viewport, the title is "My portfolio", and the body has an `<h1>`.
+--- start
+<!DOCTYPE html>
+<html>
+<head>
+</head>
+<body>
+</body>
+</html>
+--- sol
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My portfolio</title>
+</head>
+<body>
+  <h1>My portfolio</h1>
+</body>
+</html>
+--- hints
+lang goes in <html lang="en">.
+Both meta tags go in head and have no closing tag.
+--- tests
+Language ;; document.documentElement.lang ==> "en"
+Text encoding ;; document.characterSet === "UTF-8" && !!$("meta[charset]")
+Phone settings ;; ($("meta[name=viewport]")?.content ?? "").includes("width=device-width")
+Tab name ;; document.title ==> "My portfolio"
+Has a main heading ;; !!$("body h1")
+=== links | Linking to the world | Broken Link Bug
+```run
+<a href="https://developer.mozilla.org">MDN docs</a>
+<a href="#contact">Jump to contact</a>
+<h2 id="contact">Contact</h2>
+```
+
+- `href` can be a full address, `/about` on the same site, `#id` on the same page, or `mailto:address`.
+- To open a new tab, add `target="_blank"` together with `rel="noopener"`.
+- Link text should say where it goes. Do not write "click here".
+--- task
+Make a `<nav>` with three links: "About" jumps to `#about` on the same page; "GitHub" goes to `https://github.com` in a new tab; "Email me" is `mailto:hi@example.com`. The page needs a section whose id is `about`.
+--- start
+<nav>
+</nav>
+--- sol
+<nav>
+  <a href="#about">About</a>
+  <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>
+  <a href="mailto:hi@example.com">Email me</a>
+</nav>
+<section id="about">
+  <h2>About</h2>
+</section>
+--- hints
+href="#about" jumps to the element with id="about".
+New tab: target="_blank" rel="noopener"
+--- tests
+About link and its target ;; !!$('nav a[href="#about"]') && !!$("#about")
+GitHub opens a new tab ;; !!$('nav a[href^="https://github.com"][target="_blank"]')
+Has rel ;; ($('a[target="_blank"]').rel || "").includes("noopener")
+Email link ;; !!$('nav a[href="mailto:hi@example.com"]')
+Every link has text ;; $$("nav a").length === 3 && $$("nav a").every(a => a.textContent.trim())
+=== images | Pictures and descriptions | Blind Spot Boss
+```run
+<figure>
+  <img width="120" height="80" alt="A green snake"
+    src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'><rect width='3' height='2' fill='seagreen'/></svg>">
+  <figcaption>My mascot</figcaption>
+</figure>
+```
+
+- `alt` describes the picture in words. It shows when the picture fails to load, and people who cannot see rely on it.
+- For purely decorative pictures write `alt=""`, and screen readers skip them. **Never leave it out.**
+- With `width` and `height`, the page does not jump while pictures load.
+- `loading="lazy"` waits to load pictures far down until you scroll to them.
+--- task
+Make two pictures. The first goes in a `<figure>`: `src` is `team.jpg`, with a meaningful `alt`, width 300, height 200, lazy loading, and a `<figcaption>` below. The second is the decorative `wave.svg`. Make screen readers skip it.
+--- start
+<img src="team.jpg">
+<img src="wave.svg">
+--- sol
+<figure>
+  <img src="team.jpg" alt="Four team members at the hackathon" width="300" height="200" loading="lazy">
+  <figcaption>Our team</figcaption>
+</figure>
+<img src="wave.svg" alt="">
+--- hints
+figcaption goes inside figure.
+A decorative picture has alt="", not a missing alt.
+--- tests
+Picture has a description ;; ($('figure img[src="team.jpg"]')?.alt ?? "").trim().length > 3
+Has width and height ;; [attr('img[src="team.jpg"]', "width"), attr('img[src="team.jpg"]', "height")] ==> ["300", "200"]
+Lazy loading ;; attr('img[src="team.jpg"]', "loading") ==> "lazy"
+Has a caption ;; text("figure figcaption").length > 0
+Decorative alt is empty ;; attr('img[src="wave.svg"]', "alt") ==> ""
+### Tidying Up | Giving content meaning
+=== lists | Lists | Scattered Bug
+```run
+<ul><li>No order</li><li>Uses dots</li></ul>
+<ol><li>In order</li><li>Uses numbers</li></ol>
+<dl><dt>HTML</dt><dd>The skeleton of a page</dd></dl>
+```
+
+Lists can hold lists: put the inner `<ul>` **inside** an `<li>`, not between two of them.
+--- task
+Make an `<ol>` called "How to take part" with three steps: Sign up, Find a team, Build it. Under "Build it", add a `<ul>` listing "Frontend" and "Backend".
+--- start
+<h2>How to take part</h2>
+--- sol
+<h2>How to take part</h2>
+<ol>
+  <li>Sign up</li>
+  <li>Find a team</li>
+  <li>Build it
+    <ul>
+      <li>Frontend</li>
+      <li>Backend</li>
+    </ul>
+  </li>
+</ol>
+--- hints
+Write the three outer li first, then put the ul inside the third li, after its text.
+--- tests
+Three steps ;; $$("ol > li").length ==> 3
+In the right order ;; $$("ol > li").map(l => l.firstChild.textContent.trim()) ==> ["Sign up", "Find a team", "Build it"]
+Third step has a small list ;; $$("ol > li:nth-child(3) > ul > li").map(l => l.textContent.trim()) ==> ["Frontend", "Backend"]
+=== semantic | Every block has a name | Box Monster
+A page made only of `<div>` looks fine, but a machine cannot tell the menu from the article. Use **semantic tags**:
+
+| Tag | What goes in it |
+|---|---|
+| `<header>` | top of the page |
+| `<nav>` | navigation links |
+| `<main>` | main content, one per page |
+| `<article>` | content that makes sense on its own |
+| `<section>` | a part with a heading |
+| `<aside>` | extras |
+| `<footer>` | bottom of the page |
+
+Search engines, screen readers and your future self will thank you.
+--- task
+This blog is all divs. Change it to semantic tags: header, navigation, main content (with two articles, each with an `<h2>`) and footer. Leave no `<div>` behind.
+--- start
+<div class="top">
+  <h1>Slink's blog</h1>
+  <div class="menu"><a href="/">Home</a></div>
+</div>
+<div class="content">
+  <div class="post"><b>First post</b><p>I started learning HTML today.</p></div>
+  <div class="post"><b>Second post</b><p>So many tags.</p></div>
+</div>
+<div class="bottom">© Slink</div>
+--- sol
+<header>
+  <h1>Slink's blog</h1>
+  <nav><a href="/">Home</a></nav>
+</header>
+<main>
+  <article><h2>First post</h2><p>I started learning HTML today.</p></article>
+  <article><h2>Second post</h2><p>So many tags.</p></article>
+</main>
+<footer>© Slink</footer>
+--- hints
+top → header, menu → nav, content → main, post → article, bottom → footer.
+<b> only makes text bold. For headings use <h2>.
+--- tests
+Header has the title and navigation ;; !!$("header h1") && !!$("header nav a")
+Only one main ;; $$("main").length ==> 1
+Both articles have headings ;; $$("main article h2").map(h => h.textContent) ==> ["First post", "Second post"]
+Has a footer ;; text("footer") ==> "© Slink"
+No divs ;; $$("div").length ==> 0
+=== table | Data that lines up | Crooked Boss
+Use a table for data with rows and columns (never for page layout, which is CSS's job):
+
+```run
+<table>
+  <caption>Score</caption>
+  <thead><tr><th scope="col">Team</th><th scope="col">Score</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Snakes</th><td>92</td></tr>
+  </tbody>
+</table>
+```
+
+`<th>` is a heading cell, and `scope` says whether it covers a column (col) or a row (row). `colspan="2"` makes a cell span two columns.
+--- task
+Make a "Schedule" table: with a `<caption>`; a heading row with the columns "Time" and "Event"; two rows of data: `09:00 Check-in` and `10:00 Opening`; and a `<tfoot>` with one cell spanning two columns that says "Place: Taipei". Every heading needs `scope="col"`.
+--- start
+<table>
+</table>
+--- sol
+<table>
+  <caption>Schedule</caption>
+  <thead>
+    <tr><th scope="col">Time</th><th scope="col">Event</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>09:00</td><td>Check-in</td></tr>
+    <tr><td>10:00</td><td>Opening</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><td colspan="2">Place: Taipei</td></tr>
+  </tfoot>
+</table>
+--- hints
+The order is caption, thead, tbody, tfoot.
+Spanning two columns: <td colspan="2">
+--- tests
+Has a table name ;; text("table caption") ==> "Schedule"
+Heading cells ;; $$('thead th[scope="col"]').map(t => t.textContent.trim()) ==> ["Time", "Event"]
+Data ;; $$("tbody tr").map(r => [...r.cells].map(c => c.textContent.trim())) ==> [["09:00", "Check-in"], ["10:00", "Opening"]]
+Footer spans two columns ;; [$("tfoot tr").cells.length, $("tfoot tr").cells[0].colSpan, text("tfoot")] ==> [1, 2, "Place: Taipei"]
+### Form Hall | Listening to the user
+=== form | Fields with names | Nameless Bug
+```run
+<form>
+  <label for="nick">Nickname</label>
+  <input id="nick" name="nick">
+  <button>Send</button>
+</form>
+```
+
+- **Every field needs a `<label>`**: `for` matches the field's `id`, so clicking the text selects the field.
+- `name` is the key when the form is sent. Without it, the field is not sent.
+- `type` changes the phone keyboard and the checks: `email`, `tel`, `number`, `date`, `password`.
+- `placeholder` vanishes once you type, so it cannot replace a label.
+--- task
+Make a login form: email (type email, name `email`) and password (type password, name `password`), each with its label, plus a button that says "Log in".
+--- start
+<form>
+  Email <input>
+</form>
+--- sol
+<form>
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password">
+  <button>Log in</button>
+</form>
+--- hints
+The label's for and the input's id must be exactly the same.
+--- tests
+Email field ;; !!$('form input[type="email"][name="email"]')
+Password field ;; !!$('form input[type="password"][name="password"]')
+Both have labels ;; [label('[name="email"]'), label('[name="password"]')] ==> ["Email", "Password"]
+Has a login button ;; $$("form button").some(b => b.textContent.trim() === "Log in" && b.type === "submit")
+=== inputs | Multiple choice | Indecisive Bug
+```run
+<fieldset>
+  <legend>Drink</legend>
+  <label><input type="radio" name="drink" value="tea" checked> Tea</label>
+  <label><input type="radio" name="drink" value="coffee"> Coffee</label>
+</fieldset>
+<label><input type="checkbox" name="ice"> With ice</label>
+<label>Size <select name="size"><option value="m">Medium</option><option value="l">Large</option></select></label>
+<label>Note <textarea name="note" rows="2"></textarea></label>
+```
+
+Radio buttons with the same `name` form one group. Wrap a group in `<fieldset>`, and `<legend>` is the question.
+--- task
+Make a sign-up form: a radio group "Role" (name `role`, values `front`, `back`, `design`, with `front` selected, using fieldset and legend); a dropdown "T-shirt size" (name `size`, values S, M, L, default M); a checkbox "I agree to the rules" (name `agree`); a multi-line "About me" (name `bio`). Everything needs a label.
+--- start
+<form>
+</form>
+--- sol
+<form>
+  <fieldset>
+    <legend>Role</legend>
+    <label><input type="radio" name="role" value="front" checked> Frontend</label>
+    <label><input type="radio" name="role" value="back"> Backend</label>
+    <label><input type="radio" name="role" value="design"> Design</label>
+  </fieldset>
+  <label>T-shirt size
+    <select name="size">
+      <option>S</option>
+      <option selected>M</option>
+      <option>L</option>
+    </select>
+  </label>
+  <label><input type="checkbox" name="agree"> I agree to the rules</label>
+  <label>About me <textarea name="bio"></textarea></label>
+</form>
+--- hints
+Radio buttons use checked for the default, dropdowns use selected.
+If an <option> has no value, its value is the text inside.
+--- tests
+Role has three choices ;; $$('fieldset input[type="radio"][name="role"]').map(i => i.value) ==> ["front", "back", "design"]
+The question has a title ;; text("fieldset legend").includes("Role")
+Data sent by default ;; Object.fromEntries(new FormData($("form"))) ==> { role: "front", size: "M", bio: "" }
+Has the agree checkbox ;; $('input[name="agree"]').type ==> "checkbox"
+Everything has a label ;; $$("input, select, textarea").every(e => label(e))
+=== validation | The browser checks for you | Nonsense Input Boss
+With no code at all, HTML can block many mistakes:
+
+```run
+<form>
+  <label>Username <input name="id" required minlength="4" pattern="[a-z0-9]+" title="lowercase letters and numbers"></label>
+  <label>Age <input name="age" type="number" min="13" max="99"></label>
+  <button>Send</button>
+</form>
+```
+
+Press Send, and anything invalid stops with a message. This only helps the user. **The backend must check again**, because anyone can get around the browser.
+--- task
+Make a team sign-up form: team name `team`, required, 2 to 20 characters; size `size`, required, a number from 1 to 5; email `email`, required, in email format; code `code`, optional, but if filled in it must be 3 capital letters. Everything needs a label, plus a submit button.
+--- start
+<form>
+  <label>Team name <input name="team"></label>
+</form>
+--- sol
+<form>
+  <label>Team name <input name="team" required minlength="2" maxlength="20"></label>
+  <label>Size <input name="size" type="number" min="1" max="5" required></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Code <input name="code" pattern="[A-Z]{3}" title="three capital letters"></label>
+  <button>Sign up</button>
+</form>
+--- hints
+Three capital letters: pattern="[A-Z]{3}".
+Use min and max for number ranges, minlength and maxlength for text length.
+--- tests
+Empty cannot be sent ;; $("form").checkValidity() ==> false
+A correct one can be sent ;; (await type('[name="team"]', "Snakes"), await type('[name="size"]', "3"), await type('[name="email"]', "a@b.co"), $("form").checkValidity()) ==> true
+Size 6 is refused ;; (await type('[name="size"]', "6"), $('[name="size"]').checkValidity()) ==> false
+Email format ;; (await type('[name="email"]', "abc"), $('[name="email"]').checkValidity()) ==> false
+Team name length ;; [$('[name="team"]').minLength, $('[name="team"]').maxLength] ==> [2, 20]
+Code format ;; [await type('[name="code"]', "ab"), $('[name="code"]').checkValidity(), await type('[name="code"]', "ABC"), $('[name="code"]').checkValidity()].filter(x => x !== undefined) ==> [false, true]
+All have labels and a button ;; $$("input").every(e => label(e)) && !!$("form button")
+### Finishing | Web pages for everyone
+=== a11y | Works with your eyes closed | Next Door Bug
+Some people use a screen reader, others only a keyboard. The key points:
+
+- For things you can press, use `<button>`, not `<div onclick>`: a keyboard cannot reach that.
+- For buttons with only an icon, describe them with `aria-label`.
+- Do not skip heading levels: after `<h1>` comes `<h2>`, not `<h4>`.
+- Add `role="status"` to messages that update by themselves, and screen readers read them out.
+- Add `aria-hidden="true"` to decorative SVGs.
+
+```run
+<button aria-label="Close">×</button>
+<details><summary>Common questions</summary><p>This opens without any code.</p></details>
+```
+--- task
+Fix this page: the close button must be a real `<button>` read out as "Close"; headings must not skip levels; the save message must be read out; the search field needs a label (aria-label is fine, read as "Search"); the decorative svg must be skipped.
+--- start
+<h1>Settings</h1>
+<div class="close">×</div>
+<h4>Profile</h4>
+<input type="search" placeholder="Search">
+<svg width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>
+<p id="msg">Saved</p>
+--- sol
+<h1>Settings</h1>
+<button class="close" aria-label="Close">×</button>
+<h2>Profile</h2>
+<input type="search" placeholder="Search" aria-label="Search">
+<svg width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8"/></svg>
+<p id="msg" role="status">Saved</p>
+--- hints
+To a screen reader × is a "times sign", so it needs aria-label="Close".
+The level below h1 is h2.
+--- tests
+A real button ;; $(".close").tagName ==> "BUTTON"
+Read out as Close ;; attr(".close", "aria-label") ==> "Close"
+No skipped headings ;; $$("h1,h2,h3,h4,h5,h6").map(h => h.tagName) ==> ["H1", "H2"]
+Search field has a label ;; label('input[type="search"]') ==> "Search"
+Decoration is skipped ;; attr("svg", "aria-hidden") ==> "true"
+Message is read out ;; attr("#msg", "role") ==> "status"
+=== final | Hackathon event page | Skeleton Grand Boss
+Use everything to make a sign-up page that really works. Write the big blocks first, then fill in the details.
+--- task
+Make a complete page:
+1. The full skeleton: `lang`, charset, viewport, `<title>`, and also `<meta name="description">`.
+2. A `<header>` with `<h1>` and `<nav>`. The navigation has at least two `#` links, each leading to a section that really exists.
+3. A `<main>` with at least two `<section>`s, each with an `<h2>`.
+4. A schedule `<table>` with a caption and `<th scope>`.
+5. A sign-up `<form>`: at least three labelled fields, two or more required, and a button.
+6. A `<footer>`. No skipped heading levels.
+--- start
+<!DOCTYPE html>
+<html>
+<head>
+</head>
+<body>
+</body>
+</html>
+--- sol
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Year of the Snake Hackathon</title>
+  <meta name="description" content="48 hours to build your first project.">
+</head>
+<body>
+  <header>
+    <h1>Year of the Snake Hackathon</h1>
+    <nav>
+      <a href="#schedule">Schedule</a>
+      <a href="#signup">Sign up</a>
+    </nav>
+  </header>
+  <main>
+    <section id="schedule">
+      <h2>Schedule</h2>
+      <table>
+        <caption>Day one</caption>
+        <tr><th scope="col">Time</th><th scope="col">Event</th></tr>
+        <tr><td>09:00</td><td>Check-in</td></tr>
+      </table>
+    </section>
+    <section id="signup">
+      <h2>Sign up</h2>
+      <form>
+        <label>Name <input name="name" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label>Your idea <textarea name="idea"></textarea></label>
+        <button>Send</button>
+      </form>
+    </section>
+  </main>
+  <footer>Hosted by the Snakes</footer>
+</body>
+</html>
+--- hints
+Write the skeleton and header, main, footer first, then run it once to see how many checks pass.
+The navigation's href="#schedule" must match some id="schedule".
+--- tests
+Skeleton is complete ;; !!document.documentElement.lang && !!$("meta[charset]") && !!$("meta[name=viewport]") && document.title.length > 0
+Has a page description ;; ($('meta[name="description"]')?.content ?? "").length > 5
+Navigation links work ;; $$('header nav a[href^="#"]').length >= 2 && $$('header nav a[href^="#"]').every(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+Every section has a heading ;; $$("main section").length >= 2 && $$("main section").every(s => s.querySelector("h2"))
+Schedule table ;; !!$("table caption") && $$("table th[scope]").length >= 2
+Sign-up form ;; $$("form input, form select, form textarea").length >= 3 && $$("form input, form select, form textarea").every(e => label(e)) && $$("form [required]").length >= 2 && !!$("form button")
+Has a footer, no skipped headings ;; !!$("footer") && $$("h1").length === 1 && $$("h1,h2,h3,h4,h5,h6").map(h => +h.tagName[1]).every((n, i, a) => i === 0 ? n === 1 : n <= a[i - 1] + 1)

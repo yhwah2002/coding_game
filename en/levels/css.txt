@@ -1,0 +1,476 @@
+### The Dye House | Choosing the right things, giving them colour
+=== first | A change of clothes | Dusty Bug
+**CSS** decides what a page looks like. A rule is "who { property: value; }":
+
+```run
+h1 { color: tomato; }
+.note { background: gold; padding: 12px; }
+#main { font-size: 20px; }
+```
+
+- `h1` selects a tag, `.note` a class, `#main` an id.
+- Day to day you mostly use a **class**, because it can be reused.
+- Every property ends with a semicolon.
+--- files
+@@ index.html
+<h1>Coffee shop</h1>
+<p class="note">Closed today</p>
+<p>Welcome</p>
+--- task
+Make the text of the heading `h1` `rebeccapurple`; give `.note` the background `gold` and padding `12px`; make every paragraph `p` `18px` in size.
+--- start
+h1 {
+}
+--- sol
+h1 { color: rebeccapurple; }
+.note { background: gold; padding: 12px; }
+p { font-size: 18px; }
+--- hints
+A class starts with a dot: .note
+--- tests
+Heading colour ;; css("h1", "color") === rgb("rebeccapurple")
+Note background ;; css(".note", "background-color") === rgb("gold")
+Note padding ;; css(".note", "padding-left") ==> "12px"
+Paragraph size ;; $$("p").map(p => css(p, "font-size")) ==> ["18px", "18px"]
+=== selectors | Precise aim | Scattershot Bug
+| Write | Selects |
+|---|---|
+| `.card p` | p inside card (at any depth) |
+| `.card > p` | direct children of card |
+| `a:hover` | when the mouse is over it |
+| `li:nth-child(even)` | the even ones |
+| `input[type="email"]` | those with this attribute |
+| `.btn.primary` | those with both classes |
+
+When two rules fight over the same property, **the more specific one wins**: id > class > tag. If they are equal, the later one wins. Avoid `!important`, because it makes later changes harder.
+--- files
+@@ index.html
+<ul class="menu"><li>Tea <a href="#">Buy</a></li><li>Coffee <a href="#">Buy</a></li><li>Juice <a href="#">Buy</a></li><li>Water <a href="#">Buy</a></li></ul>
+<a href="#">Another link</a>
+<button class="btn">Cancel</button> <button class="btn primary">Send</button>
+--- task
+Even `li`s in `.menu` get the background `beige`. Only links inside `.menu` turn `seagreen` with no underline. The button with both `btn` and `primary` gets the background `seagreen` and `white` text.
+--- start
+li { background: beige; }
+a { color: seagreen; }
+--- sol
+.menu li:nth-child(even) { background: beige; }
+.menu a { color: seagreen; text-decoration: none; }
+.btn.primary { background: seagreen; color: white; }
+--- hints
+Even ones: li:nth-child(even)
+.btn.primary has no space. With a space it means "primary inside btn".
+--- tests
+Only even ones have a background ;; $$(".menu li").map(l => css(l, "background-color") === rgb("beige")) ==> [false, true, false, true]
+Menu links ;; $$(".menu a").every(a => css(a, "color") === rgb("seagreen") && css(a, "text-decoration-line") === "none")
+Links outside are not affected ;; css("body > a", "color") === rgb("seagreen") ==> false
+Primary button ;; css(".primary", "background-color") === rgb("seagreen") && css(".primary", "color") === rgb("white")
+Cancel button is unchanged ;; css(".btn:not(.primary)", "background-color") === rgb("seagreen") ==> false
+=== box | Everything is a box | Swelling Bug
+Every element is a box. From inside to outside: **content → padding → border → margin**.
+
+```run
+.box {
+  box-sizing: border-box;   /* width includes padding and border */
+  width: 200px;
+  padding: 16px;
+  border: 2px solid teal;
+  margin: 20px auto;        /* 20 top and bottom, auto sides = centred */
+}
+```
+
+By default `width` only covers the content, so adding padding makes it wider and breaks the layout. That is why everyone starts with:
+
+```
+* { box-sizing: border-box; }
+```
+--- files
+@@ index.html
+<style>body{margin:0}</style>
+<div class="card"><h2>Tea</h2><p>Light and sweet</p></div>
+<div class="card box">Second card</div>
+--- task
+`.card`: actual width exactly 240px (including padding and border), padding 20px, border 1px solid `silver`, rounded corners 12px, centred horizontally, margin 16px above and below.
+--- start
+.card {
+  width: 240px;
+  padding: 20px;
+}
+--- sol
+* { box-sizing: border-box; }
+.card {
+  width: 240px;
+  padding: 20px;
+  border: 1px solid silver;
+  border-radius: 12px;
+  margin: 16px auto;
+}
+--- hints
+box-sizing: border-box; makes 240 include padding and border.
+margin: 16px auto; the auto on the sides centres it.
+--- tests
+Actual width is 240 ;; rect(".card").width ==> 240
+Padding ;; css(".card", "padding-top") ==> "20px"
+Border ;; [css(".card", "border-top-width"), css(".card", "border-top-style"), css(".card", "border-top-color") === rgb("silver")] ==> ["1px", "solid", true]
+Rounded corners ;; css(".card", "border-top-left-radius") ==> "12px"
+Centred ;; Math.abs(rect(".card").left + rect(".card").width / 2 - document.documentElement.clientWidth / 2) <= 1
+Margin above and below ;; css(".card", "margin-top") ==> "16px"
+=== type | Text that is easy to read | Tiny Text Boss
+On a page full of text, a few numbers decide how readable it is:
+
+- Body text at least `16px`, line height `1.6` to `1.8` (no unit).
+- Lines should not be too long: `max-width: 65ch` (ch is about one character wide).
+- `rem` means "times the page's base size", so it grows when users enlarge the text.
+- Colours need enough contrast. Pale grey on white is hard to read.
+
+Use CSS **variables** to keep colours in one place:
+
+```run
+:root { --brand: #0f766e; --ink: #1c1917; }
+h1 { color: var(--brand); }
+body { color: var(--ink); line-height: 1.7; }
+```
+--- files
+@@ index.html
+<article><h1>Why learn to code</h1><p class="lead">Because you want to make something of your own and see it move on someone else's phone.</p><p>It is hard at first, and then you get used to it. Write a little every day, and in three months you will look back and surprise yourself.</p></article>
+--- task
+Define `--brand` (`#b45309`) in `:root`. `article` has a maximum width of `65ch` and line height `1.7`. `h1` uses `var(--brand)`, size `2.5rem`, line height `1.2`. `.lead` has size `1.25rem`.
+--- start
+article {
+}
+--- sol
+:root { --brand: #b45309; }
+article { max-width: 65ch; line-height: 1.7; }
+h1 { color: var(--brand); font-size: 2.5rem; line-height: 1.2; }
+.lead { font-size: 1.25rem; }
+--- hints
+Variable names start with two dashes: --brand. Use it with var(--brand).
+Line height takes no unit: line-height: 1.7;
+--- tests
+Variable is defined ;; css(":root", "--brand").trim() ==> "#b45309"
+Heading uses the brand colour ;; css("h1", "color") === rgb("#b45309") && /var\(\s*--brand/.test(SRC)
+Heading is 2.5rem ;; css("h1", "font-size") ==> "40px"
+Lead is 1.25rem ;; css(".lead", "font-size") ==> "20px"
+Line height is 1.7 ;; css("article p:last-child", "line-height") ==> "27.2px"
+Width is limited ;; /max-width:\s*65ch/.test(SRC)
+### Layout | Putting things in the right place
+=== flex | Standing in line | Squashed Bug
+`display: flex` lines up the children in a row, and it is very handy:
+
+```run
+.row {
+  display: flex;
+  justify-content: space-between;  /* main axis: how to spread left to right */
+  align-items: center;             /* cross axis: how to align top to bottom */
+  gap: 12px;                       /* space between */
+}
+.grow { flex: 1; }                 /* take up the remaining space */
+```
+
+- `flex-direction: column` makes it vertical, and the two axes swap too.
+- `flex-wrap: wrap` moves things to a new line when they do not fit.
+- To push one item to the far right: `margin-left: auto`.
+--- files
+@@ index.html
+<style>body{margin:0;width:600px}.logo{height:40px;width:80px;background:teal}</style>
+<header class="bar"><div class="logo"></div><a href="#">Home</a><a href="#">Work</a><button class="login">Log in</button></header>
+--- task
+Turn `.bar` into a navigation bar: in a row, centred vertically, `16px` apart, padding `12px`, with the "Log in" button pushed to the far right.
+--- start
+.bar {
+}
+--- sol
+.bar { display: flex; align-items: center; gap: 16px; padding: 12px; }
+.login { margin-left: auto; }
+--- hints
+Centring vertically is align-items: center.
+.login { margin-left: auto; } takes up all the space on its left.
+--- tests
+In a row ;; css(".bar", "display") ==> "flex"
+Centred vertically ;; $$(".bar > *").every(e => Math.abs(rect(e).top + rect(e).height / 2 - (rect(".bar").top + rect(".bar").height / 2)) <= 1)
+16px apart ;; Math.round(rect(".bar a").left - rect(".logo").right) ==> 16
+Log in is on the far right ;; Math.round(rect(".bar").right - rect(".login").right) ==> 12
+=== grid | The chessboard | Misplaced Bug
+For rows and columns, use `grid`:
+
+```run
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);   /* three equal columns */
+  gap: 16px;
+}
+```
+
+`fr` is "one share of the remaining space". The most useful line decides by itself how many columns fit:
+
+```
+grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+```
+
+To make a cell span columns: `grid-column: span 2;`.
+--- files
+@@ index.html
+<style>body{margin:0}.item{background:khaki;height:60px}</style>
+<div class="gallery"><div class="item big">1</div><div class="item">2</div><div class="item">3</div><div class="item">4</div><div class="item">5</div></div>
+--- task
+Use grid for `.gallery`: columns at least `180px` wide, as many as fit, sharing the width equally, `20px` apart. `.big` spans two columns.
+--- start
+.gallery {
+  display: grid;
+}
+--- sol
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+.big { grid-column: span 2; }
+--- hints
+repeat(auto-fill, minmax(180px, 1fr))
+--- tests
+4 columns at width 800 ;; (await width(800), css(".gallery", "grid-template-columns").split(" ").length) ==> 4
+2 columns at width 400 ;; (await width(400), css(".gallery", "grid-template-columns").split(" ").length) ==> 2
+Gaps ;; css(".gallery", "column-gap") ==> "20px"
+First cell spans two columns ;; (await width(800), Math.round(rect(".big").width - rect(".item:nth-child(2)").width * 2)) ==> 20
+=== position | Floating up | Floating Bug
+| `position` | Effect |
+|---|---|
+| `relative` | stays put, but becomes the reference for its children |
+| `absolute` | leaves the layout, aligned to the nearest positioned ancestor |
+| `fixed` | pinned to the screen |
+| `sticky` | sticks when scrolled to the top |
+
+```run
+.card { position: relative; width: 200px; height: 80px; background: beige; }
+.badge { position: absolute; top: 8px; right: 8px; background: tomato; color: white; }
+```
+
+When things overlap, the larger `z-index` is on top. It only works on positioned elements.
+--- files
+@@ index.html
+<style>body{margin:0}.card{margin:30px;width:200px;height:120px;background:beige}.badge{background:tomato;color:white}</style>
+<header class="top">Menu</header>
+<div class="card"><span class="badge">New</span>Product</div>
+<button class="help">?</button><div style="height:1500px"></div>
+--- task
+Put `.badge` in the top right corner of `.card`, `8px` from the top and right. `.top` sticks to the top when scrolling (background `white`). `.help` is always fixed in the bottom right corner of the screen, `20px` from the right and bottom.
+--- start
+.badge {
+  position: absolute;
+}
+--- sol
+.card { position: relative; }
+.badge { position: absolute; top: 8px; right: 8px; }
+.top { position: sticky; top: 0; background: white; z-index: 1; }
+.help { position: fixed; right: 20px; bottom: 20px; }
+--- hints
+.card needs position: relative so the badge aligns to it. Otherwise it goes to the corner of the whole page.
+sticky only works together with top: 0.
+--- tests
+Badge is at the card's top right ;; [Math.round(rect(".badge").top - rect(".card").top), Math.round(rect(".card").right - rect(".badge").right)] ==> [8, 8]
+Menu sticks ;; (scrollTo(0, 500), await wait(60), Math.round(rect(".top").top)) ==> 0
+Help button is fixed at bottom right ;; [Math.round(document.documentElement.clientWidth - rect(".help").right), Math.round(innerHeight - rect(".help").bottom)] ==> [20, 20]
+=== responsive | Good on phones too | Shape-Shifting Boss
+**Write the phone version first, then add styles for wide screens with a media query**:
+
+```run
+.layout { display: grid; gap: 16px; }
+@media (min-width: 700px) {
+  .layout { grid-template-columns: 200px 1fr; }
+}
+```
+
+- `clamp(min, ideal, max)`: the size scales with the screen, for example `clamp(28px, 5vw, 56px)`.
+- Give pictures `max-width: 100%`, so they never overflow.
+- Anything a finger presses should be at least 44px high.
+--- files
+@@ index.html
+<style>*{box-sizing:border-box}body{margin:0}</style>
+<h1>Portfolio</h1><div class="layout"><aside class="side">Menu</aside><main>Content<br><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'><rect width='900' height='300' fill='teal'/></svg>" alt=""></main></div><button class="cta">Sign up</button>
+--- task
+`.layout`: stacked on phones; from 700px up, two columns, the left fixed at `200px` and the right taking the rest. The `h1` size uses `clamp`: min `28px`, ideal `6vw`, max `48px`. Pictures stay inside their container. `.cta` is at least 44px high, full width on phones, and back to automatic width from 700px up.
+--- start
+.layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+}
+--- sol
+.layout { display: grid; }
+.layout > * { min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 48px); }
+img { max-width: 100%; }
+.cta { min-height: 44px; width: 100%; }
+@media (min-width: 700px) {
+  .layout { grid-template-columns: 200px 1fr; }
+  .cta { width: auto; }
+}
+--- hints
+Phone styles go outside, wide screen styles go inside @media (min-width: 700px).
+Pictures: img { max-width: 100%; }. If a grid child gets stretched, add min-width: 0.
+--- tests
+Stacked on phones ;; (await width(360), rect("main").top >= rect(".side").bottom - 1) ==> true
+No sideways scrolling on phones ;; (await width(360), document.documentElement.scrollWidth <= 360) ==> true
+Phone heading is 28px ;; (await width(360), css("h1", "font-size")) ==> "28px"
+Phone button is full width and tall enough ;; (await width(360), [Math.round(rect(".cta").width), rect(".cta").height >= 44]) ==> [360, true]
+Two columns on desktop ;; (await width(1000), [Math.round(rect(".side").width), rect("main").top === rect(".side").top]) ==> [200, true]
+Desktop heading is 48px ;; (await width(1000), css("h1", "font-size")) ==> "48px"
+Desktop button has automatic width ;; (await width(1000), rect(".cta").width < 200) ==> true
+### The Effects Room | Making it move
+=== states | Buttons that respond | Wooden Bug
+A good button answers you:
+
+```run
+button { background: teal; color: white; transition: background .2s, transform .2s; }
+button:hover { background: darkslategray; }
+button:active { transform: scale(.96); }
+button:focus-visible { outline: 3px solid orange; outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+```
+
+- `transition` makes a change happen gradually.
+- Keyboard users rely on the **focus outline** to know where they are. Do not just write `outline: none`.
+- Animate only `transform` and `opacity` where you can. They are the smoothest.
+--- files
+@@ index.html
+<button class="btn">Sign up</button> <button class="btn" disabled>Full</button>
+--- task
+`.btn`: background `darkgreen`, `white` text, and `transform` changes take 0.2 seconds. On hover it moves up `2px`. On keyboard focus it has a 3px solid outline (any colour). When disabled, opacity is `0.5` and hovering does not move it.
+--- start
+.btn {
+  background: darkgreen;
+  color: white;
+}
+--- sol
+.btn { background: darkgreen; color: white; transition: transform .2s; }
+.btn:not(:disabled):hover { transform: translateY(-2px); }
+.btn:focus-visible { outline: 3px solid orange; }
+.btn:disabled { opacity: .5; }
+--- hints
+Move up: transform: translateY(-2px);
+Do not move when disabled: .btn:not(:disabled):hover
+--- tests
+0.2 second transition ;; css(".btn", "transition-duration").includes("0.2s") && /transform|all/.test(css(".btn", "transition-property"))
+Moves up on hover ;; /:hover[^{}]*\{[^}]*translate(Y|3d)?\([^)]*-2px/.test(SRC)
+Keyboard outline ;; /:focus-visible[^{}]*\{[^}]*outline:[^;}]*3px/.test(SRC)
+Faded when disabled ;; css(".btn[disabled]", "opacity") ==> "0.5"
+Does not move when disabled ;; /:not\(\s*(:disabled|\[disabled\])\s*\)|:enabled|:disabled[^{}]*\{[^}]*(transform:\s*none|pointer-events:\s*none)/.test(SRC)
+=== animation | Moves by itself | Jittery Bug
+```run
+@keyframes pop {
+  from { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.15); }
+  to   { transform: scale(1); opacity: 1; }
+}
+h1 { animation: pop .5s ease-out both; }
+```
+
+`animation: name duration timing delay count fill`. Use `infinite` to go on forever. `both` keeps the look of the first and last frames.
+
+Animations make some people dizzy, and they turn motion off in their system. Respect that:
+
+```
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+```
+--- files
+@@ index.html
+<div class="spinner" role="status" aria-label="Loading"></div>
+--- task
+Make a loading spinner `.spinner`: a 40px square, `border-radius: 50%`, border `4px` with a different colour on top. Use `@keyframes spin` to rotate forever, one turn per second at constant speed (`linear`). Stop it when the user prefers reduced motion.
+--- start
+.spinner {
+  width: 40px;
+  height: 40px;
+}
+--- sol
+.spinner {
+  box-sizing: border-box; width: 40px; height: 40px;
+  border: 4px solid lightgray; border-top-color: teal; border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+--- hints
+@keyframes spin { to { transform: rotate(360deg); } } Only the end is needed.
+Write the border on all four sides, then change one with border-top-color.
+--- tests
+It is round ;; css(".spinner", "border-top-left-radius") ==> "50%"
+Top border is a different colour ;; css(".spinner", "border-top-color") !== css(".spinner", "border-left-color") && css(".spinner", "border-top-width") === "4px"
+Animation settings ;; [css(".spinner", "animation-name"), css(".spinner", "animation-duration"), css(".spinner", "animation-timing-function"), css(".spinner", "animation-iteration-count")] ==> ["spin", "1s", "linear", "infinite"]
+It rotates ;; /@keyframes\s+spin[\s\S]*rotate\(\s*(360deg|1turn)/.test(SRC)
+Respects reduced motion ;; /prefers-reduced-motion:\s*reduce/.test(SRC)
+=== pseudo | Out of thin air | Phantom Bug
+`::before` and `::after` add decoration without changing the HTML:
+
+```run
+h1::before { content: ""; display: inline-block; width: 12px; height: 12px; background: tomato; margin-right: 8px; }
+```
+
+`content` is required, or nothing appears. Do not put important text here: it cannot be copied or searched.
+
+`:has()` can "choose the parent by its children": `.card:has(img)` is a card with a picture.
+--- files
+@@ index.html
+<style>body{margin:20px}</style>
+<label class="field"><input required> Name</label>
+<label class="field"><input> Nickname</label>
+<h2 class="title">Latest news</h2>
+--- task
+Add a line under `.title` with `::after`: `40px` wide, `4px` high, `orange`, on its own line (`display: block`). Use `:has()` so that a `.field` **containing a required input** gets a `*` in front with `::before`, coloured `crimson`.
+--- start
+.title::after {
+  width: 40px;
+}
+--- sol
+.title::after { content: ""; display: block; width: 40px; height: 4px; background: orange; }
+.field:has(input:required)::before { content: "*"; color: crimson; }
+--- hints
+The decorative line can have an empty content: content: "";
+.field:has(input:required)::before
+--- tests
+Line under the title ;; [css(".title", "width", "::after"), css(".title", "height", "::after"), css(".title", "display", "::after")] ==> ["40px", "4px", "block"]
+Line colour ;; css(".title", "background-color", "::after") === rgb("orange") && css(".title", "content", "::after") !== "none"
+Required has a star ;; css(".field:nth-of-type(1)", "content", "::before") ==> "\"*\""
+Star colour ;; css(".field:nth-of-type(1)", "color", "::before") === rgb("crimson")
+Optional has none ;; css(".field:nth-of-type(2)", "content", "::before") ==> "none"
+=== final | Pricing page | Fashion Grand Boss
+Every startup site has a pricing page. Do the phone version first, then wide screens, then the details.
+--- files
+@@ index.html
+<main class="page">
+<h1>Choose a plan</h1>
+<div class="plans">
+<section class="plan"><h2>Starter</h2><p class="price">$0</p><button>Start</button></section>
+<section class="plan featured"><h2>Team</h2><p class="price">$9</p><button>Start</button></section>
+<section class="plan"><h2>Business</h2><p class="price">$29</p><button>Contact us and we will show you around</button></section>
+</div></main>
+--- task
+1. Define `--brand` and `--surface` in `:root` and really use them. In dark mode (`prefers-color-scheme: dark`), change `--surface`.
+2. `.page` is at most `960px` wide and centred, with padding on the sides.
+3. `.plans`: one column on phones, three equal columns from `720px` up, `24px` apart.
+4. `.plan` has padding, rounded corners and the `--surface` background. Its contents are stacked, and **the buttons of all three cards line up at the bottom**.
+5. `.featured` has a 2px border in the `--brand` colour and shows "Most popular" with `::before`.
+6. Buttons are at least `44px` high and have a `:focus-visible` style.
+--- start
+:root {
+}
+--- sol
+:root { --brand: #0f766e; --surface: #f5f5f4; }
+@media (prefers-color-scheme: dark) { :root { --surface: #292524; } }
+* { box-sizing: border-box; }
+.page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+.plans { display: grid; gap: 24px; }
+.plan { display: flex; flex-direction: column; padding: 24px; border-radius: 16px; background: var(--surface); }
+.featured { border: 2px solid var(--brand); }
+.featured::before { content: "Most popular"; color: var(--brand); }
+.plan button { min-height: 44px; margin-top: auto; }
+.plan button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+@media (min-width: 720px) { .plans { grid-template-columns: repeat(3, 1fr); } }
+--- hints
+Use flex-direction: column on the card, and margin-top: auto on the button sticks it to the bottom.
+For dark mode just redefine the variables inside @media. Nothing else needs to change.
+Phones are one column by default. Only add repeat(3, 1fr) for wide screens.
+--- tests
+Variables are defined and used ;; !!css(":root", "--brand").trim() && !!css(":root", "--surface").trim() && /var\(--brand/.test(SRC) && /var\(--surface/.test(SRC)
+Has a dark mode ;; /prefers-color-scheme:\s*dark[\s\S]*--surface/.test(SRC)
+One column on phones, no sideways scrolling ;; (await width(360), [css(".plans", "grid-template-columns").split(" ").length, document.documentElement.scrollWidth <= 360]) ==> [1, true]
+Three equal columns on desktop ;; (await width(1100), new Set($$(".plan").map(p => Math.round(rect(p).width))).size === 1 && rect(".plan").top === rect(".plan:last-child").top) ==> true
+At most 960 wide and centred ;; (await width(1200), [Math.round(rect(".page").width), Math.abs(rect(".page").left + 480 - document.documentElement.clientWidth / 2) <= 1]) ==> [960, true]
+Buttons line up at the bottom ;; (await width(1100), new Set($$(".plan").map(p => Math.round(rect(p).bottom - rect(p.querySelector("button")).bottom - parseFloat(css(p, "border-bottom-width"))))).size === 1 && $$(".plan button").every(b => Math.abs(rect(b).bottom - rect(".featured button").bottom) <= 2.5)) ==> true
+Popular badge ;; css(".featured", "content", "::before").includes("Most popular") && css(".featured", "border-top-width") === "2px"
+Buttons are big enough, with a focus style ;; $$("button").every(b => rect(b).height >= 44) && /:focus-visible/.test(SRC)

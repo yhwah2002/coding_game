@@ -1,0 +1,704 @@
+### The Café | The basics of Java
+=== start | Everything lives in a class | Coffee Bean Bug
+**Java** is used in large business systems, banks and Android. Write it once, and it runs wherever there is a Java virtual machine.
+
+```run
+public class Main {
+    public static void main(String[] args) {
+        String name = "Slink";
+        int level = 1;
+        double hp = 72.5;
+        level += 1;
+        System.out.println(name + " reached level " + level);
+        System.out.printf("%.1f HP left%n", hp);
+    }
+}
+```
+
+- A program starts at `main`, and everything is written inside a class.
+- Variables need a type. For local variables `var` lets Java work it out.
+- **Compare strings with `.equals()`**. `==` asks "is it the very same object?", which is the most common beginner trap.
+--- task
+Declare `int slices = 50, people = 8`, print `6 each, 2 left`, and on the next line the average to two decimals, `Average 6.25`. Calculate the numbers.
+--- start
+public class Main {
+    public static void main(String[] args) {
+        int slices = 50, people = 8;
+
+    }
+}
+--- sol
+public class Main {
+    public static void main(String[] args) {
+        int slices = 50, people = 8;
+        System.out.println(slices / people + " each, " + slices % people + " left");
+        System.out.printf("Average %.2f%n", (double) slices / people);
+    }
+}
+--- hints
+Convert before dividing: (double) slices / people
+--- tests
+First line ;; js: LINES[0] ==> "6 each, 2 left"
+Second line ;; js: LINES[1] ==> "Average 6.25"
+Answers are not typed in ;; js: !/6\.25|6 each/.test(SRC)
+=== methods | Methods that do things | Milk Foam Bug
+```run
+public class Main {
+    static String grade(int score) {
+        if (score >= 90) return "Great";
+        return score >= 60 ? "Pass" : "Try again";
+    }
+    static int sum(int[] nums) {
+        int total = 0;
+        for (int n : nums) total += n;
+        return total;
+    }
+    public static void main(String[] args) {
+        System.out.println(grade(95) + sum(new int[]{1, 2, 3}));
+        String day = "sat";
+        String kind = switch (day) {
+            case "sat", "sun" -> "weekend";
+            default -> "weekday";
+        };
+        System.out.println(kind);
+    }
+}
+```
+
+A `static` method needs no object. Call it directly as `Main.sum(...)`.
+--- task
+Write three static methods: `int max(int[] a)` (all may be negative); `boolean isPalindrome(String s)`, ignoring case and spaces (use `toLowerCase()`, `replace(" ", "")`, `charAt(i)`, `length()`); `int days(int month)`, which uses a switch expression to return the days in a normal year, or 0 for an impossible month.
+--- start
+public class Main {
+    static int max(int[] a) {
+        return 0;
+    }
+
+    public static void main(String[] args) {
+    }
+}
+--- sol
+public class Main {
+    static int max(int[] a) {
+        int best = a[0];
+        for (int x : a) {
+            if (x > best) best = x;
+        }
+        return best;
+    }
+    static boolean isPalindrome(String s) {
+        String t = s.toLowerCase().replace(" ", "");
+        for (int i = 0; i < t.length() / 2; i++) {
+            if (t.charAt(i) != t.charAt(t.length() - 1 - i)) return false;
+        }
+        return true;
+    }
+    static int days(int month) {
+        return switch (month) {
+            case 2 -> 28;
+            case 4, 6, 9, 11 -> 30;
+            case 1, 3, 5, 7, 8, 10, 12 -> 31;
+            default -> 0;
+        };
+    }
+
+    public static void main(String[] args) {
+        System.out.println(isPalindrome("Never odd or even"));
+    }
+}
+--- hints
+Compare number i with number i from the end: t.length() - 1 - i.
+--- tests
+Largest value ;; Main.max(new int[]{-5, -2, -9}) ==> -2
+Is a palindrome ;; Main.isPalindrome("Never odd or even") ==> true
+Is not a palindrome ;; Main.isPalindrome("hello") ==> false
+Days per month ;; Main.days(2) + Main.days(4) + Main.days(12) + Main.days(13) ==> 89
+=== collections | List and Map | Storage Bug
+```run
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> names = new ArrayList<>();
+        names.add("Bob");
+        names.add("Amy");
+        Collections.sort(names);
+        System.out.println(names + " " + names.size() + " " + names.get(0));
+
+        Map<String, Integer> stock = new HashMap<>();
+        stock.put("tea", 3);
+        stock.put("tea", stock.getOrDefault("tea", 0) + 1);
+        for (Map.Entry<String, Integer> e : stock.entrySet())
+            System.out.println(e.getKey() + "=" + e.getValue());
+    }
+}
+```
+
+- `<String>` is a **generic**: only strings may go in, and anything else will not compile.
+- For basic types use their wrapper classes: `Integer`, `Double`, `Boolean`.
+- `HashMap` has no order, `TreeMap` sorts by key, `LinkedHashMap` keeps the order added.
+--- task
+Write the static method `Map<String, Integer> count(String text)`: split at spaces (`text.split(" ")`), lowercase, count, using a `TreeMap`. Write `List<String> top(Map<String, Integer> m, int n)`: the n keys with the highest counts, alphabetical when tied.
+--- start
+import java.util.*;
+
+public class Main {
+
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+public class Main {
+    static Map<String, Integer> count(String text) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (String w : text.toLowerCase().split(" ")) {
+            m.put(w, m.getOrDefault(w, 0) + 1);
+        }
+        return m;
+    }
+    static List<String> top(Map<String, Integer> m, int n) {
+        List<String> keys = new ArrayList<>(m.keySet());
+        keys.sort((a, b) -> {
+            int d = m.get(b) - m.get(a);
+            return d != 0 ? d : a.compareTo(b);
+        });
+        return keys.subList(0, Math.min(n, keys.size()));
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top(count("go Java go rust java go"), 2));
+    }
+}
+--- hints
+When a comparator returns a negative number, a comes first. m.get(b) - m.get(a) sorts from high to low.
+Compare the order of strings with a.compareTo(b).
+--- tests
+Counts ;; js: await printed('System.out.println(Main.count("go Java go"));') ==> ["{go=2, java=1}"]
+Ranking ;; js: await printed('System.out.println(Main.top(Main.count("go Java go rust java go"), 2));') ==> ["[go, java]"]
+Ties go by letter ;; js: await printed('System.out.println(Main.top(Main.count("b c a"), 5));') ==> ["[a, b, c]"]
+=== classes | Objects have character | Copycat Boss
+```run
+public class Main {
+    static class Hero {
+        private final String name;        // final: cannot change once set
+        private int hp;
+
+        Hero(String name, int hp) {
+            this.name = name;
+            this.hp = hp;
+        }
+        void hurt(int n) { hp = Math.max(0, hp - n); }
+        int getHp() { return hp; }
+        @Override
+        public String toString() { return name + "(" + hp + ")"; }
+    }
+    public static void main(String[] args) {
+        Hero h = new Hero("Slink", 10);
+        h.hurt(3);
+        System.out.println(h);
+    }
+}
+```
+
+`private` fields plus methods is called **encapsulation**. For classes that only hold data, use a `record`: one line, with `equals` and `toString` included:
+
+`record Point(int x, int y) {}`
+--- task
+Outside `Main`, write `record Item(String name, int price) {}` and the class `Cart`: `void add(Item item, int qty)` (throws `IllegalArgumentException("bad quantity")` when qty is below 1; adds up the quantity for the same Item), `int total()`, `int count()` (total number of items), and `toString()` returning `Cart: N items, $M`. Use a `private final Map<Item, Integer>` inside.
+--- start
+import java.util.*;
+
+class Cart {
+}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+record Item(String name, int price) {}
+
+class Cart {
+    private final Map<Item, Integer> items = new HashMap<>();
+
+    void add(Item item, int qty) {
+        if (qty < 1) throw new IllegalArgumentException("bad quantity");
+        items.put(item, items.getOrDefault(item, 0) + qty);
+    }
+    int total() {
+        int sum = 0;
+        for (Map.Entry<Item, Integer> e : items.entrySet()) {
+            sum += e.getKey().price() * e.getValue();
+        }
+        return sum;
+    }
+    int count() {
+        int sum = 0;
+        for (int n : items.values()) sum += n;
+        return sum;
+    }
+    @Override
+    public String toString() {
+        return "Cart: " + count() + " items, $" + total();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Cart c = new Cart();
+        c.add(new Item("tea", 30), 2);
+        System.out.println(c);
+    }
+}
+--- hints
+Read a record's field through a method: item.price().
+Records compare their content, so they can be used directly as Map keys.
+--- tests
+Text ;; js: await printed('Cart c = new Cart(); c.add(new Item("tea", 30), 2); c.add(new Item("cake", 90), 1); System.out.println(c);') ==> ["Cart: 3 items, $150"]
+Same ones add up ;; js: await printed('Cart c = new Cart(); c.add(new Item("tea", 30), 1); c.add(new Item("tea", 30), 1); System.out.println(c.count() + " " + c.total());') ==> ["2 60"]
+Bad quantity ;; js: await printed('try { new Cart().add(new Item("tea", 30), 0); } catch (IllegalArgumentException e) { System.out.println(e.getMessage()); }') ==> ["bad quantity"]
+Fields are private ;; js: /private\s+final\s+Map/.test(SRC)
+### The Roastery | Designing flexible programs
+=== interfaces | What it can do, not who it is | Mask Bug
+An **interface** is an agreement about what something can do. If you use the interface as the type, you can replace the implementation without touching the rest.
+
+```run
+import java.util.*;
+
+interface Notifier {
+    String send(String msg);
+    default String urgent(String msg) { return send("[URGENT] " + msg); }   // default implementation
+}
+class Email implements Notifier {
+    public String send(String msg) { return "Email: " + msg; }
+}
+class Sms implements Notifier {
+    public String send(String msg) { return "Text: " + msg; }
+}
+public class Main {
+    public static void main(String[] args) {
+        List<Notifier> all = List.of(new Email(), new Sms());
+        for (Notifier n : all) System.out.println(n.urgent("meeting"));
+    }
+}
+```
+
+An `abstract class` can hold shared fields, but a class can only inherit from one. It can implement many interfaces.
+--- task
+Write the interface `Discount { int apply(int price); }` with three implementations: `NoDiscount`, `PercentOff(int percent)` (takes off percent%, in whole numbers: `price * (100 - percent) / 100`) and `MinusOff(int over, int minus)` (takes off minus when the price reaches over). Write the class `Checkout(Discount d)` with `int pay(int price)`. Write the static method `Main.best(int price, List<Discount> ds)`, which returns the lowest price, or the original price when empty.
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+interface Discount {
+    int apply(int price);
+}
+class NoDiscount implements Discount {
+    public int apply(int price) { return price; }
+}
+class PercentOff implements Discount {
+    private final int percent;
+    PercentOff(int percent) { this.percent = percent; }
+    public int apply(int price) { return price * (100 - percent) / 100; }
+}
+class MinusOff implements Discount {
+    private final int over, minus;
+    MinusOff(int over, int minus) {
+        this.over = over;
+        this.minus = minus;
+    }
+    public int apply(int price) { return price >= over ? price - minus : price; }
+}
+class Checkout {
+    private final Discount discount;
+    Checkout(Discount discount) { this.discount = discount; }
+    int pay(int price) { return discount.apply(price); }
+}
+
+public class Main {
+    static int best(int price, List<Discount> ds) {
+        int low = price;
+        for (Discount d : ds) low = Math.min(low, d.apply(price));
+        return low;
+    }
+    public static void main(String[] args) {
+        System.out.println(new Checkout(new PercentOff(10)).pay(200));
+    }
+}
+--- hints
+Checkout only knows "there is a Discount", not which kind.
+--- tests
+Every discount ;; js: await printed('System.out.println(new Checkout(new NoDiscount()).pay(200) + " " + new Checkout(new PercentOff(10)).pay(200) + " " + new Checkout(new MinusOff(500, 100)).pay(200) + " " + new Checkout(new MinusOff(200, 50)).pay(200));') ==> ["200 180 200 150"]
+Picks the cheapest ;; js: await printed('System.out.println(Main.best(1000, List.of(new PercentOff(5), new MinusOff(500, 100))) + " " + Main.best(10, new ArrayList<>()));') ==> ["900 10"]
+A new kind can be added on the spot ;; js: await printed('Discount half = p -> p / 2; System.out.println(new Checkout(half).pay(80));') ==> ["40"]
+=== generics | Holds anything | Box Bug
+You can write generics too. `T` is "a type to be decided later":
+
+```run
+class Box<T> {
+    private T value;
+    Box(T value) { this.value = value; }
+    T get() { return value; }
+}
+public class Main {
+    static <T extends Comparable<T>> T bigger(T a, T b) {
+        return a.compareTo(b) > 0 ? a : b;
+    }
+    public static void main(String[] args) {
+        Box<String> b = new Box<>("tea");
+        System.out.println(b.get() + bigger(3, 8) + bigger("a", "b"));
+    }
+}
+```
+
+`T extends Comparable<T>`: any type will do, as long as it can be compared.
+--- task
+Write `class LruCache<K, V>`: the constructor takes the capacity. `V get(K key)` returns `null` if missing, and otherwise counts as "just used". `void put(K key, V value)` updates an existing key and counts as just used, and when over capacity drops the one **unused the longest**. Also `int size()`. Use a `LinkedHashMap` (which keeps the order added): take something out and put it back, and it becomes the newest.
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+class LruCache<K, V> {
+    private final int capacity;
+    private final Map<K, V> data = new LinkedHashMap<>();
+
+    LruCache(int capacity) { this.capacity = capacity; }
+
+    V get(K key) {
+        if (!data.containsKey(key)) return null;
+        V value = data.remove(key);
+        data.put(key, value);
+        return value;
+    }
+    void put(K key, V value) {
+        data.remove(key);
+        data.put(key, value);
+        if (data.size() > capacity) {
+            K oldest = data.keySet().iterator().next();
+            data.remove(oldest);
+        }
+    }
+    int size() { return data.size(); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        LruCache<String, Integer> c = new LruCache<>(2);
+        c.put("a", 1);
+        System.out.println(c.get("a"));
+    }
+}
+--- hints
+The first key is the one unused the longest: data.keySet().iterator().next()
+In get: remove, then put, and it moves to the end.
+--- tests
+Drops the oldest ;; js: await printed('LruCache<String, Integer> c = new LruCache<>(2); c.put("a", 1); c.put("b", 2); c.put("c", 3); System.out.println(c.get("a") + " " + c.get("c") + " " + c.size());') ==> ["null 3 2"]
+Used ones are not dropped ;; js: await printed('LruCache<String, Integer> c = new LruCache<>(2); c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3); System.out.println(c.get("a") + " " + c.get("b"));') ==> ["1 null"]
+Updating does not add more ;; js: await printed('LruCache<Integer, String> c = new LruCache<>(2); c.put(1, "x"); c.put(1, "y"); System.out.println(c.get(1) + c.size());') ==> ["y1"]
+=== streams | The data pipeline | Brewing Boss
+A **Stream** writes data processing as a pipeline:
+
+```run
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> nums = List.of(5, 2, 8, 1);
+        List<Integer> out = nums.stream()
+            .filter(n -> n > 1)
+            .map(n -> n * 10)
+            .sorted()
+            .collect(Collectors.toList());
+        System.out.println(out);
+        System.out.println(nums.stream().mapToInt(n -> n).sum());
+        System.out.println(Stream.of("a", "b").collect(Collectors.joining(", ")));
+    }
+}
+```
+
+**Optional** means there may be no value. Read it with `.orElse(default)`, which is safer than `null`.
+--- task
+`record Order(String customer, String city, int amount) {}` is given. Write static methods: `int total(List<Order> os, String city)`; `List<String> bigSpenders(List<Order> os, int min)`: customers with an amount of at least min, without repeats, in alphabetical order; `Map<String, Integer> byCity(List<Order> os)`: the total per city, using a `TreeMap`; `String best(List<Order> os)`: the customer with the largest amount, or `"none"`.
+--- start
+import java.util.*;
+import java.util.stream.*;
+
+record Order(String customer, String city, int amount) {}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+import java.util.stream.*;
+
+record Order(String customer, String city, int amount) {}
+
+public class Main {
+    static int total(List<Order> os, String city) {
+        return os.stream().filter(o -> o.city().equals(city)).mapToInt(o -> o.amount()).sum();
+    }
+    static List<String> bigSpenders(List<Order> os, int min) {
+        return os.stream().filter(o -> o.amount() >= min).map(o -> o.customer())
+            .distinct().sorted().collect(Collectors.toList());
+    }
+    static Map<String, Integer> byCity(List<Order> os) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (Order o : os) m.merge(o.city(), o.amount(), Integer::sum);
+        return m;
+    }
+    static String best(List<Order> os) {
+        return os.stream().max(Comparator.comparing(o -> o.amount())).map(o -> o.customer()).orElse("none");
+    }
+
+    public static void main(String[] args) {
+        System.out.println(byCity(List.of(new Order("Amy", "TPE", 30), new Order("Bob", "TPE", 5))));
+    }
+}
+--- hints
+Compare strings with o.city().equals(city), not ==.
+m.merge(key, value, Integer::sum): puts it in if missing, adds it if present.
+max(...) gives an Optional. Continue with .map(...).orElse("none").
+--- setup
+List<Order> _os = List.of(new Order("Bob", "TPE", 50), new Order("Amy", "KHH", 90), new Order("Bob", "KHH", 70), new Order("Cat", "TPE", 5));
+--- tests
+Total per city ;; js: await printed('System.out.println(Main.total(_os, "TPE") + " " + Main.total(_os, "x"));') ==> ["55 0"]
+Big spenders ;; js: await printed('System.out.println(Main.bigSpenders(_os, 50));') ==> ["[Amy, Bob]"]
+Groups ;; js: await printed('System.out.println(Main.byCity(_os));') ==> ["{KHH=160, TPE=55}"]
+Largest ;; js: await printed('System.out.println(Main.best(_os) + Main.best(new ArrayList<>()));') ==> ["Amynone"]
+Uses streams ;; js: /\.stream\(\)/.test(SRC)
+### Headquarters | Rules of big business
+=== exceptions | Speak up when it breaks | Error Swallowing Bug
+Java has two kinds of exceptions:
+- **Checked** (`Exception`): the compiler forces you to handle it or add `throws` to the method
+- **Unchecked** (`RuntimeException`): usually a mistake in the program
+
+```run
+class NotFound extends RuntimeException {
+    NotFound(String id) { super("Cannot find " + id); }
+}
+public class Main {
+    static int parse(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return -1;
+        } finally {
+            System.out.println("always runs");
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(parse("x"));
+        try { throw new NotFound("A1"); }
+        catch (NotFound e) { System.out.println(e.getMessage()); }
+    }
+}
+```
+
+The worst thing you can write is an empty `catch {}`: the error vanishes and nobody knows anything went wrong.
+--- task
+Write `class BadOrder extends Exception` (the constructor takes a message). Write the static method `int parseOrder(String line) throws BadOrder`: the format is `name,quantity,price`, and it returns quantity × price. If there are not three fields, throw `BadOrder("wrong number of fields")`. For a broken number, throw `BadOrder("not a number: " + line)`. For a quantity below 1, throw `BadOrder("bad quantity")`. Write `String report(List<String> lines)`, which returns `N ok, total $M, K failed`. A bad line must not affect the others.
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+class BadOrder extends Exception {
+    BadOrder(String message) { super(message); }
+}
+
+public class Main {
+    static int parseOrder(String line) throws BadOrder {
+        String[] parts = line.split(",");
+        if (parts.length != 3) throw new BadOrder("wrong number of fields");
+        int qty, price;
+        try {
+            qty = Integer.parseInt(parts[1].trim());
+            price = Integer.parseInt(parts[2].trim());
+        } catch (NumberFormatException e) {
+            throw new BadOrder("not a number: " + line);
+        }
+        if (qty < 1) throw new BadOrder("bad quantity");
+        return qty * price;
+    }
+    static String report(List<String> lines) {
+        int ok = 0, sum = 0, bad = 0;
+        for (String line : lines) {
+            try {
+                sum += parseOrder(line);
+                ok++;
+            } catch (BadOrder e) {
+                bad++;
+            }
+        }
+        return ok + " ok, total $" + sum + ", " + bad + " failed";
+    }
+
+    public static void main(String[] args) {
+        System.out.println(report(List.of("tea,2,30", "broken")));
+    }
+}
+--- hints
+Put try inside the loop, so one bad line does not stop everything.
+Catch NumberFormatException first, then throw your own exception.
+--- tests
+Normal ;; js: await printed('try { System.out.println(Main.parseOrder("tea, 2, 30")); } catch (BadOrder e) { System.out.println("x"); }') ==> ["60"]
+Three kinds of error ;; js: await printed('for (String s : List.of("tea", "tea,a,3", "tea,0,3")) { try { Main.parseOrder(s); } catch (BadOrder e) { System.out.println(e.getMessage()); } }') ==> ["wrong number of fields", "not a number: tea,a,3", "bad quantity"]
+Report ;; js: await printed('System.out.println(Main.report(List.of("tea,2,30", "bad", "cake,1,90", "x,0,1")));') ==> ["2 ok, total $150, 2 failed"]
+=== quiz | Coffee with the interviewer | Examiner Bug
+These are regulars in Java interviews, and traps you will really step into.
+--- quiz
+? What is `new String("a") == new String("a")`?
+- true
+* false
+- A compile error
+> == asks whether it is the same object. Compare content with .equals().
+? You have overridden equals. What else must you override?
+- toString
+* hashCode
+- main
+> Otherwise HashMap and HashSet will not find it. A record has both automatically.
+? You often need to "look things up by name". What should you use?
+- ArrayList
+* HashMap
+- LinkedList
+> HashMap is O(1) on average. A List has to be searched one by one.
+? Interfaces and abstract classes: which statement is right?
+* A class can implement many interfaces but inherit from only one class
+- Interfaces can have ordinary changeable fields
+- Abstract classes can be created with new
+> So prefer interfaces, and use an abstract class only to share fields.
+? Two threads do `count++` at the same time and the result can be too small. Why?
+- int is too small
+* It is really three steps, read, add, write, and they overwrite each other
+- Java has a bug
+> Protect it with AtomicInteger or synchronized.
+? Which Java framework is used most for large backends?
+- React
+* Spring Boot
+- Flask
+> After the basics, the next step is usually Spring Boot.
+=== final | Library system | Caffeine Grand Boss
+Use interfaces, records, generics, exceptions and collections together to build a small layered system. This is the skeleton of real projects: **data**, **storage** and **rules** kept apart.
+--- task
+`Book` and `LibraryException` are given. Finish:
+`interface BookRepo { Optional<Book> find(String id); void save(Book b); List<Book> all(); }`
+`class MemoryRepo implements BookRepo`.
+`class Library(BookRepo repo)`:
+- `void borrow(String bookId, String who)`: if there is no such book throw `LibraryException("no such book")`; if it is lent out, `"already borrowed"`; one person may have at most 2 books, and over that `"at most 2 books"`.
+- `void giveBack(String bookId)`: the same if there is no such book; if it was not lent out, `"this book is not borrowed"`.
+- `List<String> borrowedBy(String who)`: titles in alphabetical order.
+- `List<String> search(String word)`: titles that contain word (ignoring case) **and are on the shelf**, in alphabetical order.
+When a book is not lent out, `borrower` is `null`.
+--- start
+import java.util.*;
+import java.util.stream.*;
+
+record Book(String id, String title, String borrower) {}
+
+class LibraryException extends RuntimeException {
+    LibraryException(String m) { super(m); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+import java.util.stream.*;
+
+record Book(String id, String title, String borrower) {}
+
+class LibraryException extends RuntimeException {
+    LibraryException(String m) { super(m); }
+}
+
+interface BookRepo {
+    Optional<Book> find(String id);
+    void save(Book b);
+    List<Book> all();
+}
+class MemoryRepo implements BookRepo {
+    private final Map<String, Book> books = new HashMap<>();
+    public Optional<Book> find(String id) { return Optional.ofNullable(books.get(id)); }
+    public void save(Book b) { books.put(b.id(), b); }
+    public List<Book> all() { return new ArrayList<>(books.values()); }
+}
+
+class Library {
+    private static final int LIMIT = 2;
+    private final BookRepo repo;
+
+    Library(BookRepo repo) { this.repo = repo; }
+
+    private Book need(String id) {
+        return repo.find(id).orElseThrow(() -> new LibraryException("no such book"));
+    }
+    void borrow(String bookId, String who) {
+        Book b = need(bookId);
+        if (b.borrower() != null) throw new LibraryException("already borrowed");
+        if (borrowedBy(who).size() >= LIMIT) throw new LibraryException("at most 2 books");
+        repo.save(new Book(b.id(), b.title(), who));
+    }
+    void giveBack(String bookId) {
+        Book b = need(bookId);
+        if (b.borrower() == null) throw new LibraryException("this book is not borrowed");
+        repo.save(new Book(b.id(), b.title(), null));
+    }
+    List<String> borrowedBy(String who) {
+        return repo.all().stream().filter(b -> who.equals(b.borrower()))
+            .map(b -> b.title()).sorted().collect(Collectors.toList());
+    }
+    List<String> search(String word) {
+        return repo.all().stream()
+            .filter(b -> b.borrower() == null)
+            .filter(b -> b.title().toLowerCase().contains(word.toLowerCase()))
+            .map(b -> b.title()).sorted().collect(Collectors.toList());
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        BookRepo repo = new MemoryRepo();
+        repo.save(new Book("1", "Clean Code", null));
+        Library lib = new Library(repo);
+        lib.borrow("1", "Amy");
+        System.out.println(lib.borrowedBy("Amy"));
+    }
+}
+--- hints
+A record cannot change. To "change" one, create a new Book and save it.
+First write a private Book need(String id) that throws when not found. Both methods can use it.
+Compare with who.equals(b.borrower()), which is fine even when borrower is null.
+--- setup
+BookRepo _r = new MemoryRepo(); _r.save(new Book("1", "Java Basics", null)); _r.save(new Book("2", "Effective Java", null)); _r.save(new Book("3", "Clean Code", null)); Library _l = new Library(_r);
+--- tests
+Borrow ;; js: await printed('_l.borrow("1", "Amy"); System.out.println(_l.borrowedBy("Amy") + " " + _l.search("java"));') ==> ["[Java Basics] [Effective Java]"]
+Errors ;; js: await printed('for (String id : List.of("9", "1")) { try { _l.borrow(id, "Bob"); } catch (LibraryException e) { System.out.println(e.getMessage()); } }') ==> ["no such book", "already borrowed"]
+At most two ;; js: await printed('_l.borrow("2", "Amy"); try { _l.borrow("3", "Amy"); } catch (LibraryException e) { System.out.println(e.getMessage()); }') ==> ["at most 2 books"]
+Give back ;; js: await printed('_l.giveBack("1"); System.out.println(_l.borrowedBy("Amy")); try { _l.giveBack("1"); } catch (LibraryException e) { System.out.println(e.getMessage()); }') ==> ["[Effective Java]", "this book is not borrowed"]
+Library depends only on the interface ;; js: /class\s+Library[\s\S]*?BookRepo\s+repo/.test(SRC) && !/class\s+Library\b[\s\S]*?new MemoryRepo[\s\S]*?class\s+Main/.test(SRC)

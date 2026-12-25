@@ -1,0 +1,603 @@
+### 舞台 | 讓網頁動起來
+=== dom | 抓住畫面上的東西 | 石像蟲
+瀏覽器把 HTML 變成一棵樹，叫 **DOM**。用 JavaScript 可以找到裡面的元素、改掉它：
+
+```
+const title = document.querySelector("h1");   // 跟 CSS 選法一樣，找第一個
+title.textContent = "新標題";
+title.classList.add("big");                   // 加 class；還有 remove、toggle
+document.querySelectorAll("li").forEach((li) => { li.hidden = true; });
+```
+
+- 找不到會得到 `null`，再拿來用就出錯。
+- `textContent` 放文字，安全；`innerHTML` 會被當成 HTML 執行，**不要放使用者打的內容**。
+--- files
+@@ index.html
+<h1>載入中</h1><p id="hint" hidden>提示：試試看按鈕</p><ul><li class="todo">報名</li><li class="todo">組隊</li><li>吃飯</li></ul>
+@@ style.css
+.done { text-decoration: line-through; color: gray; }
+--- task
+把 `h1` 改成「待辦清單」；讓 `#hint` 出現；所有 `.todo` 加上 `done` 這個 class。
+--- start
+const title = document.querySelector("h1");
+--- sol
+const title = document.querySelector("h1");
+title.textContent = "待辦清單";
+document.querySelector("#hint").hidden = false;
+document.querySelectorAll(".todo").forEach((li) => li.classList.add("done"));
+--- hints
+hidden 是屬性：元素.hidden = false。
+querySelectorAll 拿到一群，要用 forEach 一個一個加。
+--- tests
+標題改了 ;; text("h1") ==> "待辦清單"
+提示出現了 ;; visible("#hint")
+待辦都劃掉 ;; $$(".todo").every(l => l.classList.contains("done"))
+吃飯不受影響 ;; $("li:last-child").classList.contains("done") ==> false
+=== events | 按下去會怎樣 | 啞巴蟲
+`addEventListener` 讓你在事情發生時做事：
+
+```
+let count = 0;
+const btn = document.querySelector("button");
+btn.addEventListener("click", () => {
+  count += 1;
+  btn.textContent = `按了 ${count} 次`;
+});
+```
+
+- 常用事件：`click`、`input`（每打一個字）、`submit`、`keydown`。
+- 函式會收到事件物件：`event.key` 是哪個鍵、`event.target` 是誰觸發的。
+- 傳函式名稱，不要加括號：`addEventListener("click", save)`。
+--- files
+@@ index.html
+<p>數量：<output id="n">1</output></p><button id="minus" aria-label="減少">−</button> <button id="plus" aria-label="增加">+</button>
+--- task
+做數量選擇器：按 `#plus` 加一、`#minus` 減一，範圍 1 到 5。數字是 1 時停用減號，是 5 時停用加號（`btn.disabled = true`），一開始也要正確。
+--- start
+let n = 1;
+--- sol
+let n = 1;
+const plus = document.querySelector("#plus");
+const minus = document.querySelector("#minus");
+
+function render() {
+  document.querySelector("#n").textContent = n;
+  minus.disabled = n === 1;
+  plus.disabled = n === 5;
+}
+plus.addEventListener("click", () => { n += 1; render(); });
+minus.addEventListener("click", () => { n -= 1; render(); });
+render();
+--- hints
+寫一個 render()，把目前的 n 畫到畫面上，每次改完就呼叫它。
+minus.disabled = n === 1; 直接把判斷結果放進去。
+--- tests
+一開始減號停用 ;; [$("#minus").disabled, $("#plus").disabled] ==> [true, false]
+加一 ;; (await click("#plus"), text("#n")) ==> "2"
+加到 5 就停 ;; (await click("#plus"), await click("#plus"), await click("#plus"), await click("#plus"), [text("#n"), $("#plus").disabled]) ==> ["5", true]
+減一 ;; (await click("#minus"), [text("#n"), $("#plus").disabled]) ==> ["4", false]
+=== form | 攔下表單 | 重整蟲
+表單送出時，瀏覽器預設會**重新載入整頁**。要自己處理，就先擋下來：
+
+```
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form));   // 依 name 收集
+  console.log(data);
+  form.reset();
+});
+```
+
+監聽表單的 `submit`，而不是按鈕的 `click`，這樣按 Enter 也有效。
+--- files
+@@ index.html
+<form><label>姓名 <input name="name"></label> <label>信箱 <input name="email"></label> <button>報名</button></form><p id="msg" role="status"></p>
+--- task
+送出時不能重新載入。姓名去掉空白後是空的，`#msg` 顯示「請填寫姓名」，信箱沒有 `@` 顯示「信箱格式不對」（先檢查姓名）；都正確就顯示「姓名，報名成功！」並清空表單。
+--- start
+const form = document.querySelector("form");
+--- sol
+const form = document.querySelector("form");
+const msg = document.querySelector("#msg");
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { name, email } = Object.fromEntries(new FormData(form));
+  if (!name.trim()) {
+    msg.textContent = "請填寫姓名";
+  } else if (!email.includes("@")) {
+    msg.textContent = "信箱格式不對";
+  } else {
+    msg.textContent = `${name.trim()}，報名成功！`;
+    form.reset();
+  }
+});
+--- hints
+第一行就 event.preventDefault()。
+Object.fromEntries(new FormData(form)) 會得到 { name, email }。
+--- tests
+沒填姓名 ;; (await submit("form"), text("#msg")) ==> "請填寫姓名"
+只有空白也不行 ;; (await type('[name="name"]', "  "), await submit("form"), text("#msg")) ==> "請填寫姓名"
+信箱不對 ;; (await type('[name="name"]', "Amy"), await type('[name="email"]', "abc"), await submit("form"), text("#msg")) ==> "信箱格式不對"
+成功 ;; (await type('[name="email"]', "a@b.co"), await submit("form"), text("#msg")) ==> "Amy，報名成功！"
+有清空 ;; [$('[name="name"]').value, $('[name="email"]').value] ==> ["", ""]
+沒有重新載入 ;; RELOAD ==> 0
+=== list | 資料變畫面 | 增生魔王
+做介面最重要的想法：**資料是真相，畫面只是資料的樣子**。改資料，然後重畫。
+
+```
+function render() {
+  ul.replaceChildren(...items.map((item) => {
+    const li = document.createElement("li");
+    li.textContent = item.name;
+    return li;
+  }));
+}
+```
+
+清單裡的按鈕不用一顆一顆監聽。監聽外面的 `<ul>`，再看是誰被按到，叫**事件委派**：
+
+```
+ul.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  remove(Number(btn.dataset.id));
+});
+```
+--- files
+@@ index.html
+<form><input name="title" aria-label="待辦"><button>新增</button></form><ul></ul><p id="left"></p>
+--- task
+做待辦清單：表單送出新增一項（空白不算，加完清空輸入框）；每個 `<li>` 顯示文字和一顆「刪除」按鈕；`#left` 顯示「共 N 項」（一開始是 0）。使用者打 `<b>嗨</b>` 要原樣顯示，不能變粗體。
+--- start
+let todos = [];
+let nextId = 1;
+const form = document.querySelector("form");
+const ul = document.querySelector("ul");
+--- sol
+let todos = [];
+let nextId = 1;
+const form = document.querySelector("form");
+const ul = document.querySelector("ul");
+
+function render() {
+  ul.replaceChildren(...todos.map((t) => {
+    const li = document.createElement("li");
+    li.textContent = t.title + " ";
+    const btn = document.createElement("button");
+    btn.textContent = "刪除";
+    btn.dataset.id = t.id;
+    li.append(btn);
+    return li;
+  }));
+  document.querySelector("#left").textContent = `共 ${todos.length} 項`;
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = form.elements.title.value.trim();
+  if (!title) return;
+  todos.push({ id: nextId++, title });
+  form.reset();
+  render();
+});
+
+ul.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  todos = todos.filter((t) => t.id !== Number(btn.dataset.id));
+  render();
+});
+render();
+--- hints
+輸入框的值：form.elements.title.value（form.title 是表單自己的屬性，會拿錯）。
+用 textContent 放文字，HTML 就不會被執行。
+dataset.id 是文字，比較前先用 Number()。
+--- tests
+一開始 0 項 ;; text("#left") ==> "共 0 項"
+新增兩項 ;; (await type('[name="title"]', "報名"), await submit("form"), await type('[name="title"]', "組隊"), await submit("form"), [$$("li").length, text("#left"), $('[name="title"]').value]) ==> [2, "共 2 項", ""]
+空白不算 ;; (await type('[name="title"]', "  "), await submit("form"), $$("li").length) ==> 2
+刪掉第一項 ;; (await click(btn("刪除")), [$$("li").length, text("li").includes("組隊"), text("#left")]) ==> [1, true, "共 1 項"]
+HTML 原樣顯示 ;; (await type('[name="title"]', "<b>嗨</b>"), await submit("form"), [!!$("li b"), text("li:last-child").includes("<b>嗨</b>")]) ==> [false, true]
+### 後台 | 資料從哪來、往哪去
+=== storage | 重新整理還在 | 金魚蟲
+`localStorage` 可以把文字存在這台裝置的瀏覽器裡：
+
+```
+localStorage.setItem("theme", "dark");
+localStorage.getItem("theme");        // 沒存過會是 null
+localStorage.setItem("todos", JSON.stringify(todos));   // 物件要先轉文字
+const saved = JSON.parse(localStorage.getItem("todos") ?? "[]");
+```
+
+不要存密碼或金鑰，頁面上任何程式都讀得到。
+--- files
+@@ index.html
+<button id="toggle">切換深色</button><textarea aria-label="草稿"></textarea>
+@@ style.css
+[data-theme="dark"] { background: #222; color: white; }
+--- task
+按 `#toggle` 在深色和淺色間切換：`document.documentElement.dataset.theme` 是 `"dark"` 或 `"light"`（預設 light），存到 `theme`。`textarea` 的內容每次輸入就存到 `draft`。寫成函式 `boot()`：讀出存過的值、套用到畫面，一開始呼叫一次。
+--- start
+function boot() {
+}
+boot();
+--- sol
+const area = document.querySelector("textarea");
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("theme", theme);
+}
+function boot() {
+  setTheme(localStorage.getItem("theme") ?? "light");
+  area.value = localStorage.getItem("draft") ?? "";
+}
+document.querySelector("#toggle").addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+area.addEventListener("input", () => localStorage.setItem("draft", area.value));
+boot();
+--- hints
+localStorage.getItem("theme") ?? "light"
+監聽器寫在 boot 外面，不然每呼叫一次就多一個。
+--- tests
+預設淺色 ;; document.documentElement.dataset.theme ==> "light"
+切換並存起來 ;; (await click("#toggle"), [document.documentElement.dataset.theme, localStorage.getItem("theme")]) ==> ["dark", "dark"]
+草稿有存 ;; (await type("textarea", "嗨"), localStorage.getItem("draft")) ==> "嗨"
+重新開啟會還原 ;; ($("textarea").value = "", document.documentElement.dataset.theme = "", boot(), [$("textarea").value, document.documentElement.dataset.theme]) ==> ["嗨", "dark"]
+再切回來 ;; (await click("#toggle"), document.documentElement.dataset.theme) ==> "light"
+=== fetch | 四種狀態 | 轉圈蟲
+從網路拿資料，畫面有**四種樣子**，新手常常只做一種：
+
+1. 載入中
+2. 成功
+3. 成功，但沒有資料
+4. 失敗（還要能重試）
+
+```
+async function load() {
+  status.textContent = "載入中…";
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    show(await res.json());
+    status.textContent = "";
+  } catch {
+    status.textContent = "載入失敗，請再試一次";
+  }
+}
+```
+--- files
+@@ index.html
+<form><input name="city" aria-label="城市" value="台北"><button>查天氣</button></form><p id="status" role="status"></p><h2 id="temp"></h2>
+--- task
+送出表單時查 `https://api.dojo.test/weather?city=城市`（用 `encodeURIComponent`）。查詢中 `#status` 顯示「載入中…」、按鈕停用；成功 `#temp` 顯示「27°」這種格式（用回傳的 `temp`），`#status` 清空；404 顯示「沒有這個城市」；其他失敗顯示「出錯了，請再試一次」。失敗時 `#temp` 要清空，最後按鈕都要恢復。
+--- start
+const form = document.querySelector("form");
+--- sol
+const form = document.querySelector("form");
+const status_ = document.querySelector("#status");
+const temp = document.querySelector("#temp");
+const button = form.querySelector("button");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const city = form.elements.city.value;
+  button.disabled = true;
+  status_.textContent = "載入中…";
+  temp.textContent = "";
+  try {
+    const res = await fetch(`https://api.dojo.test/weather?city=${encodeURIComponent(city)}`);
+    if (res.status === 404) {
+      status_.textContent = "沒有這個城市";
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    temp.textContent = `${data.temp}°`;
+    status_.textContent = "";
+  } catch {
+    status_.textContent = "出錯了，請再試一次";
+  } finally {
+    button.disabled = false;
+  }
+});
+--- hints
+恢復按鈕寫在 finally，不管成功失敗都會執行。
+一開始就把 temp 清空，舊的結果才不會留著。
+--- tests
+查詢中 ;; (submit("form"), await wait(0), [text("#status"), $("button").disabled]) ==> ["載入中…", true]
+成功 ;; (await wait(300), [/^-?\d+(\.\d+)?°$/.test(text("#temp")), text("#status"), $("button").disabled]) ==> [true, "", false]
+找不到 ;; (await type('[name="city"]', "火星"), await submit("form"), await wait(300), [text("#status"), text("#temp"), $("button").disabled]) ==> ["沒有這個城市", "", false]
+有編碼 ;; /encodeURIComponent|URLSearchParams|searchParams/.test(SRC)
+=== search | 即時搜尋 | 競速魔王
+邊打邊搜尋有兩個坑：
+
+1. **打太快**：每個字都查一次。用防抖，停 0.2 秒才查。
+2. **舊的比新的晚到**：先查「a」再查「ab」，如果「a」的結果比較慢回來，會把正確的蓋掉。
+
+第二個可以給每次查詢一個編號，回來時不是最新的就丟掉：
+
+```
+let latest = 0;
+async function search(q) {
+  const id = ++latest;
+  const data = await api(q);
+  if (id !== latest) return;     // 已經有更新的查詢
+  render(data);
+}
+```
+--- files
+@@ index.html
+<input id="q" aria-label="搜尋"><ul></ul><p id="empty" hidden>找不到</p>
+--- task
+`api(q)`（已給）會回傳名稱陣列，越短的字越慢。在 `#q` 輸入時：停 50 毫秒才查；去掉空白後是空的就清空清單、不查；結果放進 `<li>`；沒結果時讓 `#empty` 出現；舊的結果不可以蓋掉新的。
+--- start
+let calls = 0;
+async function api(q) {
+  calls++;
+  await new Promise((r) => setTimeout(r, q.length === 1 ? 250 : 20));
+  return ["茶", "茶葉蛋", "綠茶", "咖啡"].filter((x) => x.includes(q));
+}
+const input = document.querySelector("#q");
+--- sol
+let calls = 0;
+async function api(q) {
+  calls++;
+  await new Promise((r) => setTimeout(r, q.length === 1 ? 250 : 20));
+  return ["茶", "茶葉蛋", "綠茶", "咖啡"].filter((x) => x.includes(q));
+}
+const input = document.querySelector("#q");
+const empty = document.querySelector("#empty");
+let latest = 0;
+let timer;
+
+function render(names) {
+  document.querySelector("ul").replaceChildren(...names.map((n) => {
+    const li = document.createElement("li");
+    li.textContent = n;
+    return li;
+  }));
+}
+async function search(q) {
+  const id = ++latest;
+  if (!q) {
+    render([]);
+    empty.hidden = true;
+    return;
+  }
+  const names = await api(q);
+  if (id !== latest) return;
+  render(names);
+  empty.hidden = names.length > 0;
+}
+input.addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => search(input.value.trim()), 50);
+});
+--- hints
+防抖：clearTimeout(timer); timer = setTimeout(..., 50);
+清空時也要讓編號加一，不然還在路上的舊結果會跑回來。
+--- tests
+打很快只查一次 ;; (type("#q", "綠"), type("#q", "綠茶"), await wait(120), [calls, $$("li").map(l => l.textContent)]) ==> [1, ["綠茶"]]
+沒有結果 ;; (await type("#q", "可樂"), await wait(120), [$$("li").length, visible("#empty")]) ==> [0, true]
+舊的不蓋掉新的 ;; (await type("#q", "茶"), await wait(80), await type("#q", "茶葉"), await wait(400), $$("li").map(l => l.textContent)) ==> ["茶葉蛋"]
+清空 ;; (await type("#q", "茶"), await wait(80), await type("#q", " "), await wait(400), [$$("li").length, visible("#empty")]) ==> [0, false]
+### 工坊 | 做出常見的元件
+=== dialog | 跳出來的視窗 | 彈窗蟲
+瀏覽器內建 `<dialog>`，`showModal()` 會處理好背景變暗、焦點留在裡面、按 Esc 關閉：
+
+```
+dialog.showModal();
+dialog.close("ok");              // 可以帶一個結果
+dialog.returnValue;              // "ok"
+dialog.addEventListener("close", () => { ... });
+```
+
+危險的動作（刪除、付款）要先確認，按鈕文字寫清楚動作，例如「刪除」，不要只寫「確定」。
+--- files
+@@ index.html
+<ul><li>報告.pdf <button data-name="報告.pdf">刪除</button></li><li>照片.jpg <button data-name="照片.jpg">刪除</button></li></ul>
+<dialog aria-labelledby="t"><h2 id="t"></h2><button id="cancel">取消</button> <button id="yes">刪除檔案</button></dialog>
+--- task
+按清單的「刪除」打開對話框，標題是「刪除 檔名？」；按「取消」關閉、什麼都不變；按「刪除檔案」關閉並移除那一列。
+--- start
+const dialog = document.querySelector("dialog");
+--- sol
+const dialog = document.querySelector("dialog");
+let target = null;
+
+document.querySelector("ul").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-name]");
+  if (!btn) return;
+  target = btn.closest("li");
+  document.querySelector("#t").textContent = `刪除 ${btn.dataset.name}？`;
+  dialog.showModal();
+});
+document.querySelector("#cancel").addEventListener("click", () => dialog.close());
+document.querySelector("#yes").addEventListener("click", () => {
+  target.remove();
+  dialog.close();
+});
+--- hints
+打開時把要刪的那個 li 存在變數裡，確認時才移除。
+--- tests
+打開並顯示檔名 ;; (await click('[data-name="照片.jpg"]'), [$("dialog").open, text("#t")]) ==> [true, "刪除 照片.jpg？"]
+是真的對話框 ;; $("dialog").matches(":modal")
+取消不刪 ;; (await click("#cancel"), [$("dialog").open, $$("li").length]) ==> [false, 2]
+確認才刪對的那個 ;; (await click('[data-name="照片.jpg"]'), await click("#yes"), [$("dialog").open, $$("li").length, text("li").includes("報告")]) ==> [false, 1, true]
+=== tabs | 鍵盤也能用的分頁 | 滑鼠獨裁蟲
+常見元件都有約定好的鍵盤操作。分頁（tabs）是：左右鍵切換，只有目前那個可以用 Tab 鍵停留。
+
+- 分頁按鈕：`role="tab"`、`aria-selected="true"` 或 `"false"`、沒選到的 `tabIndex = -1`
+- 內容：`role="tabpanel"`，沒選到的 `hidden`
+
+`元素.focus()` 可以移動焦點。
+--- files
+@@ index.html
+<div role="tablist" aria-label="文件"><button role="tab" aria-controls="p0">安裝</button><button role="tab" aria-controls="p1">使用</button><button role="tab" aria-controls="p2">常見問題</button></div>
+<div role="tabpanel" id="p0">npm install</div><div role="tabpanel" id="p1">npm start</div><div role="tabpanel" id="p2">重開機試試</div>
+--- task
+一開始選第一個。點哪個就選哪個；右鍵、左鍵（`ArrowRight`、`ArrowLeft`）選下一個、上一個，到底就繞回來，焦點也要跟著移動。更新 `aria-selected`、`tabIndex` 和內容的 `hidden`。
+--- start
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+--- sol
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function select(i, focus = true) {
+  tabs.forEach((tab, k) => {
+    const on = k === i;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+  });
+  if (focus) tabs[i].focus();
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => select(i));
+  tab.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") select((i + 1) % tabs.length);
+    if (e.key === "ArrowLeft") select((i - 1 + tabs.length) % tabs.length);
+  });
+});
+select(0, false);
+--- hints
+寫一個 select(i)，所有更新都放在裡面。
+繞回來用餘數：(i + 1) % tabs.length；往左要先加長度再取餘數。
+--- tests
+一開始是第一個 ;; [$$('[role="tab"]').map(t => t.getAttribute("aria-selected")), visible("#p0"), visible("#p1")] ==> [["true", "false", "false"], true, false]
+點第二個 ;; (await click('[aria-controls="p1"]'), [visible("#p0"), visible("#p1")]) ==> [false, true]
+右鍵到第三個，焦點也跟著 ;; (await key('[aria-controls="p1"]', "ArrowRight"), [visible("#p2"), document.activeElement.getAttribute("aria-controls")]) ==> [true, "p2"]
+再右鍵繞回第一個 ;; (await key('[aria-controls="p2"]', "ArrowRight"), visible("#p0")) ==> true
+左鍵繞到最後 ;; (await key('[aria-controls="p0"]', "ArrowLeft"), visible("#p2")) ==> true
+只有選到的能用 Tab 停留 ;; $$('[role="tab"]').map(t => t.tabIndex) ==> [-1, -1, 0]
+=== canvas | 自己畫圖 | 畫筆蟲
+`<canvas>` 是一塊畫布，可以一個像素一個像素畫，遊戲和圖表常用：
+
+```
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "teal";
+ctx.fillRect(10, 20, 50, 80);     // x, y, 寬, 高
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+```
+
+注意 **y 是往下增加**，左上角是 (0, 0)。動畫用 `requestAnimationFrame(畫下一格)`。
+
+畫布對朗讀軟體是一張空白，要用 `role="img"` 和 `aria-label` 說明內容。
+--- files
+@@ index.html
+<canvas width="300" height="100"></canvas>
+--- task
+寫 `chart(values)`：清空畫布，把每個值畫成 `teal` 長條。長條貼齊底部，最大的值高 100，其他按比例；每格寬 = 畫布寬 ÷ 個數，長條寬是格寬減 10（靠格子左邊）。同時把 `aria-label` 設成「長條圖：3、6、2」這種格式。最後呼叫 `chart([3, 6, 2])`。
+--- start
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+--- sol
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+
+function chart(values) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "teal";
+  const max = Math.max(...values);
+  const slot = canvas.width / values.length;
+  values.forEach((v, i) => {
+    const h = (v / max) * canvas.height;
+    ctx.fillRect(i * slot, canvas.height - h, slot - 10, h);
+  });
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", `長條圖：${values.join("、")}`);
+}
+chart([3, 6, 2]);
+--- hints
+貼齊底部：y 是畫布高 - 長條高。
+第 i 個的 x 是 i * slot。
+--- tests
+第一根高 50 ;; [ctx.getImageData(10, 60, 1, 1).data[1] > 100, ctx.getImageData(10, 40, 1, 1).data[3]] ==> [true, 0]
+第二根最高 ;; ctx.getImageData(150, 3, 1, 1).data[3] ==> 255
+中間有空隙 ;; ctx.getImageData(95, 90, 1, 1).data[3] ==> 0
+有文字說明 ;; attr("canvas", "aria-label") ==> "長條圖：3、6、2"
+重畫會先清空 ;; (chart([1, 2]), ctx.getImageData(10, 40, 1, 1).data[3]) ==> 0
+=== final | 記帳小工具 | 前端大魔王
+完整的小作品：表單、清單、計算、儲存、篩選。寫法一樣是「改資料 → 存起來 → 重畫」。
+--- files
+@@ index.html
+<h1>記帳</h1>
+<form><label>項目 <input name="title"></label><label>金額 <input name="amount" type="number"></label><label>分類 <select name="cat"><option>餐飲</option><option>交通</option></select></label><button>新增</button></form>
+<label>篩選 <select id="filter"><option value="">全部</option><option>餐飲</option><option>交通</option></select></label>
+<ul></ul><p>總計 <strong id="total"></strong> 元</p><p id="empty">還沒有紀錄</p>
+--- task
+1. 新增：項目去空白後不能是空的、金額要大於 0，否則不加入。加完清空表單。最新的在最上面。
+2. 每個 `<li>` 顯示項目、金額，和一顆 `aria-label` 為「刪除 項目名稱」的按鈕。
+3. `#filter` 篩選分類，`#total` 只算看得到的，用千分位（`toLocaleString()`）。
+4. 沒有看得到的紀錄時，`#empty` 才出現。
+5. 每次改變都把陣列存進 `localStorage` 的 `records`；函式 `boot()` 讀出來並重畫，壞掉的內容當作空的。
+--- start
+let records = [];
+
+function boot() {
+}
+boot();
+--- sol
+let records = [];
+const form = document.querySelector("form");
+const filter = document.querySelector("#filter");
+
+function render() {
+  const shown = records.filter((r) => !filter.value || r.cat === filter.value);
+  document.querySelector("ul").replaceChildren(...shown.map((r) => {
+    const li = document.createElement("li");
+    li.textContent = `${r.title} ${r.amount.toLocaleString()} 元 `;
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+    btn.dataset.id = r.id;
+    btn.setAttribute("aria-label", `刪除 ${r.title}`);
+    li.append(btn);
+    return li;
+  }));
+  document.querySelector("#total").textContent = shown.reduce((s, r) => s + r.amount, 0).toLocaleString();
+  document.querySelector("#empty").hidden = shown.length > 0;
+}
+function commit(next) {
+  records = next;
+  localStorage.setItem("records", JSON.stringify(records));
+  render();
+}
+function boot() {
+  try {
+    records = JSON.parse(localStorage.getItem("records") ?? "[]");
+  } catch {
+    records = [];
+  }
+  render();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(form));
+  const title = d.title.trim();
+  const amount = Number(d.amount);
+  if (!title || !(amount > 0)) return;
+  const id = Math.max(0, ...records.map((r) => r.id)) + 1;
+  commit([{ id, title, amount, cat: d.cat }, ...records]);
+  form.reset();
+});
+document.querySelector("ul").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (btn) commit(records.filter((r) => r.id !== Number(btn.dataset.id)));
+});
+filter.addEventListener("change", render);
+boot();
+--- hints
+先寫 render()：篩選 → 畫清單 → 算總計 → 決定空白提示。
+寫一個 commit(新陣列)：換掉資料、存檔、重畫，三件事一起做就不會漏。
+金額檢查寫 !(amount > 0)，可以連 NaN 一起擋掉。
+--- tests
+一開始是空的 ;; [visible("#empty"), text("#total")] ==> [true, "0"]
+新增兩筆，最新在上 ;; (await type('[name="title"]', "午餐"), await type('[name="amount"]', "1200"), await submit("form"), await type('[name="title"]', "捷運"), await type('[name="amount"]', "30"), await type('[name="cat"]', "交通"), await submit("form"), [$$("li").length, text("li").includes("捷運"), text("#total"), visible("#empty")]) ==> [2, true, "1,230", false]
+擋掉壞資料 ;; (await type('[name="title"]', " "), await type('[name="amount"]', "5"), await submit("form"), await type('[name="title"]', "x"), await type('[name="amount"]', "-5"), await submit("form"), $$("li").length) ==> 2
+篩選 ;; (await type("#filter", "交通"), [$$("li").length, text("#total")]) ==> [1, "30"]
+重新開啟還在 ;; (await type("#filter", ""), records = [], boot(), $$("li").length) ==> 2
+刪除 ;; (await click('[aria-label="刪除 午餐"]'), [$$("li").length, JSON.parse(localStorage.getItem("records")).length]) ==> [1, 1]
+壞掉的存檔不會當機 ;; (localStorage.setItem("records", "{oops"), boot(), visible("#empty")) ==> true

@@ -1,0 +1,476 @@
+### 染坊 | 選對東西、上對顏色
+=== first | 換件衣服 | 灰撲撲蟲
+**CSS** 決定網頁長什麼樣子。一條規則是「選誰 { 屬性: 值; }」：
+
+```run
+h1 { color: tomato; }
+.note { background: gold; padding: 12px; }
+#main { font-size: 20px; }
+```
+
+- `h1` 選標籤、`.note` 選 class、`#main` 選 id。
+- 平常最常用 **class**，因為能重複用。
+- 每個屬性結尾要有分號。
+--- files
+@@ index.html
+<h1>咖啡店</h1>
+<p class="note">今天公休</p>
+<p>歡迎光臨</p>
+--- task
+標題 `h1` 的字變成 `rebeccapurple`；`.note` 背景 `gold`、內距 `12px`；所有段落 `p` 的字體大小 `18px`。
+--- start
+h1 {
+}
+--- sol
+h1 { color: rebeccapurple; }
+.note { background: gold; padding: 12px; }
+p { font-size: 18px; }
+--- hints
+class 前面有一個點：.note
+--- tests
+標題顏色 ;; css("h1", "color") === rgb("rebeccapurple")
+提醒的背景 ;; css(".note", "background-color") === rgb("gold")
+提醒的內距 ;; css(".note", "padding-left") ==> "12px"
+段落大小 ;; $$("p").map(p => css(p, "font-size")) ==> ["18px", "18px"]
+=== selectors | 精準鎖定 | 亂槍蟲
+| 寫法 | 選到 |
+|---|---|
+| `.card p` | card 裡面的 p（不管幾層） |
+| `.card > p` | card 的直接小孩 |
+| `a:hover` | 滑鼠移上去 |
+| `li:nth-child(even)` | 偶數個 |
+| `input[type="email"]` | 有這個屬性的 |
+| `.btn.primary` | 兩個 class 都有 |
+
+兩條規則搶同一個屬性時，**越具體的贏**：id > class > 標籤。一樣具體就後寫的贏。少用 `!important`，它會讓之後更難改。
+--- files
+@@ index.html
+<ul class="menu"><li>茶 <a href="#">買</a></li><li>咖啡 <a href="#">買</a></li><li>果汁 <a href="#">買</a></li><li>水 <a href="#">買</a></li></ul>
+<a href="#">其他連結</a>
+<button class="btn">取消</button> <button class="btn primary">送出</button>
+--- task
+`.menu` 裡偶數個 `li` 背景 `beige`；只有 `.menu` 裡的連結變 `seagreen` 而且沒有底線；同時有 `btn` 和 `primary` 的按鈕，背景 `seagreen`、字 `white`。
+--- start
+li { background: beige; }
+a { color: seagreen; }
+--- sol
+.menu li:nth-child(even) { background: beige; }
+.menu a { color: seagreen; text-decoration: none; }
+.btn.primary { background: seagreen; color: white; }
+--- hints
+偶數個：li:nth-child(even)
+.btn.primary 中間沒有空白，有空白就變成「btn 裡面的 primary」。
+--- tests
+只有偶數有背景 ;; $$(".menu li").map(l => css(l, "background-color") === rgb("beige")) ==> [false, true, false, true]
+選單連結 ;; $$(".menu a").every(a => css(a, "color") === rgb("seagreen") && css(a, "text-decoration-line") === "none")
+外面的連結不受影響 ;; css("body > a", "color") === rgb("seagreen") ==> false
+主要按鈕 ;; css(".primary", "background-color") === rgb("seagreen") && css(".primary", "color") === rgb("white")
+取消鈕沒變 ;; css(".btn:not(.primary)", "background-color") === rgb("seagreen") ==> false
+=== box | 一切都是盒子 | 膨脹蟲
+每個元素都是一個盒子，由內到外：**內容 → padding → border → margin**。
+
+```run
+.box {
+  box-sizing: border-box;   /* width 包含 padding 和 border */
+  width: 200px;
+  padding: 16px;
+  border: 2px solid teal;
+  margin: 20px auto;        /* 上下 20、左右自動＝水平置中 */
+}
+```
+
+預設的 `width` 只算內容，加了 padding 就變寬、撐破版面。所以大家開頭都會寫：
+
+```
+* { box-sizing: border-box; }
+```
+--- files
+@@ index.html
+<style>body{margin:0}</style>
+<div class="card"><h2>茶</h2><p>清香回甘</p></div>
+<div class="card box">第二張</div>
+--- task
+`.card`：實際寬度剛好 240px（含內距和邊框）、內距 20px、邊框 1px solid `silver`、圓角 12px、水平置中、上下外距 16px。
+--- start
+.card {
+  width: 240px;
+  padding: 20px;
+}
+--- sol
+* { box-sizing: border-box; }
+.card {
+  width: 240px;
+  padding: 20px;
+  border: 1px solid silver;
+  border-radius: 12px;
+  margin: 16px auto;
+}
+--- hints
+box-sizing: border-box; 讓 240 包含內距和邊框。
+margin: 16px auto; 左右 auto 就會置中。
+--- tests
+實際寬度 240 ;; rect(".card").width ==> 240
+內距 ;; css(".card", "padding-top") ==> "20px"
+邊框 ;; [css(".card", "border-top-width"), css(".card", "border-top-style"), css(".card", "border-top-color") === rgb("silver")] ==> ["1px", "solid", true]
+圓角 ;; css(".card", "border-top-left-radius") ==> "12px"
+水平置中 ;; Math.abs(rect(".card").left + rect(".card").width / 2 - document.documentElement.clientWidth / 2) <= 1
+上下外距 ;; css(".card", "margin-top") ==> "16px"
+=== type | 好讀的文字 | 螞蟻字魔王
+字很多的頁面，好不好讀取決於幾個數字：
+
+- 內文至少 `16px`，行高 `1.6` 到 `1.8`（不加單位）。
+- 一行不要太長，`max-width: 65ch`（ch 約等於一個字寬）。
+- `rem` 是「網頁基本字級的幾倍」，使用者調大字時會一起放大。
+- 顏色對比要夠，淺灰配白底很難讀。
+
+用 CSS **變數**把顏色集中管理：
+
+```run
+:root { --brand: #0f766e; --ink: #1c1917; }
+h1 { color: var(--brand); }
+body { color: var(--ink); line-height: 1.7; }
+```
+--- files
+@@ index.html
+<article><h1>為什麼學程式</h1><p class="lead">因為想做出自己的東西，想看到它在別人的手機上動起來。</p><p>一開始很難，後來就習慣了。每天寫一點點，三個月後回頭看，會被自己嚇到。</p></article>
+--- task
+在 `:root` 定義 `--brand`（`#b45309`）。`article` 最大寬度 `65ch`、行高 `1.7`。`h1` 用 `var(--brand)`、大小 `2.5rem`、行高 `1.2`。`.lead` 大小 `1.25rem`。
+--- start
+article {
+}
+--- sol
+:root { --brand: #b45309; }
+article { max-width: 65ch; line-height: 1.7; }
+h1 { color: var(--brand); font-size: 2.5rem; line-height: 1.2; }
+.lead { font-size: 1.25rem; }
+--- hints
+變數名稱前面有兩條線：--brand，用的時候 var(--brand)。
+行高不要加單位：line-height: 1.7;
+--- tests
+有定義變數 ;; css(":root", "--brand").trim() ==> "#b45309"
+標題用品牌色 ;; css("h1", "color") === rgb("#b45309") && /var\(\s*--brand/.test(SRC)
+標題 2.5rem ;; css("h1", "font-size") ==> "40px"
+引言 1.25rem ;; css(".lead", "font-size") ==> "20px"
+行高 1.7 倍 ;; css("article p:last-child", "line-height") ==> "27.2px"
+有限制寬度 ;; /max-width:\s*65ch/.test(SRC)
+### 版面 | 把東西放到對的位置
+=== flex | 排排站 | 擠擠蟲
+`display: flex` 讓小孩排成一列，超好用：
+
+```run
+.row {
+  display: flex;
+  justify-content: space-between;  /* 主軸：左右怎麼分 */
+  align-items: center;             /* 交叉軸：上下怎麼對齊 */
+  gap: 12px;                       /* 間隔 */
+}
+.grow { flex: 1; }                 /* 把剩下的空間吃掉 */
+```
+
+- `flex-direction: column` 改成直的，兩個軸也跟著交換。
+- `flex-wrap: wrap` 放不下就換行。
+- 某一個要推到最右邊：`margin-left: auto`。
+--- files
+@@ index.html
+<style>body{margin:0;width:600px}.logo{height:40px;width:80px;background:teal}</style>
+<header class="bar"><div class="logo"></div><a href="#">首頁</a><a href="#">作品</a><button class="login">登入</button></header>
+--- task
+把 `.bar` 做成導覽列：排成一列、上下置中、間隔 `16px`、內距 `12px`；「登入」鈕推到最右邊。
+--- start
+.bar {
+}
+--- sol
+.bar { display: flex; align-items: center; gap: 16px; padding: 12px; }
+.login { margin-left: auto; }
+--- hints
+上下置中是 align-items: center。
+.login { margin-left: auto; } 會把左邊的空間全部吃掉。
+--- tests
+排成一列 ;; css(".bar", "display") ==> "flex"
+上下置中 ;; $$(".bar > *").every(e => Math.abs(rect(e).top + rect(e).height / 2 - (rect(".bar").top + rect(".bar").height / 2)) <= 1)
+間隔 16px ;; Math.round(rect(".bar a").left - rect(".logo").right) ==> 16
+登入在最右邊 ;; Math.round(rect(".bar").right - rect(".login").right) ==> 12
+=== grid | 棋盤 | 錯位蟲
+有列也有欄，就用 `grid`：
+
+```run
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);   /* 三欄平分 */
+  gap: 16px;
+}
+```
+
+`fr` 是「剩下空間的一份」。最實用的一行，會自動決定要幾欄：
+
+```
+grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+```
+
+某一格要跨欄：`grid-column: span 2;`。
+--- files
+@@ index.html
+<style>body{margin:0}.item{background:khaki;height:60px}</style>
+<div class="gallery"><div class="item big">1</div><div class="item">2</div><div class="item">3</div><div class="item">4</div><div class="item">5</div></div>
+--- task
+`.gallery` 用 grid，每欄最少 `180px`、自動決定欄數、平分寬度、間隔 `20px`。`.big` 橫跨兩欄。
+--- start
+.gallery {
+  display: grid;
+}
+--- sol
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+.big { grid-column: span 2; }
+--- hints
+repeat(auto-fill, minmax(180px, 1fr))
+--- tests
+800 寬時有 4 欄 ;; (await width(800), css(".gallery", "grid-template-columns").split(" ").length) ==> 4
+400 寬時有 2 欄 ;; (await width(400), css(".gallery", "grid-template-columns").split(" ").length) ==> 2
+間隔 ;; css(".gallery", "column-gap") ==> "20px"
+第一格跨兩欄 ;; (await width(800), Math.round(rect(".big").width - rect(".item:nth-child(2)").width * 2)) ==> 20
+=== position | 浮起來 | 漂浮蟲
+| `position` | 效果 |
+|---|---|
+| `relative` | 位置不變，但成為小孩定位的參考 |
+| `absolute` | 脫離排版，對齊最近一個有定位的祖先 |
+| `fixed` | 釘在螢幕上 |
+| `sticky` | 捲到頂端就黏住 |
+
+```run
+.card { position: relative; width: 200px; height: 80px; background: beige; }
+.badge { position: absolute; top: 8px; right: 8px; background: tomato; color: white; }
+```
+
+重疊時 `z-index` 大的在上面，只對有定位的元素有效。
+--- files
+@@ index.html
+<style>body{margin:0}.card{margin:30px;width:200px;height:120px;background:beige}.badge{background:tomato;color:white}</style>
+<header class="top">選單</header>
+<div class="card"><span class="badge">新</span>商品</div>
+<button class="help">?</button><div style="height:1500px"></div>
+--- task
+`.badge` 放在 `.card` 的右上角，距離上、右各 `8px`；`.top` 捲動時黏在頂端（背景 `white`）；`.help` 永遠固定在螢幕右下角，距離右、下各 `20px`。
+--- start
+.badge {
+  position: absolute;
+}
+--- sol
+.card { position: relative; }
+.badge { position: absolute; top: 8px; right: 8px; }
+.top { position: sticky; top: 0; background: white; z-index: 1; }
+.help { position: fixed; right: 20px; bottom: 20px; }
+--- hints
+.card 要設 position: relative，badge 才會對齊它，不然會跑到整個頁面的角落。
+sticky 一定要搭配 top: 0。
+--- tests
+標籤在卡片右上 ;; [Math.round(rect(".badge").top - rect(".card").top), Math.round(rect(".card").right - rect(".badge").right)] ==> [8, 8]
+選單會黏住 ;; (scrollTo(0, 500), await wait(60), Math.round(rect(".top").top)) ==> 0
+說明鈕固定在右下 ;; [Math.round(document.documentElement.clientWidth - rect(".help").right), Math.round(innerHeight - rect(".help").bottom)] ==> [20, 20]
+=== responsive | 手機也要好看 | 變形魔王
+**先寫手機版，再用媒體查詢加寬螢幕的樣子**：
+
+```run
+.layout { display: grid; gap: 16px; }
+@media (min-width: 700px) {
+  .layout { grid-template-columns: 200px 1fr; }
+}
+```
+
+- `clamp(最小, 理想, 最大)`：字級會跟著螢幕縮放，例如 `clamp(28px, 5vw, 56px)`。
+- 圖片一律 `max-width: 100%`，才不會撐破。
+- 手指要按的東西至少 44px 高。
+--- files
+@@ index.html
+<style>*{box-sizing:border-box}body{margin:0}</style>
+<h1>作品集</h1><div class="layout"><aside class="side">選單</aside><main>內容<br><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'><rect width='900' height='300' fill='teal'/></svg>" alt=""></main></div><button class="cta">報名</button>
+--- task
+`.layout`：手機上下排；螢幕 700px 以上變兩欄，左邊固定 `200px`，右邊吃掉剩下的。`h1` 字級用 `clamp`，最小 `28px`、理想 `6vw`、最大 `48px`。圖片不超出容器。`.cta` 至少 44px 高，手機上占滿寬度，700px 以上恢復自動寬度。
+--- start
+.layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+}
+--- sol
+.layout { display: grid; }
+.layout > * { min-width: 0; }
+h1 { font-size: clamp(28px, 6vw, 48px); }
+img { max-width: 100%; }
+.cta { min-height: 44px; width: 100%; }
+@media (min-width: 700px) {
+  .layout { grid-template-columns: 200px 1fr; }
+  .cta { width: auto; }
+}
+--- hints
+手機的樣式寫在外面，寬螢幕的放進 @media (min-width: 700px)。
+圖片：img { max-width: 100%; }。grid 的小孩如果被撐開，加 min-width: 0。
+--- tests
+手機上下排 ;; (await width(360), rect("main").top >= rect(".side").bottom - 1) ==> true
+手機沒有左右捲動 ;; (await width(360), document.documentElement.scrollWidth <= 360) ==> true
+手機標題 28px ;; (await width(360), css("h1", "font-size")) ==> "28px"
+手機按鈕滿版、夠高 ;; (await width(360), [Math.round(rect(".cta").width), rect(".cta").height >= 44]) ==> [360, true]
+電腦兩欄 ;; (await width(1000), [Math.round(rect(".side").width), rect("main").top === rect(".side").top]) ==> [200, true]
+電腦標題 48px ;; (await width(1000), css("h1", "font-size")) ==> "48px"
+電腦按鈕自動寬 ;; (await width(1000), rect(".cta").width < 200) ==> true
+### 特效屋 | 動起來
+=== states | 會回應的按鈕 | 木頭蟲
+好的按鈕會回應你：
+
+```run
+button { background: teal; color: white; transition: background .2s, transform .2s; }
+button:hover { background: darkslategray; }
+button:active { transform: scale(.96); }
+button:focus-visible { outline: 3px solid orange; outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+```
+
+- `transition` 讓改變有過程。
+- 用鍵盤的人靠**焦點外框**知道自己在哪，不要寫 `outline: none` 就算了。
+- 動畫盡量只動 `transform` 和 `opacity`，最順。
+--- files
+@@ index.html
+<button class="btn">報名</button> <button class="btn" disabled>額滿</button>
+--- task
+`.btn`：背景 `darkgreen`、字 `white`，`transform` 變化用 0.2 秒。滑過去往上移 `2px`。鍵盤聚焦時 3px 實線外框（顏色自選）。停用時透明度 `0.5`，而且滑過去不會動。
+--- start
+.btn {
+  background: darkgreen;
+  color: white;
+}
+--- sol
+.btn { background: darkgreen; color: white; transition: transform .2s; }
+.btn:not(:disabled):hover { transform: translateY(-2px); }
+.btn:focus-visible { outline: 3px solid orange; }
+.btn:disabled { opacity: .5; }
+--- hints
+往上移：transform: translateY(-2px);
+停用時不要動：.btn:not(:disabled):hover
+--- tests
+過場 0.2 秒 ;; css(".btn", "transition-duration").includes("0.2s") && /transform|all/.test(css(".btn", "transition-property"))
+滑過去往上 ;; /:hover[^{}]*\{[^}]*translate(Y|3d)?\([^)]*-2px/.test(SRC)
+鍵盤外框 ;; /:focus-visible[^{}]*\{[^}]*outline:[^;}]*3px/.test(SRC)
+停用變淡 ;; css(".btn[disabled]", "opacity") ==> "0.5"
+停用不會動 ;; /:not\(\s*(:disabled|\[disabled\])\s*\)|:enabled|:disabled[^{}]*\{[^}]*(transform:\s*none|pointer-events:\s*none)/.test(SRC)
+=== animation | 自己會動 | 抖抖蟲
+```run
+@keyframes pop {
+  from { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.15); }
+  to   { transform: scale(1); opacity: 1; }
+}
+h1 { animation: pop .5s ease-out both; }
+```
+
+`animation: 名字 時間 速度曲線 延遲 次數 填充`。轉不停用 `infinite`，`both` 讓開頭和結尾的樣子留住。
+
+有些人看到動畫會頭暈，他們在系統裡關掉了動態效果，要尊重：
+
+```
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+```
+--- files
+@@ index.html
+<div class="spinner" role="status" aria-label="載入中"></div>
+--- task
+做一個載入圈圈 `.spinner`：40px 正方形、`border-radius: 50%`、邊框 `4px`，其中上邊框顏色不同；用 `@keyframes spin` 一直旋轉，一圈 1 秒、等速（`linear`）。使用者設定減少動態時要停掉。
+--- start
+.spinner {
+  width: 40px;
+  height: 40px;
+}
+--- sol
+.spinner {
+  box-sizing: border-box; width: 40px; height: 40px;
+  border: 4px solid lightgray; border-top-color: teal; border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+--- hints
+@keyframes spin { to { transform: rotate(360deg); } } 只寫終點就好。
+先寫四邊 border，再用 border-top-color 改其中一邊。
+--- tests
+是圓的 ;; css(".spinner", "border-top-left-radius") ==> "50%"
+上邊框不同色 ;; css(".spinner", "border-top-color") !== css(".spinner", "border-left-color") && css(".spinner", "border-top-width") === "4px"
+動畫設定 ;; [css(".spinner", "animation-name"), css(".spinner", "animation-duration"), css(".spinner", "animation-timing-function"), css(".spinner", "animation-iteration-count")] ==> ["spin", "1s", "linear", "infinite"]
+會轉 ;; /@keyframes\s+spin[\s\S]*rotate\(\s*(360deg|1turn)/.test(SRC)
+尊重減少動態 ;; /prefers-reduced-motion:\s*reduce/.test(SRC)
+=== pseudo | 憑空變出來 | 幻影蟲
+`::before` 和 `::after` 可以不改 HTML，就加上裝飾：
+
+```run
+h1::before { content: ""; display: inline-block; width: 12px; height: 12px; background: tomato; margin-right: 8px; }
+```
+
+一定要寫 `content`，沒有就不會出現。重要的文字不要放這裡，複製不到、搜尋不到。
+
+`:has()` 可以「看小孩決定爸爸」：`.card:has(img)` 是有圖片的卡片。
+--- files
+@@ index.html
+<style>body{margin:20px}</style>
+<label class="field"><input required> 姓名</label>
+<label class="field"><input> 暱稱</label>
+<h2 class="title">最新消息</h2>
+--- task
+`.title` 底下加一條用 `::after` 做的線：寬 `40px`、高 `4px`、`orange`、自成一行（`display: block`）。用 `:has()` 讓**裡面有必填欄位**的 `.field`，前面用 `::before` 加上 `*`，顏色 `crimson`。
+--- start
+.title::after {
+  width: 40px;
+}
+--- sol
+.title::after { content: ""; display: block; width: 40px; height: 4px; background: orange; }
+.field:has(input:required)::before { content: "*"; color: crimson; }
+--- hints
+裝飾線的 content 可以是空字串：content: "";
+.field:has(input:required)::before
+--- tests
+標題底線 ;; [css(".title", "width", "::after"), css(".title", "height", "::after"), css(".title", "display", "::after")] ==> ["40px", "4px", "block"]
+底線顏色 ;; css(".title", "background-color", "::after") === rgb("orange") && css(".title", "content", "::after") !== "none"
+必填有星號 ;; css(".field:nth-of-type(1)", "content", "::before") ==> "\"*\""
+星號顏色 ;; css(".field:nth-of-type(1)", "color", "::before") === rgb("crimson")
+非必填沒有 ;; css(".field:nth-of-type(2)", "content", "::before") ==> "none"
+=== final | 定價頁 | 時尚大魔王
+每個新創網站都有的定價頁。先做手機版，再處理寬螢幕，最後加細節。
+--- files
+@@ index.html
+<main class="page">
+<h1>選擇方案</h1>
+<div class="plans">
+<section class="plan"><h2>入門</h2><p class="price">0 元</p><button>開始</button></section>
+<section class="plan featured"><h2>團隊</h2><p class="price">299 元</p><button>開始</button></section>
+<section class="plan"><h2>企業</h2><p class="price">999 元</p><button>聯絡我們，讓專人介紹</button></section>
+</div></main>
+--- task
+1. `:root` 定義 `--brand` 和 `--surface`，並真的使用。深色模式（`prefers-color-scheme: dark`）換掉 `--surface`。
+2. `.page` 最寬 `960px` 並置中，左右有內距。
+3. `.plans`：手機一欄；`720px` 以上三欄等寬；間隔 `24px`。
+4. `.plan` 有內距、圓角、`--surface` 背景；裡面直的排，**三張卡片的按鈕都貼齊底部**。
+5. `.featured` 有 `--brand` 顏色的 2px 邊框，並用 `::before` 顯示「最受歡迎」。
+6. 按鈕至少 `44px` 高，有 `:focus-visible` 樣式。
+--- start
+:root {
+}
+--- sol
+:root { --brand: #0f766e; --surface: #f5f5f4; }
+@media (prefers-color-scheme: dark) { :root { --surface: #292524; } }
+* { box-sizing: border-box; }
+.page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+.plans { display: grid; gap: 24px; }
+.plan { display: flex; flex-direction: column; padding: 24px; border-radius: 16px; background: var(--surface); }
+.featured { border: 2px solid var(--brand); }
+.featured::before { content: "最受歡迎"; color: var(--brand); }
+.plan button { min-height: 44px; margin-top: auto; }
+.plan button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+@media (min-width: 720px) { .plans { grid-template-columns: repeat(3, 1fr); } }
+--- hints
+卡片用 flex-direction: column，按鈕 margin-top: auto 就會貼到底。
+深色模式只要在 @media 裡重新定義變數，其他都不用改。
+手機預設就是一欄，寬螢幕才加 repeat(3, 1fr)。
+--- tests
+變數有定義也有使用 ;; !!css(":root", "--brand").trim() && !!css(":root", "--surface").trim() && /var\(--brand/.test(SRC) && /var\(--surface/.test(SRC)
+有深色模式 ;; /prefers-color-scheme:\s*dark[\s\S]*--surface/.test(SRC)
+手機一欄、沒有左右捲 ;; (await width(360), [css(".plans", "grid-template-columns").split(" ").length, document.documentElement.scrollWidth <= 360]) ==> [1, true]
+電腦三欄等寬 ;; (await width(1100), new Set($$(".plan").map(p => Math.round(rect(p).width))).size === 1 && rect(".plan").top === rect(".plan:last-child").top) ==> true
+最寬 960 且置中 ;; (await width(1200), [Math.round(rect(".page").width), Math.abs(rect(".page").left + 480 - document.documentElement.clientWidth / 2) <= 1]) ==> [960, true]
+按鈕貼齊底部 ;; (await width(1100), new Set($$(".plan").map(p => Math.round(rect(p).bottom - rect(p.querySelector("button")).bottom - parseFloat(css(p, "border-bottom-width"))))).size === 1 && $$(".plan button").every(b => Math.abs(rect(b).bottom - rect(".featured button").bottom) <= 2.5)) ==> true
+推薦標籤 ;; css(".featured", "content", "::before").includes("最受歡迎") && css(".featured", "border-top-width") === "2px"
+按鈕夠大、有焦點樣式 ;; $$("button").every(b => rect(b).height >= 44) && /:focus-visible/.test(SRC)

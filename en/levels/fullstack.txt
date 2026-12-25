@@ -1,0 +1,774 @@
+### The First Line | Frontend meets backend
+=== hello | There and back | Disconnected Bug
+**Full stack** means you can do the frontend, backend and database, and connect them. Every level in this game has several files:
+
+- `server.js`: the backend, using Express
+- `index.html`, `app.js`: the frontend
+
+The frontend calls its own backend with `fetch("/api/...")`. What the two sides agree on (addresses, fields, status codes) is the **API contract**. Settle it before you start, and you can split the work.
+With `<script type="module">`, the frontend can use `await` at the top level.
+--- task
+In the backend, `GET /api/hello` returns `{ message: "Backend connected" }`. The frontend calls it after loading and puts the message in the `<h1>`.
+--- start
+//// server.js
+import express from "express";
+const app = express();
+
+//// index.html
+<h1>Loading…</h1>
+<script type="module" src="app.js"></script>
+
+//// app.js
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.get("/api/hello", (req, res) => res.json({ message: "Backend connected" }));
+
+//// index.html
+<h1>Loading…</h1>
+<script type="module" src="app.js"></script>
+
+//// app.js
+const res = await fetch("/api/hello");
+const { message } = await res.json();
+document.querySelector("h1").textContent = message;
+--- hints
+Do the backend first. Once the address and field name are settled, write the frontend.
+--- tests
+Backend answers correctly ;; (await call("GET", "/api/hello")).body ==> { message: "Backend connected" }
+Page is updated ;; (await wait(80), text("h1")) ==> "Backend connected"
+Not hard-coded ;; /Backend connected/.test(SRC.split("//// app.js")[1] ?? "") ==> false
+=== post | Sending data over | Mute Postman
+Sending data takes three things: the method, the header, and a body with the object turned into text.
+
+```
+await fetch("/api/notes", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text }),
+});
+```
+
+Without `Content-Type`, the backend's `express.json()` does nothing and `req.body` is empty. In the backend, remember `app.use(express.json())`.
+--- task
+Make a message board. Backend: `GET /api/notes` returns an array. `POST /api/notes` takes `{ text }`; if it is empty after trimming, return 400 `{ error: "Please write something" }`; on success return 201 and the new `{ id, text }`. Frontend: list everything on load; after sending the form, add it, clear the input and update the list; when the backend returns an error, put `error` in `#err`.
+--- start
+//// server.js
+import express from "express";
+const app = express();
+const notes = [{ id: 1, text: "first" }];
+
+//// index.html
+<form><input name="text" aria-label="Message"><button>Send</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+const notes = [{ id: 1, text: "first" }];
+
+app.get("/api/notes", (req, res) => res.json(notes));
+app.post("/api/notes", (req, res) => {
+  const text = (req.body.text ?? "").trim();
+  if (!text) return res.status(400).json({ error: "Please write something" });
+  const note = { id: notes.length + 1, text };
+  notes.push(note);
+  res.status(201).json(note);
+});
+
+//// index.html
+<form><input name="text" aria-label="Message"><button>Send</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+const err = document.querySelector("#err");
+
+async function load() {
+  const notes = await (await fetch("/api/notes")).json();
+  document.querySelector("ul").replaceChildren(...notes.map((n) => {
+    const li = document.createElement("li");
+    li.textContent = n.text;
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/notes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: form.elements.text.value }),
+  });
+  if (!res.ok) {
+    err.textContent = (await res.json()).error;
+    return;
+  }
+  err.textContent = "";
+  form.reset();
+  await load();
+});
+load();
+--- hints
+First use the checks to make sure both backend routes are right, then write the frontend.
+Calling load() again after adding is the simplest way, and hard to get wrong.
+--- tests
+Lists what is there ;; (await wait(80), $$("li").map(l => l.textContent)) ==> ["first"]
+Add ;; (await type('[name="text"]', "second"), await submit("form"), await wait(120), [$$("li").map(l => l.textContent), $('[name="text"]').value]) ==> [["first", "second"], ""]
+Really stored in the backend ;; (await call("GET", "/api/notes")).body.length ==> 2
+Blank shows an error ;; (await type('[name="text"]', " "), await submit("form"), await wait(80), text("#err")) ==> "Please write something"
+Backend refuses it too ;; (await call("POST", "/api/notes", { body: {} })).status ==> 400
+No page reload ;; RELOAD ==> 0
+=== db | All three layers | Memory Gap Boss
+With a database added, the journey of a piece of data is complete:
+
+**Screen → fetch → route → SQL → database**, and all the way back.
+
+```
+import Database from "better-sqlite3";
+const db = new Database("app.db");
+db.exec("CREATE TABLE IF NOT EXISTS ...");
+```
+
+SQLite has no booleans, so use 0 and 1, and convert with `!!row.done` when sending to the frontend.
+
+When something breaks, look from back to front: is it in the database? What did the backend send? What did the frontend receive? Check one part at a time.
+--- task
+Make a to-do list stored in the SQLite table `todos(id, title, done)`. Backend: `GET /api/todos` (`done` is a boolean), `POST /api/todos`, `PATCH /api/todos/:id` (takes `{ done }`, 404 if there is none). Frontend: each item is an `<li>` with a checkbox and the title, ticking it updates it, and a form adds items.
+--- start
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("app.db");
+
+//// index.html
+<form><input name="title" aria-label="To-do"><button>Add</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("app.db");
+db.exec("CREATE TABLE IF NOT EXISTS todos(id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
+
+const view = (row) => ({ ...row, done: !!row.done });
+const byId = db.prepare("SELECT * FROM todos WHERE id = ?");
+
+app.get("/api/todos", (req, res) => {
+  res.json(db.prepare("SELECT * FROM todos ORDER BY id").all().map(view));
+});
+app.post("/api/todos", (req, res) => {
+  const { lastInsertRowid } = db.prepare("INSERT INTO todos(title) VALUES (?)").run(req.body.title);
+  res.status(201).json(view(byId.get(lastInsertRowid)));
+});
+app.patch("/api/todos/:id", (req, res) => {
+  const { changes } = db.prepare("UPDATE todos SET done = ? WHERE id = ?").run(req.body.done ? 1 : 0, req.params.id);
+  if (!changes) return res.status(404).json({ error: "Not found" });
+  res.json(view(byId.get(req.params.id)));
+});
+
+//// index.html
+<form><input name="title" aria-label="To-do"><button>Add</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+
+async function api(method, path, body) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+async function load() {
+  const todos = await api("GET", "/todos");
+  document.querySelector("ul").replaceChildren(...todos.map((t) => {
+    const li = document.createElement("li");
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = t.done;
+    box.addEventListener("change", async () => {
+      await api("PATCH", `/todos/${t.id}`, { done: box.checked });
+      load();
+    });
+    label.append(box, ` ${t.title}`);
+    li.append(label);
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await api("POST", "/todos", { title: form.elements.title.value });
+  form.reset();
+  load();
+});
+load();
+--- hints
+run() returns { changes, lastInsertRowid }. If changes is 0 there was no such row.
+In the frontend write a small tool api(method, path, body), so you do not repeat the headers every time.
+--- tests
+Adds two ;; (await type('[name="title"]', "sign up"), await submit("form"), await wait(120), await type('[name="title"]', "find a team"), await submit("form"), await wait(120), $$("li").map(l => l.textContent.trim())) ==> ["sign up", "find a team"]
+Ticking saves to the database ;; (await click('li input[type="checkbox"]'), await wait(120), (await call("GET", "/api/todos")).body) ==> [{ id: 1, title: "sign up", done: true }, { id: 2, title: "find a team", done: false }]
+Page matches the data ;; $$('li input[type="checkbox"]').map(c => c.checked) ==> [true, false]
+One that does not exist ;; (await call("PATCH", "/api/todos/99", { body: { done: true } })).status ==> 404
+### Wiring It Up | The details of real products
+=== react | React with a backend | Half Done Bug
+Most projects use React for the frontend. Put everything that calls the backend in `api.js`, and components only deal with the screen:
+
+```
+// api.js
+export async function api(path, options = {}) { ... }
+
+// App.jsx
+useEffect(() => { api("/posts").then(setPosts); }, []);
+```
+
+List data has several states: loading, failed, empty, and with content. Draw all four.
+--- task
+The backend's `GET /api/events` is already written (the first call returns 500). Finish `getEvents()` in `api.js` (throws if not ok) and `App.jsx`: show "Loading…" while loading; on failure show "Could not load" and a "Reload" button; for an empty array show "No events right now"; with data, list each `title` in an `<li>`.
+--- start
+//// server.js
+import express from "express";
+const app = express();
+let calls = 0;
+app.get("/api/events", (req, res) => {
+  if (++calls === 1) return res.status(500).json({ error: "warming up" });
+  if (calls === 3) return res.json([]);
+  res.json([{ id: 1, title: "Hackathon" }, { id: 2, title: "Book club" }]);
+});
+
+//// api.js
+export async function getEvents() {
+}
+
+//// App.jsx
+import { useState, useEffect } from "react";
+import { getEvents } from "./api.js";
+
+export default function App() {
+  return <button>Reload</button>;
+}
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+let calls = 0;
+app.get("/api/events", (req, res) => {
+  if (++calls === 1) return res.status(500).json({ error: "warming up" });
+  if (calls === 3) return res.json([]);
+  res.json([{ id: 1, title: "Hackathon" }, { id: 2, title: "Book club" }]);
+});
+
+//// api.js
+export async function getEvents() {
+  const res = await fetch("/api/events");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+//// App.jsx
+import { useState, useEffect } from "react";
+import { getEvents } from "./api.js";
+
+export default function App() {
+  const [state, setState] = useState({ status: "loading" });
+
+  async function load() {
+    setState({ status: "loading" });
+    try {
+      setState({ status: "ok", events: await getEvents() });
+    } catch {
+      setState({ status: "error" });
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  if (state.status === "loading") return <p>Loading…</p>;
+  if (state.status === "error") return <p>Could not load <button onClick={load}>Reload</button></p>;
+  return (
+    <>
+      {state.events.length === 0 && <p>No events right now</p>}
+      <ul>{state.events.map((e) => <li key={e.id}>{e.title}</li>)}</ul>
+      <button onClick={load}>Reload</button>
+    </>
+  );
+}
+--- hints
+Use one state object { status, events }, and "loading and failed at the same time" can never happen.
+useEffect(() => { load(); }, []);
+Keep a reload button when there is data too. The checks press the button starting with "Reload".
+--- tests
+First call fails ;; (await wait(150), text("#root").includes("Could not load")) ==> true
+Reload works ;; (await click(btn("Reload")), await wait(150), $$("li").map(l => l.textContent)) ==> ["Hackathon", "Book club"]
+Empty state ;; (await click(btn("Reload")), await wait(150), text("#root").includes("No events right now")) ==> true
+=== auth | Login and permissions | Overstepping Bug
+Two questions that look alike but differ:
+
+- **Who are you?** (authentication, 401): not logged in or an invalid pass
+- **May you do this?** (authorisation, 403): logged in, but this is not yours
+
+The most common hole is only hiding the button in the frontend. Anyone can call your API directly, so **the backend must check whether this record is theirs**.
+--- task
+The backend already has login. Add: `requireAuth`, which reads the pass from `Authorization: Bearer`, sets `req.user`, and returns 401 if invalid. `POST /api/posts` needs login, and `author` **is the logged-in user**, never what the body says. `DELETE /api/posts/:id` needs login: 404 if not found, 403 if not the author, 204 on success. After login the frontend stores `token` and shows "Delete" only next to **their own** posts.
+--- start
+//// server.js
+import express from "express";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = "dev-secret";
+let posts = [{ id: 1, author: "Coco", text: "meow" }, { id: 2, author: "Slink", text: "hiss" }];
+app.post("/api/login", (req, res) => res.json({ token: jwt.sign({ name: req.body.name }, SECRET), name: req.body.name }));
+app.get("/api/posts", (req, res) => res.json(posts));
+
+//// index.html
+<form><input name="name" aria-label="Name"><button>Log in</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+let me = null;
+let token = "";
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = "dev-secret";
+let posts = [{ id: 1, author: "Coco", text: "meow" }, { id: 2, author: "Slink", text: "hiss" }];
+app.post("/api/login", (req, res) => res.json({ token: jwt.sign({ name: req.body.name }, SECRET), name: req.body.name }));
+app.get("/api/posts", (req, res) => res.json(posts));
+
+function requireAuth(req, res, next) {
+  try {
+    req.user = jwt.verify((req.get("authorization") ?? "").replace("Bearer ", ""), SECRET);
+  } catch {
+    return res.status(401).json({ error: "Please log in" });
+  }
+  next();
+}
+app.post("/api/posts", requireAuth, (req, res) => {
+  const post = { id: Math.max(0, ...posts.map((p) => p.id)) + 1, author: req.user.name, text: req.body.text };
+  posts.push(post);
+  res.status(201).json(post);
+});
+app.delete("/api/posts/:id", requireAuth, (req, res) => {
+  const post = posts.find((p) => p.id === Number(req.params.id));
+  if (!post) return res.status(404).json({ error: "Not found" });
+  if (post.author !== req.user.name) return res.status(403).json({ error: "This is not your post" });
+  posts = posts.filter((p) => p !== post);
+  res.sendStatus(204);
+});
+
+//// index.html
+<form><input name="name" aria-label="Name"><button>Log in</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+let me = null;
+let token = "";
+const form = document.querySelector("form");
+
+async function load() {
+  const posts = await (await fetch("/api/posts")).json();
+  document.querySelector("ul").replaceChildren(...posts.map((p) => {
+    const li = document.createElement("li");
+    li.textContent = `${p.author}: ${p.text} `;
+    if (p.author === me) {
+      const btn = document.createElement("button");
+      btn.textContent = "Delete";
+      btn.addEventListener("click", async () => {
+        await fetch(`/api/posts/${p.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+        load();
+      });
+      li.append(btn);
+    }
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: form.elements.name.value }),
+  });
+  ({ token, name: me } = await res.json());
+  load();
+});
+load();
+--- hints
+The backend checks in this order: logged in? → does it exist? → is it theirs?
+form.elements.name is the input. form.name is the form's own name.
+Hiding the button is only good manners. The real protection is in the backend.
+--- tests
+Cannot delete without login ;; (await call("DELETE", "/api/posts/1")).status ==> 401
+Deleting someone else's ;; await (async () => { const { token } = (await call("POST", "/api/login", { body: { name: "Slink" } })).body; return (await call("DELETE", "/api/posts/1", { headers: { Authorization: "Bearer " + token } })).status; })() ==> 403
+Author cannot be faked ;; await (async () => { const { token } = (await call("POST", "/api/login", { body: { name: "Slink" } })).body; return (await call("POST", "/api/posts", { headers: { Authorization: "Bearer " + token }, body: { text: "Hi", author: "boss" } })).body.author; })() ==> "Slink"
+No delete button without login ;; (await wait(80), $$("li button").length) ==> 0
+Can only delete your own after login ;; (await type('[name="name"]', "Coco"), await submit("form"), await wait(150), [$$("li button").length, text("li").includes("Delete")]) ==> [1, true]
+Deleted ;; (await click(btn("Delete")), await wait(150), (await call("GET", "/api/posts")).body.some(p => p.author === "Coco")) ==> false
+=== optimistic | Change the screen first | Sluggish Boss
+Pressing a heart and waiting half a second for it to turn red feels slow. **Optimistic updates**: assume it will work and change the screen at once. If it fails, change it back and tell the user.
+
+Steps:
+1. Remember the old state
+2. Change the screen at once
+3. Call the backend
+4. On failure, restore it and show a message
+
+It suits small actions (likes, ticks), not things you cannot guess, such as payments.
+--- task
+The backend is ready: `POST /api/like` takes `{ on }` and returns `{ likes }` after 80 ms, and the third call fails. Finish `App.jsx`: the button text is "♥ NUMBER" and `aria-pressed` says whether it is liked. Pressing changes it at once. On success use the `likes` from the backend. On failure restore it and show "It did not work. Please try again" in a `role="alert"`. It cannot be pressed again while waiting.
+--- start
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+let likes = 10, calls = 0;
+app.post("/api/like", async (req, res) => {
+  await new Promise((r) => setTimeout(r, 80));
+  if (++calls === 3) return res.status(503).json({ error: "busy" });
+  likes += req.body.on ? 1 : -1;
+  res.json({ likes });
+});
+
+//// App.jsx
+import { useState } from "react";
+
+export default function App() {
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(10);
+  return <button aria-pressed={liked}>♥ {likes}</button>;
+}
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+let likes = 10, calls = 0;
+app.post("/api/like", async (req, res) => {
+  await new Promise((r) => setTimeout(r, 80));
+  if (++calls === 3) return res.status(503).json({ error: "busy" });
+  likes += req.body.on ? 1 : -1;
+  res.json({ likes });
+});
+
+//// App.jsx
+import { useState } from "react";
+
+export default function App() {
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function toggle() {
+    const before = { liked, likes };
+    const on = !liked;
+    setLiked(on);
+    setLikes(likes + (on ? 1 : -1));
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/like", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on }),
+      });
+      if (!res.ok) throw new Error();
+      setLikes((await res.json()).likes);
+    } catch {
+      setLiked(before.liked);
+      setLikes(before.likes);
+      setError("It did not work. Please try again");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button aria-pressed={liked} disabled={busy} onClick={toggle}>♥ {likes}</button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+--- hints
+Save const before = { liked, likes } first, and restore it on failure.
+Disable the button with busy, and turn it back on in finally.
+--- tests
+Changes at once ;; (await click("button"), [text("button"), attr("button", "aria-pressed"), $("button").disabled]) ==> ["♥ 11", "true", true]
+Matches the backend ;; (await wait(200), [text("button"), $("button").disabled]) ==> ["♥ 11", false]
+Unlike ;; (await click("button"), await wait(200), [text("button"), attr("button", "aria-pressed")]) ==> ["♥ 10", "false"]
+Restored on failure ;; (await click("button"), text("button") === "♥ 11" && (await wait(200), [text("button"), attr("button", "aria-pressed"), text('[role="alert"]')])) ==> ["♥ 10", "false", "It did not work. Please try again"]
+Works on the next try ;; (await click("button"), await wait(200), [text("button"), $$('[role="alert"]').length]) ==> ["♥ 11", 0]
+### Shipping | Making a product
+=== ai | Plugging in AI | Credit Burning Bug
+The most important rule when adding AI: **the key stays in the backend**. In frontend code, anyone who opens the developer tools can take it.
+
+So the flow is: frontend → your backend (checks, limits) → AI service.
+
+What the backend does: limit the input length, limit how often, turn the model's answer into a fixed format, and give users a message they understand when it fails.
+--- task
+`ai(prompt)` (given) returns text and needs `process.env.AI_KEY`. `POST /api/summary` takes `{ text }`: empty returns 400 "Please paste an article"; over 200 characters returns 413 "Article is too long"; an AI failure returns 502 "AI is unavailable right now"; success returns `{ points: [...] }`, turning each "- point" line of the model's answer into an array. Errors are always `{ error }`. Frontend: while sending, the button shows "Working…" and is disabled, and afterwards goes back to "Summarise". Points are listed in `<li>`, errors go in `#err`.
+--- files
+@@ .env
+AI_KEY=sk-secret
+--- start
+//// server.js
+import express from "express";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+
+async function ai(prompt) {
+  if (!process.env.AI_KEY) throw new Error("no key");
+  await new Promise((r) => setTimeout(r, 60));
+  if (prompt.includes("explode")) throw new Error("overloaded");
+  return "Sure, the key points:\n- Snakes can code\n\n- The snake won the hackathon\n";
+}
+
+//// index.html
+<form><textarea name="text" aria-label="Article"></textarea><button>Summarise</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+
+async function ai(prompt) {
+  if (!process.env.AI_KEY) throw new Error("no key");
+  await new Promise((r) => setTimeout(r, 60));
+  if (prompt.includes("explode")) throw new Error("overloaded");
+  return "Sure, the key points:\n- Snakes can code\n\n- The snake won the hackathon\n";
+}
+
+app.post("/api/summary", async (req, res) => {
+  const text = String(req.body?.text ?? "").trim();
+  if (!text) return res.status(400).json({ error: "Please paste an article" });
+  if (text.length > 200) return res.status(413).json({ error: "Article is too long" });
+  try {
+    const reply = await ai(`List the key points of this article, each starting with "- ":\n${text}`);
+    const points = reply.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim());
+    res.json({ points });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "AI is unavailable right now" });
+  }
+});
+
+//// index.html
+<form><textarea name="text" aria-label="Article"></textarea><button>Summarise</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+const button = form.querySelector("button");
+const err = document.querySelector("#err");
+const list = document.querySelector("ul");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  button.disabled = true;
+  button.textContent = "Working…";
+  err.textContent = "";
+  list.replaceChildren();
+  try {
+    const res = await fetch("/api/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: form.elements.text.value }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    list.replaceChildren(...data.points.map((p) => {
+      const li = document.createElement("li");
+      li.textContent = p;
+      return li;
+    }));
+  } catch (e) {
+    err.textContent = e.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Summarise";
+  }
+});
+--- hints
+Tidying the text: split("\n") → keep those starting with "- " → slice(2).
+Write the AI's error only to the backend log. Do not send it to users.
+--- tests
+Summary works ;; (await call("POST", "/api/summary", { body: { text: "an article" } })).body ==> { points: ["Snakes can code", "The snake won the hackathon"] }
+Checks the input ;; [(await call("POST", "/api/summary", { body: { text: " " } })).status, (await call("POST", "/api/summary", { body: { text: "a".repeat(201) } })).status] ==> [400, 413]
+AI fails ;; await call("POST", "/api/summary", { body: { text: "explode" } }).then(r => [r.status, r.body]) ==> [502, { error: "AI is unavailable right now" }]
+While waiting ;; (await type("textarea", "Article"), submit("form"), await wait(10), [$("button").textContent, $("button").disabled]) ==> ["Working…", true]
+Shows the points ;; (await wait(200), [$$("li").map(l => l.textContent), $("button").textContent]) ==> [["Snakes can code", "The snake won the hackathon"], "Summarise"]
+Shows the error ;; (await type("textarea", "explode"), await submit("form"), await wait(200), [text("#err"), $("button").disabled]) ==> ["AI is unavailable right now", false]
+No key in the frontend ;; /sk-|AI_KEY/.test(SRC.split("//// app.js")[1]) ==> false
+=== final | Hackathon idea wall | Full Stack Grand Boss
+Build the whole line yourself. A good order:
+
+1. Write down the API contract and the tables
+2. Finish the backend and pass its checks
+3. In the frontend, first list, then add and vote
+4. Handle errors and empty states last
+
+Use the same order in a real contest. If time runs out halfway, you still have something that works.
+--- task
+**Backend** (SQLite):
+`GET /api/ideas`: most votes first, smaller id first when tied, returning `{ id, title, votes }`.
+`POST /api/ideas` takes `{ title }`, 1 to 30 characters after trimming, otherwise 400 `{ error: "Title must be 1 to 30 characters" }`. A repeat returns 409 `{ error: "This idea is already here" }`. Success returns 201.
+`POST /api/ideas/:id/vote` needs the header `x-voter`. One person can vote once per idea, and a repeat returns 409 `{ error: "You already voted" }`. An unknown idea returns 404. Success returns the new `{ id, title, votes }`.
+**Frontend** `App.jsx`: a form labelled "Your idea", a list (each with the title, "Votes: N" and a button whose `aria-label` is "Vote for TITLE"), errors in a `role="alert"`, and "Be the first" when there are no ideas. The voter is always `"me"`.
+--- start
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("ideas.db");
+
+//// App.jsx
+import { useState, useEffect } from "react";
+
+export default function App() {
+  return <p>Be the first</p>;
+}
+--- sol
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("ideas.db");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY, title TEXT NOT NULL UNIQUE);
+  CREATE TABLE IF NOT EXISTS votes(idea_id INTEGER NOT NULL REFERENCES ideas(id), voter TEXT NOT NULL, PRIMARY KEY (idea_id, voter));
+`);
+const LIST = "SELECT i.id, i.title, COUNT(v.voter) AS votes FROM ideas i LEFT JOIN votes v ON v.idea_id = i.id";
+const one = (id) => db.prepare(`${LIST} WHERE i.id = ? GROUP BY i.id`).get(id);
+
+app.get("/api/ideas", (req, res) => {
+  res.json(db.prepare(`${LIST} GROUP BY i.id ORDER BY votes DESC, i.id`).all());
+});
+app.post("/api/ideas", (req, res) => {
+  const title = String(req.body?.title ?? "").trim();
+  if (!title || title.length > 30) return res.status(400).json({ error: "Title must be 1 to 30 characters" });
+  if (db.prepare("SELECT 1 FROM ideas WHERE title = ?").get(title)) return res.status(409).json({ error: "This idea is already here" });
+  const { lastInsertRowid } = db.prepare("INSERT INTO ideas(title) VALUES (?)").run(title);
+  res.status(201).json(one(lastInsertRowid));
+});
+app.post("/api/ideas/:id/vote", (req, res) => {
+  const id = Number(req.params.id);
+  const voter = req.get("x-voter");
+  if (!voter) return res.status(401).json({ error: "We do not know who you are" });
+  if (!one(id)) return res.status(404).json({ error: "Idea not found" });
+  if (db.prepare("SELECT 1 FROM votes WHERE idea_id = ? AND voter = ?").get(id, voter)) return res.status(409).json({ error: "You already voted" });
+  db.prepare("INSERT INTO votes(idea_id, voter) VALUES (?, ?)").run(id, voter);
+  res.json(one(id));
+});
+
+//// App.jsx
+import { useState, useEffect } from "react";
+
+async function api(method, path, body) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", "x-voter": "me" },
+    body: body && JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+export default function App() {
+  const [ideas, setIdeas] = useState([]);
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+
+  const load = async () => setIdeas(await api("GET", "/ideas"));
+  const run = async (work) => {
+    setError("");
+    try {
+      await work();
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  useEffect(() => { run(async () => {}); }, []);
+
+  function submit(e) {
+    e.preventDefault();
+    run(async () => {
+      await api("POST", "/ideas", { title });
+      setTitle("");
+    });
+  }
+  return (
+    <main>
+      <form onSubmit={submit}>
+        <label>Your idea <input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <button>Send</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {ideas.length === 0 && <p>Be the first</p>}
+      <ul>
+        {ideas.map((i) => (
+          <li key={i.id}>
+            {i.title} Votes: {i.votes}
+            <button aria-label={`Vote for ${i.title}`} onClick={() => run(() => api("POST", `/ideas/${i.id}/vote`))}>+1</button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+--- hints
+Keep votes in another table votes(idea_id, voter) with both columns as the primary key, and voting twice becomes impossible.
+Count votes with LEFT JOIN and COUNT(v.voter), so ideas with no votes give 0.
+In the frontend write a run(work): clear the error → do the work → load again → show the error on failure. Adding and voting can share it.
+--- tests
+Empty at the start ;; (await wait(100), text("#root").includes("Be the first")) ==> true
+Backend checks the title ;; [(await call("POST", "/api/ideas", { body: { title: " " } })).status, (await call("POST", "/api/ideas", { body: { title: "x".repeat(31) } })).status] ==> [400, 400]
+Add from the page ;; (await type("input", "AI recipes"), await submit("form"), await wait(200), [$$("li").length, text("li").includes("Votes: 0"), $("input").value]) ==> [1, true, ""]
+Warns about repeats ;; (await type("input", "AI recipes"), await submit("form"), await wait(200), text('[role="alert"]')) ==> "This idea is already here"
+Moves up after a vote ;; (await type("input", "Snake friends"), await submit("form"), await wait(200), await click(btn("Vote for Snake friends")), await wait(200), [text("li").includes("Snake friends"), text("li").includes("Votes: 1")]) ==> [true, true]
+Cannot vote twice ;; (await click(btn("Vote for Snake friends")), await wait(200), [text('[role="alert"]'), text("li").includes("Votes: 1")]) ==> ["You already voted", true]
+Others can vote ;; (await call("POST", "/api/ideas/2/vote", { headers: { "x-voter": "amy" } })).body ==> { id: 2, title: "Snake friends", votes: 2 }
+Unknown idea ;; (await call("POST", "/api/ideas/99/vote", { headers: { "x-voter": "amy" } })).status ==> 404

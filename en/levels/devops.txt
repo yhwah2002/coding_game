@@ -1,0 +1,554 @@
+### The Docks | Packing and shipping
+=== dockerfile | It works on my machine | Moving Bug | config:docker
+"But it works on my machine!" **Docker**'s answer: pack the program and the whole environment it needs into a box (an **image**), and it is the same everywhere.
+
+A `Dockerfile` is the packing instructions:
+
+```
+FROM python:3.12-slim          # which box to start from
+WORKDIR /app                   # work in this folder from now on
+COPY requirements.txt .        # the package list first
+RUN pip install -r requirements.txt
+COPY . .                       # then the code
+CMD ["python", "app.py"]       # what to run on start
+```
+
+Every line is a **layer**, and unchanged layers reuse the previous result. So **put what changes least first**: install packages, then add the code. Otherwise changing one letter reinstalls every package.
+
+The settings files in this course are really parsed and checked, but no real container is built. On your own computer, use `docker build -t NAME .` and `docker run -p 3000:3000 NAME`.
+--- task
+Write a Dockerfile for a Node project: start from `node:22-slim`, work folder `/app`, copy `package.json` and `package-lock.json` first, install with `npm ci`, then copy the rest of the code, declare port `3000`, and start with `node server.js` (in array form).
+--- start
+FROM node:22-slim
+COPY . .
+RUN npm ci
+--- sol
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EXPOSE 3000
+CMD ["node", "server.js"]
+--- hints
+COPY can take several files at once. The last one is the destination.
+CMD in array form: ["node", "server.js"]
+--- tests
+Base image ;; op("FROM") ==> ["node:22-slim"]
+Work folder ;; op("WORKDIR") ==> ["/app"]
+Packages before code ;; at("COPY", /package/) >= 0 && at("COPY", /package/) < at("RUN", /npm ci/) && at("RUN", /npm ci/) < at("COPY", /^\.\s+\.\/?$/)
+Port ;; op("EXPOSE") ==> ["3000"]
+Start command ;; JSON.parse(op("CMD")[0]) ==> ["node", "server.js"]
+=== slim | The smaller the box, the better | Bloated Boss | config:docker
+Images for production should be small and safe:
+
+- **Multi-stage builds**: the first stage has the tools for building, the second only takes the result
+- **Do not run as root**: less damage if someone breaks in
+- **Do not write `latest`**: it may change tomorrow, so name the version
+- **Never put keys in the image**: anyone with the box can see them
+- Use `.dockerignore` to leave out `node_modules`, `.git`, `.env`
+
+```
+FROM golang:1.23 AS build
+WORKDIR /src
+COPY . .
+RUN go build -o /server
+
+FROM debian:12-slim
+COPY --from=build /server /server
+CMD ["/server"]
+```
+--- task
+Turn this into a multi-stage build. The first stage is named `build`, uses `node:22`, installs (`npm ci`) and runs `npm run build`. The second uses `node:22-slim`, work folder `/app`, copies only `/app/dist` from build, sets `NODE_ENV=production`, switches to the user `node`, and starts with `node dist/server.js`. No keys and no latest.
+--- start
+FROM node:latest
+WORKDIR /app
+COPY . .
+ENV API_KEY=abc123
+RUN npm install
+RUN npm run build
+CMD node dist/server.js
+--- sol
+FROM node:22 AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist ./dist
+USER node
+CMD ["node", "dist/server.js"]
+--- hints
+After the second FROM it is a brand new box. Everything you need must come over with COPY --from=build.
+--- tests
+Two stages ;; op("FROM").map(x => x.replace(/\s+as\s+/i, " AS ")) ==> ["node:22 AS build", "node:22-slim"]
+Takes only the result ;; op("COPY").some(x => /--from=build\s+\/app\/dist/.test(x))
+Not root ;; at("USER", /^node$/) > at("FROM", /slim/)
+No keys, no latest ;; /API_KEY|latest/.test(SRC) ==> false
+Production mode ;; op("ENV").some(x => /^NODE_ENV[= ]production$/.test(x))
+Runs the build ;; at("RUN", /npm ci/) >= 0 && at("RUN", /npm run build/) > at("RUN", /npm ci/)
+=== compose | Start the whole set | Octopus Bug | config:yaml
+Starting the website, database and cache one by one is tiring. **Docker Compose** describes everything in one YAML file, and `docker compose up` starts it all.
+
+YAML shows levels with **indentation** (spaces only), and `- ` is a list:
+
+```
+services:
+  web:
+    build: .
+    ports:
+      - "8080:3000"        # outside:inside
+    environment:
+      MODE: dev
+    depends_on:
+      - cache
+  cache:
+    image: redis:7
+```
+
+Services reach each other by **name**: for the website, the database's host name is `db`, not `localhost`.
+
+**volumes** keep data. Without them, deleting the container deletes the data.
+--- task
+Write `services`:
+- `web`: `build: .`, outside port 8080 to inside port 3000, the environment variable `DATABASE_URL` set to `postgres://app:${DB_PASSWORD}@db:5432/app`, depends on `db`, and `restart: unless-stopped`.
+- `db`: image `postgres:17`, environment variables `POSTGRES_USER: app` and `POSTGRES_PASSWORD: ${DB_PASSWORD}`, volume `data:/var/lib/postgresql/data`. Do **not** open a port for the database.
+- At the outermost level, declare `data` under volumes.
+--- start
+services:
+  web:
+    build: .
+--- sol
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgres://app:${DB_PASSWORD}@db:5432/app
+    depends_on:
+      - db
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+volumes:
+  data:
+--- hints
+Put quotes around ports so YAML does not take them for something else.
+The outermost volumes: lines up with services:. Inside it just write data: with no value.
+--- tests
+Website ;; [Y.services.web.build, Y.services.web.ports, Y.services.web.restart] ==> [".", ["8080:3000"], "unless-stopped"]
+Reaches the database by name ;; Y.services.web.environment.DATABASE_URL ?? Y.services.web.environment[0].replace(/^DATABASE_URL=/, "") ==> "postgres://app:${DB_PASSWORD}@db:5432/app"
+Dependency ;; JSON.stringify(Y.services.web.depends_on).includes("db")
+Database ;; [Y.services.db.image, JSON.stringify(Y.services.db.environment).includes("${DB_PASSWORD}"), Y.services.db.volumes] ==> ["postgres:17", true, ["data:/var/lib/postgresql/data"]]
+Database is not exposed ;; !!Y.services.db.ports ==> false
+Volume is declared ;; "data" in Y.volumes
+### The Conveyor Belt | Automatic tests and deployment
+=== ci | Checked on every push | Slip-Through Bug | config:yaml
+**CI (continuous integration)**: every time you push code, a machine runs the tests for you. Broken code cannot get into the main line.
+
+GitHub Actions keeps its settings in `.github/workflows/ci.yml`:
+
+```
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4      # get the code
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest
+```
+
+`uses` runs an action someone else made. `run` runs a command.
+--- task
+Write CI for a Node project: name `CI`; runs on pushes to `main` and on pull requests; a job `test` on `ubuntu-latest`; steps: `actions/checkout@v4`, `actions/setup-node@v4` (`node-version: "22"`, `cache: npm`), `npm ci`, `npm run lint`, `npm test`.
+--- start
+name: CI
+--- sol
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+--- hints
+steps is a list, so every step starts with - .
+with lines up with the uses above it.
+--- tests
+When it runs ;; [Y.on.push.branches, "pull_request" in Y.on] ==> [["main"], true]
+Where it runs ;; Y.jobs.test["runs-on"] ==> "ubuntu-latest"
+Gets the code first ;; Y.jobs.test.steps[0].uses ==> "actions/checkout@v4"
+Node version ;; Y.jobs.test.steps[1].with ==> { "node-version": "22", cache: "npm" }
+Order of commands ;; Y.jobs.test.steps.map(s => s.run).filter(Boolean) ==> ["npm ci", "npm run lint", "npm test"]
+=== cd | Only ships after the tests pass | Slippery Hand Boss | config:yaml
+**CD (continuous deployment)**: when the tests pass, it goes live by itself.
+
+```
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo testing
+  deploy:
+    needs: test                              # only if test succeeds
+    if: github.ref == 'refs/heads/main'      # only main
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: ./deploy.sh
+        env:
+          TOKEN: ${{ secrets.DEPLOY_TOKEN }} # keys live in GitHub Secrets
+```
+
+**Never** write a key directly in the file.
+--- task
+Run on pushes to `main`. Two jobs:
+`test`: checkout, `npm ci`, `npm test`.
+`deploy`: waits for `test` to succeed; only on main; `environment: production`; its steps are checkout and `npx deploy --prod`, with the environment variable `DEPLOY_TOKEN` taken from the secret of the same name.
+At the outermost level add `concurrency` with `group: deploy`, so two deployments never collide.
+--- start
+name: Deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx deploy --prod
+        env:
+          DEPLOY_TOKEN: tok_12345
+--- sol
+name: Deploy
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: deploy
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx deploy --prod
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+--- hints
+Every job is a brand new machine, so deploy needs its own checkout.
+--- tests
+Tests first ;; [String(Y.jobs.deploy.needs), Y.jobs.test.steps.map(s => s.run).filter(Boolean)] ==> ["test", ["npm ci", "npm test"]]
+Only on main ;; /refs\/heads\/main/.test(Y.jobs.deploy.if)
+Key comes from secrets ;; Y.jobs.deploy.steps.find(s => /deploy/.test(s.run || "")).env.DEPLOY_TOKEN.replace(/\s/g, "") ==> "${{secrets.DEPLOY_TOKEN}}"
+No key written in the file ;; /tok_/.test(SRC) ==> false
+Both get the code ;; [Y.jobs.test, Y.jobs.deploy].every(j => j.steps.some(s => /checkout/.test(s.uses || "")))
+Environment and queueing ;; [Y.jobs.deploy.environment.name ?? Y.jobs.deploy.environment, Y.concurrency.group ?? Y.concurrency] ==> ["production", "deploy"]
+=== health | Are you alive? | Playing Dead Bug | js
+How does a hosting platform know your program is alive? It keeps asking `/health`.
+
+- **Health check**: look at the database too, and return 503 when something is wrong, so the platform stops sending people there.
+- **Graceful shutdown**: when told to close, stop taking new requests, finish the current ones, then exit.
+- **Structured logs**: one JSON per line, so you can search them later.
+--- task
+Build with Express:
+1. `state = { db: true, closing: false }`. `GET /health`: normally 200 `{ status: "ok" }`. If `db` is false or it is closing, 503 `{ status: "down" }`.
+2. Middleware: while closing, everything except `/health` returns 503 `{ error: "Restarting" }`.
+3. When each request finishes, print one line of JSON with `console.log`: `{ method, path, status }` (use `res.on("finish", ...)`).
+4. `GET /` returns `{ hello: "world" }`.
+--- start
+import express from "express";
+const app = express();
+const state = { db: true, closing: false };
+
+app.get("/", (req, res) => res.json({ hello: "world" }));
+--- sol
+import express from "express";
+const app = express();
+const state = { db: true, closing: false };
+
+app.use((req, res, next) => {
+  res.on("finish", () => {
+    console.log(JSON.stringify({ method: req.method, path: req.path, status: res.statusCode }));
+  });
+  next();
+});
+app.get("/health", (req, res) => {
+  const ok = state.db && !state.closing;
+  res.status(ok ? 200 : 503).json({ status: ok ? "ok" : "down" });
+});
+app.use((req, res, next) => {
+  if (state.closing) return res.status(503).json({ error: "Restarting" });
+  next();
+});
+app.get("/", (req, res) => res.json({ hello: "world" }));
+--- hints
+The order is the logic: logs → /health → closing check → other routes.
+--- tests
+Healthy ;; await call("GET", "/health").then(r => [r.status, r.body]) ==> [200, { status: "ok" }]
+Database is down ;; await (async () => { state.db = false; const r = await call("GET", "/health"); state.db = true; return [r.status, r.body.status]; })() ==> [503, "down"]
+Closing ;; await (async () => { state.closing = true; const a = await call("GET", "/"), b = await call("GET", "/health"); state.closing = false; return [a.status, a.body.error, b.status]; })() ==> [503, "Restarting", 503]
+Has logs ;; JSON.parse((await printed(() => call("GET", "/")))[0]) ==> { method: "GET", path: "/", status: 200 }
+### Control Tower | Keeping services alive
+=== k8s | Commander of many boxes | Fleet Bug | config:yaml
+When there are too many containers to manage, use **Kubernetes (K8s)**: you describe "what it should look like" and it keeps it that way. If one dies, it adds another.
+
+- **Pod**: one or a few containers
+- **Deployment**: how many copies, of which version
+- **Service**: a fixed entrance that shares traffic between the copies
+
+```
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api          # find Pods with this label
+  ports:
+    - port: 80
+      targetPort: 3000
+```
+
+**You do not need it at a hackathon.** Deploy on a platform instead. But you will meet it at work, and being able to read it is useful.
+--- task
+Write a `Deployment` (`apiVersion: apps/v1`): name `web`, `replicas: 3`, with `app: web` both in the selector's `matchLabels` and the template's `labels`. The container is named `web`, image `shop:1.4.0`, `containerPort: 3000`. `readinessProbe` uses `httpGet` to check `/health` on port 3000. `resources.limits` is `memory: 256Mi`, `cpu: 500m`.
+--- start
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+--- sol
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: shop:1.4.0
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+          resources:
+            limits:
+              memory: 256Mi
+              cpu: 500m
+--- hints
+The template is a Pod: it has its own metadata and spec.
+containers is a list, so it starts with - .
+--- tests
+Kind and copies ;; [Y.kind, Y.metadata.name, Y.spec.replicas] ==> ["Deployment", "web", 3]
+Labels match ;; [Y.spec.selector.matchLabels, Y.spec.template.metadata.labels] ==> [{ app: "web" }, { app: "web" }]
+Container ;; (c => [c.name, c.image, c.ports[0].containerPort])(Y.spec.template.spec.containers[0]) ==> ["web", "shop:1.4.0", 3000]
+Health check ;; Y.spec.template.spec.containers[0].readinessProbe.httpGet ==> { path: "/health", port: 3000 }
+Resource limits ;; Y.spec.template.spec.containers[0].resources.limits ==> { memory: "256Mi", cpu: "500m" }
+=== monitor | Who wakes you at night? | Silent Bug | py
+Once live, watch three things: **logs** (what happened), **metrics** (trends in numbers), **traces** (where a request went).
+
+Averages lie: 99 people at 0.1 seconds and 1 at 60 seconds average only 0.7. So look at **p95**: 95% of people are faster than this.
+
+A good alert only rings when users are really affected. Otherwise everyone learns to ignore it.
+--- task
+`logs` is a list of dictionaries `{"path", "status", "ms"}`. Write:
+`percentile(values, p)`: sort from small to large and take number `ceil(p / 100 * count)` (counting from 1). Return 0 when empty.
+`summary(logs)`: return `{"count", "error_rate", "p95"}`. An error is a status of 500 or above, and the rate is rounded to 3 places. With no logs everything is 0.
+`alerts(logs)`: when the error rate is above 0.05 add `"Error rate too high: X%"` (rounded to a whole number). When p95 is above 1000 add `"Too slow: N ms"`. With **fewer than 20** requests, never alert.
+--- start
+import math
+
+def percentile(values, p):
+    return sum(values) / len(values)
+--- sol
+import math
+
+def percentile(values, p):
+    if not values:
+        return 0
+    s = sorted(values)
+    return s[max(math.ceil(p / 100 * len(s)), 1) - 1]
+
+def summary(logs):
+    if not logs:
+        return {"count": 0, "error_rate": 0, "p95": 0}
+    errors = sum(1 for x in logs if x["status"] >= 500)
+    return {
+        "count": len(logs),
+        "error_rate": round(errors / len(logs), 3),
+        "p95": percentile([x["ms"] for x in logs], 95),
+    }
+
+def alerts(logs):
+    s, out = summary(logs), []
+    if s["count"] < 20:
+        return out
+    if s["error_rate"] > 0.05:
+        out.append(f"Error rate too high: {round(s['error_rate'] * 100)}%")
+    if s["p95"] > 1000:
+        out.append(f"Too slow: {s['p95']} ms")
+    return out
+--- hints
+Number n has the index n - 1.
+--- setup
+_ok = [{"path": "/", "status": 200, "ms": 100 + i} for i in range(18)]
+_bad = [{"path": "/", "status": 500, "ms": 3000}] * 2
+--- tests
+Percentile ;; [percentile([5, 1, 3, 2, 4], 50), percentile(list(range(1, 101)), 95), percentile([], 95)] ==> [3, 95, 0]
+Summary ;; summary(_ok + _bad) ==> {"count": 20, "error_rate": 0.1, "p95": 3000}
+No logs ;; summary([]) ==> {"count": 0, "error_rate": 0, "p95": 0}
+Rings when it should ;; alerts(_ok + _bad) ==> ["Error rate too high: 10%", "Too slow: 3000 ms"]
+Quiet when normal, quiet when few ;; [alerts(_ok * 2), alerts(_bad)] ==> [[], []]
+=== quiz | The incident meeting | Blame Shifting Bug
+Besides technology, half of operations is making decisions.
+--- quiz
+? After a new release the error rate shoots up. What do you do first?
+- Find out who wrote it
+* Go back to the previous version so users recover
+- Debug slowly in production
+> Stop the bleeding first, then find the cause. That is why going back must be quick and easy.
+? What is the purpose of an incident report?
+- Deciding who is to blame
+* Understanding why the system let this happen, and improving it
+- Something to show the boss
+> Focus on the problem, not the person. Only then do people dare to tell the truth.
+? What is the best way to deploy a hackathon project?
+- Set up your own Kubernetes
+* Use a platform such as Vercel, Render or Cloudflare, where pushing puts it live
+- Use localhost on your own computer for the demo
+> Time is precious. And deploy an empty page on day one, not in the last hour.
+? When does a database backup count?
+- When a daily automatic backup is set up
+* When you have really restored from it once
+- When it is on the same machine
+> A backup whose restore was never tested is no backup.
+? You want 5% of people to try a new feature first. This is called?
+* A canary release
+- Blue-green deployment
+- A hotfix
+> Problems only reach a small group. Once it looks fine, slowly widen it.
+=== final | From zero to live | Total Outage Boss | shell
+Walk the whole road alone: write the settings, commit, push. A real project has exactly these files.
+--- task
+Do this in the folder `app` (already a git project, with the remote `origin`):
+1. `.dockerignore` with the three lines `node_modules`, `.git`, `.env`. `.gitignore` with `node_modules/` and `.env`.
+2. `Dockerfile`: `node:22-slim`, packages before code, the user `node`, and `CMD` starting `server.js`.
+3. `.github/workflows/ci.yml` with `npm ci` and `npm test`, running on push.
+4. `deploy.sh`: executable. If the environment variable `DEPLOY_TOKEN` is not set, print `Missing DEPLOY_TOKEN` and exit with 1. If it is, print `Deployed`.
+5. Commit everything (without `.env`) and push to `origin main`.
+--- setup
+mkdir app
+cd app
+git init
+echo "server()" > server.js
+echo "{}" > package.json
+git add .
+git commit -m "Start"
+git remote add origin https://git.test/me/app.git
+git push -u origin main
+echo "SECRET=1" > .env
+cd ..
+--- start
+cd app
+printf "node_modules\n.git\n.env\n" > .dockerignore
+
+cat > Dockerfile << 'EOF'
+FROM node:latest
+EOF
+--- sol
+cd app
+printf "node_modules\n.git\n.env\n" > .dockerignore
+printf "node_modules/\n.env\n" > .gitignore
+
+cat > Dockerfile << 'EOF'
+FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+USER node
+CMD ["node", "server.js"]
+EOF
+
+mkdir -p .github/workflows
+cat > .github/workflows/ci.yml << 'EOF'
+name: CI
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+EOF
+
+cat > deploy.sh << 'EOF'
+#!/bin/bash
+if [ -z "$DEPLOY_TOKEN" ]; then
+  echo "Missing DEPLOY_TOKEN"
+  exit 1
+fi
+echo "Deployed"
+EOF
+chmod +x deploy.sh
+
+git add .
+git commit -m "Add deployment settings"
+git push
+--- hints
+For a file with many lines, use cat > NAME << 'EOF' ... EOF.
+Create the folder .github/workflows with mkdir -p first.
+[ -z "$DEPLOY_TOKEN" ] checks whether it is empty.
+--- tests
+Ignore lists ;; [file("/home/dev/app/.dockerignore").trim().split("\n").sort().join(), /^\.env$/m.test(file("/home/dev/app/.gitignore"))] ==> [".env,.git,node_modules", true]
+Dockerfile ;; (d => [/^FROM node:22-slim/m.test(d), d.indexOf("npm ci") > d.search(/COPY package/) && d.search(/COPY \. \./) > d.indexOf("npm ci"), /^USER node/m.test(d), /^CMD .*server\.js/m.test(d)])(file("/home/dev/app/Dockerfile")) ==> [true, true, true, true]
+Automatic tests ;; (y => /npm ci/.test(y) && /npm test/.test(y) && /push/.test(y))(file("/home/dev/app/.github/workflows/ci.yml"))
+Deploy script ;; [sh("cd /home/dev/app; ./deploy.sh").trim(), sh("DEPLOY_TOKEN=x ./deploy.sh").trim()] ==> ["Missing DEPLOY_TOKEN", "Deployed"]
+Pushed, no passwords ;; (t => ["Dockerfile" in t, "deploy.sh" in t, ".env" in t])(git.remote("main").tree) ==> [true, true, false]

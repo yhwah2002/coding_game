@@ -1,0 +1,430 @@
+### The House of Time | Your own time machine
+=== commit | Your first save point | Forgetful Bug
+**Git** is a save system for code. Every **commit** is a save point. You can go back at any time, and see who changed what.
+
+Things pass through three places:
+
+`Working area (files you are editing)` → `git add` → `Staging area (ready to save)` → `git commit` → `History`
+
+```run
+mkdir demo
+cd demo
+git init
+echo "Hi" > a.txt
+git status
+git add a.txt
+git commit -m "Add greeting"
+git log --oneline
+```
+
+A good message says **what was done and why**: "Fix error when the login name has spaces", not "update".
+--- task
+Create a folder `app`, go into it and `git init`. Create `index.html` (content `<h1>Hi</h1>`) and commit it with the message `Create home page`. Then create `style.css` (content `h1 { color: red; }`) and commit it with the message `Add styles`.
+--- start
+mkdir app
+cd app
+--- sol
+mkdir app
+cd app
+git init
+echo "<h1>Hi</h1>" > index.html
+git add index.html
+git commit -m "Create home page"
+echo "h1 { color: red; }" > style.css
+git add style.css
+git commit -m "Add styles"
+git log --oneline
+--- hints
+Saving always takes two steps: git add FILE, then git commit -m "message".
+--- tests
+Two save points ;; git.log() ==> ["Add styles", "Create home page"]
+Files are there ;; Object.keys(git.tree()).sort() ==> ["index.html", "style.css"]
+Nothing left out ;; git.clean ==> true
+=== ignore | What should not be saved | Trash Bug
+Some things must not go into Git: passwords (`.env`), packages you can download again (`node_modules`, `.venv`) and system junk (`.DS_Store`). List them in `.gitignore` and Git pretends not to see them.
+
+```run
+mkdir demo
+cd demo
+git init
+echo "KEY=123" > .env
+echo "print(1)" > app.py
+printf ".env\nnode_modules/\n*.log\n" > .gitignore
+git status -s
+git add .
+git commit -m "Start"
+git ls-files 2>/dev/null
+```
+
+For things **already committed**, adding them to `.gitignore` does nothing. First run `git rm --cached FILE`. They are still visible in the history, so if a key leaks, replace the key.
+--- task
+`app` is a project with files but no commits. Write a `.gitignore` that ignores `.env`, `node_modules/` and every `.log`, then commit all the other files at once with the message `First version`.
+--- setup
+mkdir app
+cd app
+git init
+echo "KEY=secret" > .env
+echo "console.log(1)" > app.js
+echo "error" > debug.log
+mkdir node_modules
+echo "x" > node_modules/lib.js
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+printf ".env\nnode_modules/\n*.log\n" > .gitignore
+git add .
+git commit -m "First version"
+git status
+--- hints
+Write .gitignore first, then git add . The other way round, the password goes in.
+--- tests
+The right things are saved ;; Object.keys(git.tree()).sort() ==> [".gitignore", "app.js"]
+Password did not get in ;; Object.keys(git.tree()).includes(".env") ==> false
+Files are still on the computer ;; exists("/home/dev/app/.env") && exists("/home/dev/app/node_modules/lib.js")
+Clean ;; git.clean ==> true
+=== undo | Regret medicine | Regret Boss
+| Situation | Command |
+|---|---|
+| Broke a file, not added yet | `git restore FILE` |
+| Added the wrong thing | `git restore --staged FILE` |
+| Typo in the last message, or a file missing | `git commit --amend` |
+| Cancel a commit others already have | `git revert ID` (makes an opposite commit) |
+| Drop a commit you have not pushed | `git reset --hard HEAD~1` (throws away the changes) |
+
+Look before you act: `git diff` shows what changed, `git diff --staged` shows what is about to be saved.
+
+`HEAD` is the current commit, and `HEAD~1` is the one before.
+--- task
+1. `app.js` was broken and not saved. Bring back the version from the last commit.
+2. `secret.txt` was `add`ed by accident. Take it out of the staging area (keep the file).
+3. The latest commit `Add weird feature` has already been pushed. Cancel it with `revert`, without changing history.
+--- setup
+mkdir app
+cd app
+git init
+echo "good" > app.js
+git add .
+git commit -m "Working version"
+echo "weird" > weird.js
+git add .
+git commit -m "Add weird feature"
+echo "broken" > app.js
+echo "pw" > secret.txt
+git add secret.txt
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+git restore app.js
+git restore --staged secret.txt
+git revert HEAD
+git log --oneline
+--- hints
+The three steps match rows one, two and four of the table.
+--- tests
+Brought back ;; file("/home/dev/app/app.js") ==> "good\n"
+Secret was not saved ;; exists("/home/dev/app/secret.txt") && !("secret.txt" in git.tree())
+Weird feature is cancelled ;; "weird.js" in git.tree() ==> false
+History is still there ;; git.log().length ==> 3
+### Parallel Worlds | Branches
+=== branch | Opening a new road | Fork Bug
+A **branch** lets you try something new on the side while the main line `main` always stays usable:
+
+```run
+mkdir demo
+cd demo
+git init
+echo "v1" > a.txt
+git add .
+git commit -m "v1"
+git switch -c feature
+echo "New feature" > b.txt
+git add .
+git commit -m "New feature"
+git switch main
+ls
+git merge feature
+ls
+git log --oneline --graph --all
+```
+
+`git switch -c NAME` creates a branch and moves to it, `git switch NAME` moves, `git merge NAME` merges that branch **into the one you are on**, and `git branch -d NAME` deletes a branch you no longer need.
+--- task
+In `app`: open a branch `login` from `main`, add `login.js` (any content) and commit it with the message `Add login`. Go back to `main`, merge, and delete the `login` branch.
+--- setup
+mkdir app
+cd app
+git init
+echo "home" > index.html
+git add .
+git commit -m "Home page"
+cd ..
+--- start
+cd app
+git branch
+--- sol
+cd app
+git switch -c login
+echo "login()" > login.js
+git add login.js
+git commit -m "Add login"
+git switch main
+git merge login
+git branch -d login
+git log --oneline
+--- hints
+Go back to main before merging: git switch main.
+--- tests
+Ends on main ;; git.branch ==> "main"
+Login was merged in ;; "login.js" in git.tree("main")
+Branch is cleaned up ;; git.branches.includes("login") ==> false
+Home page is still there ;; "index.html" in git.tree("main")
+=== conflict | Two people, one line | Conflict King
+When two branches change **the same line**, Git does not know who to listen to, so it stops and asks you:
+
+```
+<<<<<<< HEAD
+content of the current branch
+=======
+content being merged in
+>>>>>>> feature
+```
+
+Do not worry. Four steps:
+1. Open the file and decide what to keep (both, or a rewrite, is fine)
+2. **Delete the three marker lines**
+3. `git add FILE`
+4. `git commit`
+
+To give up on this merge: `git merge --abort`.
+--- task
+In `app`, `main` changed the title to `Welcome` and the branch `fun` changed it to `Yo yo yo`. Merge `fun` into `main`, which causes a conflict. Resolve `title.txt` to the single line `Welcome, yo yo yo` and finish the merge.
+--- setup
+mkdir app
+cd app
+git init
+echo "Title" > title.txt
+git add .
+git commit -m "Start"
+git switch -c fun
+echo "Yo yo yo" > title.txt
+git commit -am "Fun title"
+git switch main
+echo "Welcome" > title.txt
+git commit -am "Formal title"
+cd ..
+--- start
+cd app
+git merge fun
+cat title.txt
+--- sol
+cd app
+git merge fun
+cat title.txt
+echo "Welcome, yo yo yo" > title.txt
+git add title.txt
+git commit -m "Merge fun"
+git log --oneline --graph
+--- hints
+echo "..." > title.txt replaces the whole file with what you want, so the markers go too.
+After editing you must add and commit. Only then is the merge finished.
+--- tests
+Content is right, no markers ;; file("/home/dev/app/title.txt") ==> "Welcome, yo yo yo\n"
+It is committed ;; [git.clean, !!git.merging] ==> [true, false]
+It is a real merge ;; git.log().length ==> 4
+=== stash | Hold on, put it aside | Queue Jumping Bug
+You are in the middle of something and suddenly have to fix an urgent bug:
+
+```run
+mkdir demo
+cd demo
+git init
+echo 1 > a.txt
+git add .
+git commit -m "Start"
+echo "half done" >> a.txt
+git stash
+cat a.txt
+git stash pop
+cat a.txt
+```
+
+- `git stash`: put your unsaved changes in a drawer.
+- `git stash pop`: take them back out.
+- `git cherry-pick ID`: copy **one** commit from another branch.
+- `git tag v1.0`: put a label on this commit, usually for a release.
+--- task
+On the `feature` branch of `app`, `page.txt` is half finished. Put it aside, go to `main`, change the content of `bug.txt` to `fixed`, commit with the message `Fix bug`, and add the tag `v1.1`. Then go back to `feature` and take your changes back out.
+--- setup
+mkdir app
+cd app
+git init
+echo "broken" > bug.txt
+echo "Page" > page.txt
+git add .
+git commit -m "Start"
+git switch -c feature
+echo "half done" >> page.txt
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+git stash
+git switch main
+echo "fixed" > bug.txt
+git commit -am "Fix bug"
+git tag v1.1
+git switch feature
+git stash pop
+git status
+--- hints
+Order: stash → switch main → fix → commit → tag → switch feature → stash pop
+--- tests
+main is fixed ;; git.log("main")[0] ==> "Fix bug"
+Has the tag ;; Object.keys(git.tags).includes("v1.1") || JSON.stringify(git.tags).includes("v1.1")
+Back on feature ;; git.branch ==> "feature"
+Changes are back ;; file("/home/dev/app/page.txt") ==> "Page\nhalf done\n"
+Drawer is empty ;; git.stash.length ?? git.stash ==> 0
+### The Summit | Working with others
+=== remote | Pushing to GitHub | Disconnected Bug
+A **remote** is the copy kept online, for example on GitHub.
+
+```run
+mkdir demo
+cd demo
+git init
+echo 1 > a.txt
+git add .
+git commit -m "Start"
+git remote add origin https://git.test/me/demo.git
+git push -u origin main
+git status
+```
+
+- `git clone ADDRESS`: download the whole project.
+- `git push`: send your commits up.
+- `git pull`: bring other people's commits down and merge them.
+- The first push needs `-u origin main`. After that just `git push`.
+--- task
+Clone `https://git.test/team/hack.git` (it becomes the folder `hack`), add `me.txt`, commit with the message `Check in`, and push.
+--- repo
+/home/dev/hack
+--- setup
+teammate https://git.test/team/hack.git README.md Hackathon-project "Create project"
+--- start
+git clone https://git.test/team/hack.git
+--- sol
+git clone https://git.test/team/hack.git
+cd hack
+echo "I am here" > me.txt
+git add me.txt
+git commit -m "Check in"
+git push
+--- hints
+After cloning, remember to cd hack.
+--- tests
+Cloned ;; exists("/home/dev/hack/README.md")
+Committed ;; git.log()[0] ==> "Check in"
+Pushed ;; "me.txt" in git.remote("main").tree
+=== teamwork | Your teammate pushed first | Front Runner Boss
+The push was refused: `! [rejected] main -> main (fetch first)`. It means the remote has a commit you do not have.
+
+The fix: **`git pull` first, then `git push`**.
+
+Never use `git push --force`. It overwrites your teammates' work.
+
+How to work together at a hackathon:
+1. Everyone uses their own branch. Do not push straight to main
+2. Commit often and pull often, so conflicts stay small
+3. After pushing, open a **Pull Request** on GitHub and have a teammate look before merging
+4. Divide the files. Two people should not edit the same one at once
+--- task
+In `app` you have a commit you have not pushed, and your teammate has just pushed a new `api.js`. Combine both and push, so that both files are on the remote. Do not use force.
+--- setup
+mkdir app
+cd app
+git init
+echo "home" > index.html
+git add .
+git commit -m "Start"
+git remote add origin https://git.test/team/app.git
+git push -u origin main
+teammate https://git.test/team/app.git api.js "api()" "Add API"
+echo "ui()" > ui.js
+git add .
+git commit -m "Add screen"
+cd ..
+--- start
+cd app
+git push
+--- sol
+cd app
+git push
+git pull
+git push
+git log --oneline --graph
+--- hints
+First git pull to get your teammate's work, then git push.
+--- tests
+Both are on the remote ;; ["api.js" in git.remote("main").tree, "ui.js" in git.remote("main").tree] ==> [true, true]
+You have your teammate's file too ;; exists("/home/dev/app/api.js")
+No forcing ;; /--force|-f\b/.test(SRC) ==> false
+=== final | The last hour | Chaos Grand Boss
+One hour to the deadline. Branches, conflicts, passwords and teammates all arrive at once.
+--- task
+In `app` (the remote is `origin`):
+1. You are on `feature` and `score.js` is not committed. Commit it with the message `Add scoring`, but do **not** let `.env` in: add `.env` to `.gitignore` and commit that too.
+2. Go back to `main` and `pull` your teammate's update first.
+3. Merge `feature` into `main`. `config.txt` will conflict: resolve it to the single line `title=Hackathon,theme=dark`.
+4. Add the tag `v1.0` and push `main`.
+--- setup
+mkdir app
+cd app
+git init
+echo "title=app" > config.txt
+git add .
+git commit -m "Start"
+git remote add origin https://git.test/team/app.git
+git push -u origin main
+git switch -c feature
+echo "theme=dark" > config.txt
+git commit -am "Dark theme"
+echo "score()" > score.js
+echo "KEY=secret" > .env
+teammate https://git.test/team/app.git config.txt "title=Hackathon" "Change title"
+cd ..
+--- start
+cd app
+git status
+git log --oneline --all
+--- sol
+cd app
+echo ".env" > .gitignore
+git add .
+git commit -m "Add scoring"
+git switch main
+git pull
+git merge feature
+echo "title=Hackathon,theme=dark" > config.txt
+git add config.txt
+git commit -m "Merge feature"
+git tag v1.0
+git push
+git log --oneline --graph
+--- hints
+Write .gitignore before git add . and .env stays out.
+One step at a time. Use git status whenever you want to see where you are.
+Merge conflict: edit the file → git add → git commit.
+--- tests
+Password did not leak ;; [".env" in git.tree("main"), ".env" in git.tree("feature"), ".gitignore" in git.tree("main")] ==> [false, false, true]
+Scoring is in main ;; "score.js" in git.tree("main")
+Conflict is resolved ;; file("/home/dev/app/config.txt") ==> "title=Hackathon,theme=dark\n"
+Has the tag ;; JSON.stringify(git.tags).includes("v1.0") || Object.keys(git.tags).includes("v1.0")
+Pushed ;; git.remote("main").id === git.head && git.clean

@@ -1,0 +1,87 @@
+## The shortest route
+
+If time is short, follow this order for one to two hours a day. It takes about three to four weeks:
+
+1. [Python](#python) up to "The Armory". This is your main language. Then try the "Hackathon Finals".
+2. [Git](#git), all of it, or your teammates will cry.
+3. [HTML](#html) and [CSS](#css), the first two worlds of each. A clean page is enough.
+4. [JavaScript](#js), the first two worlds, plus calling APIs in [Frontend](#frontend).
+5. [SQL](#sql), the first two worlds, so you can store and look up data.
+6. "The Academy of Magic" in [AI basics](#ai). Almost every project uses it now.
+
+To build a whole site alone, add [React](#react), [Backend](#backend) and [Full stack](#fullstack).
+
+## Set up your own computer
+
+The game needs nothing installed, but at the contest you use your own computer. Get these ready at least a week before:
+
+- [Python](https://www.python.org/downloads/): on Windows, tick "Add Python to PATH" when installing.
+- [VS Code](https://code.visualstudio.com/): then add the Python extension.
+- [Git](https://git-scm.com/downloads) and a GitHub account.
+- [Node.js](https://nodejs.org/) LTS, only if you build web pages.
+
+Start a new project:
+
+```
+mkdir my-app
+cd my-app
+python -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+pip install fastapi uvicorn requests
+pip freeze > requirements.txt
+git init
+printf ".venv/\n.env\n__pycache__/\n" > .gitignore
+git add .
+git commit -m "Start"
+```
+
+A **venv** is a box of packages for this project only, so projects do not disturb each other. Keep keys in `.env` and never commit them to Git.
+
+## How to spend 48 hours
+
+| Time | What to do |
+|---|---|
+| 0–3 h | Choose **one specific person** and one problem of theirs. Describe your project in one sentence |
+| 3–5 h | Sketch three screens, divide the work, create the Git project |
+| 5–6 h | Put an empty page online first, to be sure deployment works |
+| 6–20 h | Build only the most important flow, until it works from start to finish |
+| 20–24 h | Sleep. Really. Rested people make fewer absurd mistakes |
+| 24–36 h | Add a second highlight, tidy the screens, put in good-looking sample data |
+| 36–42 h | **Stop adding features.** Only fix bugs |
+| 42–48 h | Record a backup video, write the description, rehearse the pitch at least five times |
+
+## When to cut a feature
+
+For every feature ask: "Will the judges see it within three minutes?" If not, leave it for later.
+
+- Login: you can usually skip it and use a demo account.
+- Training your own model: try an existing API first, unless training is the point.
+- A pretty admin page: judges never see it.
+- A mobile version: think about where people use it. Often mobile alone is enough and you can skip desktop.
+
+## The three-minute pitch
+
+1. **One person's story** (20 s): who, when, and what trouble they run into.
+2. **Your project in one sentence** (10 s): "We made ___ so that ___ can ___."
+3. **Live demo** (90 s): one smooth flow only. Say what the user gains, not the names of buttons.
+4. **How you did it** (30 s): pick the single hardest technical point.
+5. **What is next** (20 s): what you would do with one more month.
+
+Always have a **recorded video** ready. Venue networks fail often.
+
+## The most common disasters
+
+- **A key pushed to GitHub**: replace it at the provider at once. Deleting the file does not help.
+- **Merging only in the last hour**: merge every two or three hours.
+- **It only runs on one computer**: deploy on day one.
+- **Too many AI calls and you get rate limited**: save results, and keep some fake data as a backup.
+- **Wanting to do everything**: one finished feature beats five half-finished ones.
+- **Not reading the judging criteria**: read them before you start, and match every item.
+
+## Checklist for the day
+
+- Laptop, charger, extension lead, phone hotspot
+- All packages downloaded beforehand, because the venue network may be slow
+- The GitHub project exists and every teammate has access
+- You have already logged in to the deployment platform once
+- Some code you wrote before, ready to reuse (check that the rules allow it)

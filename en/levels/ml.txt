@@ -1,0 +1,580 @@
+### The Data Mine | Preparing data with NumPy and pandas
+=== what | Let the computer find the rules | Fog Bug
+In ordinary programming a person thinks up the rules. In **machine learning** you give the computer lots of examples and let it find the rules itself.
+
+Every example has:
+- **Features (X)**: what you know, such as size and floor
+- **Label (y)**: what you want to guess, such as the price
+
+Guessing a number is **regression**, guessing a category is **classification**, and grouping without labels is **clustering**.
+
+The standard steps: prepare the data → split into training and test → train → score it on data it has never seen.
+--- quiz
+? You want to guess "the price of a flat" from "size and floor". What kind of problem is this?
+* Regression
+- Classification
+- Clustering
+> You are guessing a continuous number, so it is regression.
+? In the spam example, what is the "label"?
+- The length of the email
+* Whether the email is spam
+- The sender's address
+> The label is the answer you want to guess. Everything else is a feature used for guessing.
+? Why keep some data hidden from the model?
+- To make training faster
+- There is too much data to fit
+* To find out how well it does on things it has never seen
+> Testing with questions it has seen only shows whether it can memorise answers.
+? You have the purchases of 100,000 customers and no labels, and want to see what kinds of people they fall into. What do you use?
+- Regression
+* Clustering
+- Classification
+> There is no right answer to learn from. The algorithm puts similar ones together.
+? Which is **least suited** to machine learning?
+* Working out 5% tax on an invoice
+- Recognising cats in photos
+- Guessing how many coffees will sell tomorrow
+> When the rule is clear, a plain program is faster and never wrong.
+=== numpy | A whole row at once | Slowpoke Bug
+**NumPy** arrays calculate a whole row at once, with no loops:
+
+```run
+import numpy as np
+a = np.array([1, 2, 3, 4])
+print(a * 10, a.mean(), a.std())
+print(a[a > 2])                 # pick by condition
+m = np.array([[1, 2], [3, 4], [5, 6]])
+print(m.shape)                  # (rows, columns)
+print(m.mean(axis=0))           # mean of each column
+print(m[:, 1])                  # column 1 of every row
+```
+
+`axis=0` means "press down along the rows", giving one number per column. `axis=1` gives one per row.
+--- task
+Write `standardize(X)`: subtract each column's mean and divide by its standard deviation, returning a new array. This is **standardisation**, which puts "size" and "price" on the same scale. Then write `outliers(x)`, which returns the values in a 1-D array that are more than 2 standard deviations from the mean. Use no loops.
+--- start
+import numpy as np
+
+def standardize(X):
+    return X
+
+def outliers(x):
+    return x
+--- sol
+import numpy as np
+
+def standardize(X):
+    return (X - X.mean(axis=0)) / X.std(axis=0)
+
+def outliers(x):
+    return x[abs(x - x.mean()) > 2 * x.std()]
+--- hints
+X.mean(axis=0) is each column's mean. Just subtract it, and NumPy does it for every row.
+Pick by condition: x[condition], where the condition is abs(x - x.mean()) > 2 * x.std()
+--- setup
+_X = np.array([[1.0, 100.0], [2.0, 200.0], [3.0, 300.0]])
+_Z = standardize(_X)
+--- tests
+Each column's mean is 0 ;; [round(float(v), 6) + 0.0 for v in _Z.mean(axis=0)] ==> [0.0, 0.0]
+Each column's standard deviation is 1 ;; [round(float(v), 6) for v in _Z.std(axis=0)] ==> [1.0, 1.0]
+Finds the outliers ;; outliers(np.array([10, 11, 9, 10, 10, 11, 9, 100])).tolist() ==> [100]
+No loops ;; not uses(r"\bfor\b|\bwhile\b")
+=== pandas | Excel in code | Spreadsheet Bug
+A pandas `DataFrame` is a table with named columns:
+
+```run
+import pandas as pd
+df = pd.DataFrame({"city": ["Taipei", "Taichung", "Taipei"], "price": [30, 20, 34], "size": [10, 12, 11]})
+print(df[df["price"] > 25])                    # filter
+df["per"] = df["price"] / df["size"]           # new column
+print(df.groupby("city")["price"].mean())      # mean per group
+print(df.sort_values("price", ascending=False).head(1))
+```
+
+Combine conditions with `&` and `|`, with brackets around each: `df[(df["a"] > 1) & (df["b"] < 5)]`.
+--- task
+Read `houses.csv` (columns `city`, `size`, `price`) and: add a column `unit` (`price / size`) to `df`; let `big` be the rows in Taipei with `size` of at least 20; let `avg` be a **dictionary** of each city's average `unit` (`.to_dict()`).
+--- files
+@@ houses.csv
+city,size,price
+Taipei,20,1600
+Taipei,30,2700
+Taichung,20,800
+Taichung,40,1200
+Taipei,10,900
+--- start
+import pandas as pd
+
+df = pd.read_csv("houses.csv")
+--- sol
+import pandas as pd
+
+df = pd.read_csv("houses.csv")
+df["unit"] = df["price"] / df["size"]
+big = df[(df["city"] == "Taipei") & (df["size"] >= 20)]
+avg = df.groupby("city")["unit"].mean().to_dict()
+--- hints
+Both conditions need brackets, joined with &, not and.
+df.groupby("city")["unit"].mean().to_dict()
+--- tests
+New column ;; df["unit"].tolist() ==> [80.0, 90.0, 40.0, 30.0, 90.0]
+Filter ;; big["price"].tolist() ==> [1600, 2700]
+Average per city ;; {k: round(v, 2) for k, v in avg.items()} ==> {"Taipei": 86.67, "Taichung": 35.0}
+=== clean | Cleaning dirty data | Mud Boss
+Real data always has gaps, repeats and mistakes. **In machine learning, more than half the time goes here.**
+
+```run
+import pandas as pd
+df = pd.DataFrame({"age": [20, None, 30], "color": ["red", "blue", "red"]})
+print(df.isna().sum())                              # missing per column
+df["age"] = df["age"].fillna(df["age"].median())    # fill with the median
+print(pd.get_dummies(df, columns=["color"]))        # categories become 0/1 columns
+```
+
+Models only eat numbers, so "red, blue" has to become several columns of 0 and 1. This is **one-hot encoding**. Do not use 1, 2, 3, or the model will think 3 is bigger than 1.
+--- task
+Write `clean(df)` without changing the original df: drop rows where `price` is missing; fill missing `size` with the median (of the remaining data); one-hot encode `city`; finally separate `price` and return `(X, y)`, where X is the DataFrame without `price` and y is the `price` column.
+--- start
+import pandas as pd
+
+def clean(df):
+    return df, df["price"]
+--- sol
+import pandas as pd
+
+def clean(df):
+    df = df[~df["price"].isna()].copy()
+    df["size"] = df["size"].fillna(df["size"].median())
+    df = pd.get_dummies(df, columns=["city"])
+    return df.drop(columns=["price"]), df["price"]
+--- hints
+~ means "the opposite": df[~df["price"].isna()] keeps those with a price.
+Drop a column: df.drop(columns=["price"])
+Use .copy() before changing, and the original stays as it was.
+--- setup
+_d = pd.DataFrame({"city": ["Taipei", "Taichung", "Taipei", "Taichung"], "size": [10, None, 30, 50], "price": [1, 2, 3, None]})
+_X, _y = clean(_d)
+--- tests
+Drops rows without a price ;; _y.tolist() ==> [1, 2, 3]
+Fills with the median of what is left ;; _X["size"].tolist() ==> [10, 20.0, 30]
+Cities become 0/1 ;; sorted(_X.columns) ==> ["city_Taichung", "city_Taipei", "size"]
+0/1 is right ;; [int(v) for v in _X["city_Taipei"].tolist()] ==> [1, 0, 1]
+Original is unchanged ;; sorted(_d.columns) ==> ["city", "price", "size"]
+### The Training Ground | Your first models
+=== linear | Drawing a line | Crooked Bug
+**Linear regression**: find the straight line closest to all the points, `y = coefficient × x + intercept`.
+
+```run
+from sklearn.linear_model import LinearRegression
+X = [[1], [2], [3]]          # always 2-D: one row per example, one column per feature
+y = [3, 5, 7]
+model = LinearRegression()
+model.fit(X, y)              # learn
+print(model.coef_, model.intercept_)
+print(model.predict([[10]])) # predict
+```
+
+Every scikit-learn model is used the same way: **create → fit → predict**. Learn one and you can use them all.
+--- task
+`sizes` are the sizes of flats and `prices` the prices. Train a linear regression and keep it as `model`. `per` is how much each extra unit of size adds (rounded to a whole number), and `guess` is the predicted price for size 25 (rounded to a whole number).
+--- start
+from sklearn.linear_model import LinearRegression
+
+sizes = [10, 20, 30, 40]
+prices = [610, 1090, 1610, 2090]
+--- sol
+from sklearn.linear_model import LinearRegression
+
+sizes = [10, 20, 30, 40]
+prices = [610, 1090, 1610, 2090]
+
+X = [[s] for s in sizes]
+model = LinearRegression().fit(X, prices)
+per = round(float(model.coef_[0]))
+guess = round(float(model.predict([[25]])[0]))
+--- hints
+sizes is 1-D and must become 2-D: [[s] for s in sizes].
+predict needs 2-D too, and returns a list. Take item 0.
+--- tests
+Price per unit of size ;; per ==> 50
+Prediction for size 25 ;; guess ==> 1350
+It was really trained ;; round(float(model.predict([[100]])[0])) ==> 5070
+=== split | No peeking at the exam | Cheating Bug
+Memorising the exercises does not mean doing well in the exam. So split the data:
+
+```run
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+X = [[i] for i in range(20)]
+y = [0] * 10 + [1] * 10
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+model = KNeighborsClassifier(n_neighbors=3).fit(X_train, y_train)
+print(len(X_train), len(X_test), model.score(X_test, y_test))
+```
+
+- `random_state` fixes the randomness, so you get the same result every time.
+- The idea of **KNN**: look at which class the k nearest neighbours belong to, and take the majority.
+- A high training score with a low test score is **overfitting**: it is memorising answers.
+--- task
+Write `evaluate(X, y, k)`: keep 30% for testing (`random_state=1`), train a KNN with k neighbours, and return `(training score, test score)`. Then write `best_k(X, y, ks)`, which returns the k with the highest test score, choosing the larger k when tied (it is steadier).
+--- start
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+def evaluate(X, y, k):
+    model = KNeighborsClassifier(n_neighbors=k).fit(X, y)
+    return model.score(X, y), model.score(X, y)
+--- sol
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+def evaluate(X, y, k):
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+    model = KNeighborsClassifier(n_neighbors=k).fit(X_train, y_train)
+    return model.score(X_train, y_train), model.score(X_test, y_test)
+
+def best_k(X, y, ks):
+    return max(ks, key=lambda k: (evaluate(X, y, k)[1], k))
+--- hints
+The order is always X_train, X_test, y_train, y_test. This is the easiest place to get mixed up.
+The key of max can return a tuple: (score, k). When scores are equal it compares k.
+--- setup
+_X = [[i, (i * 7) % 5] for i in range(40)]
+_y = [0 if i < 20 else 1 for i in range(40)]
+_y[5] = 1; _y[33] = 0
+_real = evaluate
+--- tests
+One neighbour memorises answers ;; evaluate(_X, _y, 1)[0] ==> 1.0
+Test score is separate ;; evaluate(_X, _y, 1)[1] < 1.0
+Learns only from training data ;; uses(r"fit\(\s*X_train")
+Picks the best k ;; (lambda b: all(evaluate(_X, _y, b)[1] >= evaluate(_X, _y, k)[1] for k in (1, 3, 5)))(best_k(_X, _y, [1, 3, 5]))
+Ties go to the larger one ;; best_k([[i] for i in range(20)], [0] * 20, [1, 3, 5]) ==> 5
+=== classify | A model that speaks in probabilities | Hesitant Bug
+**Logistic regression** is, despite its name, classification: it works out the probability of "yes".
+
+```run
+from sklearn.linear_model import LogisticRegression
+X = [[1], [2], [3], [6], [7], [8]]   # hours of study
+y = [0, 0, 0, 1, 1, 1]               # passed or not
+m = LogisticRegression().fit(X, y)
+print(m.predict([[4], [5]]))
+print(m.predict_proba([[4.5]]))       # [chance of failing, chance of passing]
+```
+
+`predict` draws the line at 0.5, but you can choose. When missing one is worse than a false alarm (as with fraud), lower the line.
+--- task
+`X` is `[words, links]` and `y` is whether it is spam. Train `model` (standardise first with `StandardScaler`, chained with `make_pipeline`). Write `flag(rows, threshold=0.5)`: `True` when the chance of spam is at least threshold, returning a list of booleans.
+--- start
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X = [[200, 0], [150, 1], [300, 0], [180, 1], [40, 6], [60, 8], [30, 5], [80, 9]]
+y = [0, 0, 0, 0, 1, 1, 1, 1]
+--- sol
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X = [[200, 0], [150, 1], [300, 0], [180, 1], [40, 6], [60, 8], [30, 5], [80, 9]]
+y = [0, 0, 0, 0, 1, 1, 1, 1]
+
+model = make_pipeline(StandardScaler(), LogisticRegression())
+model.fit(X, y)
+
+def flag(rows, threshold=0.5):
+    return [bool(p[1] >= threshold) for p in model.predict_proba(rows)]
+--- hints
+make_pipeline(StandardScaler(), LogisticRegression()) is used just like an ordinary model.
+Each row of predict_proba is [chance of no, chance of yes]. Take item 1.
+--- tests
+Two obvious emails ;; flag([[250, 0], [35, 7]]) ==> [False, True]
+Threshold 0 catches everything ;; flag([[250, 0], [35, 7]], threshold=0) ==> [True, True]
+Standardises ;; uses(r"make_pipeline\(\s*StandardScaler")
+All training data is right ;; flag(X) ==> [False] * 4 + [True] * 4
+=== metrics | The 99% accurate liar | False Score Boss
+Out of ten thousand payments only 100 are fraud. A model that always says "not fraud" is **99% accurate** and catches none.
+
+| | Model says yes | Model says no |
+|---|---|---|
+| Really yes | TP | FN (missed) |
+| Really no | FP (false alarm) | TN |
+
+- **Precision** = TP / (TP + FP): of those it called yes, how many really are
+- **Recall** = TP / (TP + FN): of those that really are, how many were caught
+- **F1**: the harmonic mean of the two. It is high only when both are good
+
+If missing one is bad (cancer screening), look at recall. If a false alarm is bad (good mail marked as spam), look at precision.
+--- task
+**Work it out yourself**, without sklearn. Write `metrics(y_true, y_pred)`, which returns a dictionary with `accuracy`, `precision`, `recall`, `f1`. Labels are 0 and 1. When a denominator is 0, give `0.0`.
+--- start
+def metrics(y_true, y_pred):
+    pairs = list(zip(y_true, y_pred))
+    return {"accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+--- sol
+def metrics(y_true, y_pred):
+    pairs = list(zip(y_true, y_pred))
+    tp = pairs.count((1, 1))
+    fp = pairs.count((0, 1))
+    fn = pairs.count((1, 0))
+    p = tp / (tp + fp) if tp + fp else 0.0
+    r = tp / (tp + fn) if tp + fn else 0.0
+    return {
+        "accuracy": sum(a == b for a, b in pairs) / len(pairs),
+        "precision": p,
+        "recall": r,
+        "f1": 2 * p * r / (p + r) if p + r else 0.0,
+    }
+--- hints
+pairs.count((1, 1)) is the number of TP.
+F1 = 2 × P × R ÷ (P + R)
+--- setup
+from sklearn.metrics import f1_score
+_t = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0]; _p = [1, 1, 0, 0, 1, 0, 0, 0, 0, 0]
+_m = metrics(_t, _p)
+--- tests
+Accuracy ;; round(_m["accuracy"], 3) ==> 0.7
+Precision ;; round(_m["precision"], 3) ==> 0.667
+Recall ;; round(_m["recall"], 3) ==> 0.5
+F1 matches sklearn ;; round(_m["f1"], 6) == round(float(f1_score(_t, _p)), 6)
+The liar who always says no ;; metrics([1] + [0] * 99, [0] * 100) ==> {"accuracy": 0.99, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+### Forest and Deep Sea | Stronger models
+=== tree | Twenty questions | Tree Spirit Bug
+A **decision tree** keeps asking yes/no questions: "Income above 50?" "Younger than 30?" until it reaches an answer. It is easy to understand, but too deep a tree memorises answers. Limit it with `max_depth`.
+
+A **random forest** grows many slightly different trees and lets them vote, which is much steadier:
+
+```run
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+X = [[1, 0], [2, 1], [3, 0], [6, 1], [7, 0], [8, 1]]
+y = ["low", "low", "low", "high", "high", "high"]
+print(DecisionTreeClassifier(max_depth=2).fit(X, y).predict([[5, 0]]))
+print(RandomForestClassifier(n_estimators=20, random_state=0).fit(X, y).predict([[7, 1]]))
+```
+
+In contests on table data, random forests and their relatives (XGBoost, LightGBM) often beat deep learning.
+
+**Cross-validation**: each part takes a turn as the exam, and the average score is more reliable: `cross_val_score(model, X, y, cv=5)`.
+--- task
+Write `pick(models, X, y)`: `models` is a dictionary "name → model". Cross-validate each with 5 folds and return `(best name, {name: average score})`, with scores rounded to 3 decimal places.
+--- start
+from sklearn.model_selection import cross_val_score
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.neighbors import KNeighborsClassifier
+
+def pick(models, X, y):
+    return None, {}
+--- sol
+from sklearn.model_selection import cross_val_score
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.neighbors import KNeighborsClassifier
+
+def pick(models, X, y):
+    scores = {}
+    for name, model in models.items():
+        s = cross_val_score(model, X, y, cv=5)
+        scores[name] = round(float(sum(s) / len(s)), 3)
+    return max(scores, key=scores.get), scores
+--- hints
+cross_val_score trains by itself. No need to fit first.
+max(scores, key=scores.get) gives the name with the highest score.
+--- setup
+_X = [[i % 7, (i * 37) % 100] for i in range(50)]
+_y = [1 if i % 7 >= 3 else 0 for i in range(50)]
+_n, _s = pick({"tree": DecisionTreeClassifier(max_depth=2), "neighbours": KNeighborsClassifier(n_neighbors=3)}, _X, _y)
+--- tests
+Picks the best ;; _n ==> "tree"
+Tree finds the exact rule ;; _s["tree"] ==> 1.0
+Neighbours are confused by noise ;; _s["neighbours"] < 0.9
+Both have scores ;; sorted(_s) ==> sorted(["tree", "neighbours"])
+=== cluster | Birds of a feather | Lost Bug
+Without labels, group with **KMeans**:
+
+1. Place k centres anywhere
+2. Give each point to its nearest centre
+3. Move each centre to the average position of its group
+4. Repeat 2 and 3 until nothing moves
+
+```run
+from sklearn.cluster import KMeans
+X = [[1, 1], [1, 2], [9, 9], [8, 9]]
+km = KMeans(n_clusters=2, random_state=0, n_init=10).fit(X)
+print(km.labels_, km.cluster_centers_)
+```
+
+You choose k: plot k against `inertia_` (total distance to the centres) and pick the bend, the "elbow".
+--- task
+Write the core of KMeans yourself (plain Python only). `assign(points, centers)`: return the number of the nearest centre for each point (the smaller number when tied). `update(points, labels, k)`: return each group's average position, as a list of coordinates. `kmeans(points, centers)`: repeat until the groups stop changing and return `(labels, centers)`.
+--- start
+def assign(points, centers):
+    return [0 for p in points]
+
+def update(points, labels, k):
+    return []
+
+def kmeans(points, centers):
+    return assign(points, centers), centers
+--- sol
+def assign(points, centers):
+    def dist(p, c):
+        return sum((a - b) ** 2 for a, b in zip(p, c))
+    return [min(range(len(centers)), key=lambda i: dist(p, centers[i])) for p in points]
+
+def update(points, labels, k):
+    centers = []
+    for i in range(k):
+        group = [p for p, l in zip(points, labels) if l == i]
+        centers.append([sum(col) / len(group) for col in zip(*group)])
+    return centers
+
+def kmeans(points, centers):
+    labels = None
+    while True:
+        new = assign(points, centers)
+        if new == labels:
+            return labels, centers
+        labels = new
+        centers = update(points, labels, len(centers))
+--- hints
+You can skip the square root. Comparisons come out the same.
+min(range(k), key=...) gives the nearest number and picks the smallest when tied.
+zip(*group) turns a group of points into "one group per coordinate".
+--- setup
+_p = [[1, 1], [1, 3], [9, 9], [9, 11], [2, 2]]
+--- tests
+Assigns to the nearest ;; assign(_p, [[0, 0], [10, 10]]) ==> [0, 0, 1, 1, 0]
+Works out new centres ;; update([[0, 0], [2, 4], [9, 9]], [0, 0, 1], 2) ==> [[1.0, 2.0], [9.0, 9.0]]
+A bad start still ends well ;; kmeans(_p, [[1, 1], [1, 3]])[0] ==> [0, 0, 1, 1, 0]
+Centres are right ;; [[round(v, 3) for v in c] for c in kmeans(_p, [[1, 1], [9, 9]])[1]] ==> [[1.333, 2.0], [9.0, 10.0]]
+=== neural | A neuron from scratch | Downhill Boss
+Deep learning has just one core move: **gradient descent**. Imagine being blindfolded on a mountain, taking a small step down the steepest slope each time, until you reach the valley (the smallest error).
+
+Taking `y ≈ w·x + b` as an example, each step is:
+
+```
+prediction = w * x + b
+error      = prediction - y
+slope of w = 2 * mean(error * x)
+slope of b = 2 * mean(error)
+w = w - learning_rate * slope of w
+b = b - learning_rate * slope of b
+```
+
+If the **learning rate** is too large you drift further off or even blow up. Too small and it takes forever. Training ChatGPT is the same thing, just with hundreds of billions of parameters.
+--- task
+Write `train(x, y, lr=0.05, steps=2000)`: start gradient descent from w=0, b=0 and return `(w, b, losses)`, where `losses` holds the mean squared error **before each update** (the average of the squared errors). x and y are NumPy arrays.
+--- start
+import numpy as np
+
+def train(x, y, lr=0.05, steps=2000):
+    w, b, losses = 0.0, 0.0, []
+    for _ in range(steps):
+        break
+    return w, b, losses
+--- sol
+import numpy as np
+
+def train(x, y, lr=0.05, steps=2000):
+    w, b, losses = 0.0, 0.0, []
+    for _ in range(steps):
+        error = w * x + b - y
+        losses.append(float((error ** 2).mean()))
+        w = w - lr * 2 * (error * x).mean()
+        b = b - lr * 2 * error.mean()
+    return w, b, losses
+--- hints
+x and y are NumPy arrays, so error = w * x + b - y does them all at once.
+Work out error first, then update both w and b. Do not recalculate error after updating w.
+--- setup
+_w, _b, _l = train(np.array([0.0, 1.0, 2.0, 3.0]), np.array([1.0, 3.0, 5.0, 7.0]), steps=400)
+_bad = train(np.array([0.0, 1.0, 2.0, 3.0]), np.array([1.0, 3.0, 5.0, 7.0]), lr=1.0, steps=10)[2]
+--- tests
+Learns y = 2x + 1 ;; (round(float(_w), 1), round(float(_b), 1)) ==> (2.0, 1.0)
+Error of the first step ;; _l[0] ==> 21.0
+Error keeps shrinking ;; _l[-1] < 0.01 and _l[10] < _l[0]
+Every step is recorded ;; len(_l) ==> 400
+Too large a learning rate blows up ;; _bad[-1] > _bad[0]
+=== final | Will the customer leave? | Data Grand Boss
+The last level goes through the whole process, like a Kaggle contest or a data task at a hackathon.
+
+Checklist: did you fill the gaps? Encode the categories? Did you **use information from the test data to prepare the training data** (data leakage)? What did you look at besides accuracy?
+--- task
+`customers.csv` has `plan` (a category), `months` (may be missing), `tickets` and `left` (0 or 1, what you guess). Write `run(path)`:
+1. Read the file, fill `months` with the median, one-hot encode `plan`. X must not contain `left`.
+2. Keep 30% for testing, `random_state=0`.
+3. Train `RandomForestClassifier(n_estimators=30, max_depth=4, random_state=0)`.
+4. Return a dictionary: `features` (list of column names), `accuracy` and `recall` (on the test data), and `baseline` (the accuracy of always guessing "the majority class" in the test data).
+--- files
+@@ customers.csv
+plan,months,tickets,left
+basic,1,5,1
+basic,2,4,1
+pro,24,0,0
+pro,30,1,0
+basic,,6,1
+pro,18,0,0
+basic,12,1,0
+pro,3,5,1
+basic,1,4,1
+pro,36,0,0
+basic,20,1,0
+basic,2,5,1
+pro,28,1,0
+pro,,0,0
+basic,3,6,1
+pro,22,0,0
+basic,15,0,0
+pro,2,4,1
+basic,1,6,1
+pro,40,1,0
+basic,25,0,0
+pro,19,1,0
+basic,2,7,1
+pro,33,0,0
+basic,14,1,0
+pro,1,5,1
+basic,3,4,1
+pro,27,0,0
+basic,17,1,0
+pro,21,0,0
+--- start
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, recall_score
+from sklearn.model_selection import train_test_split
+
+def run(path):
+    df = pd.read_csv(path)
+    return {}
+--- sol
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, recall_score
+from sklearn.model_selection import train_test_split
+
+def run(path):
+    df = pd.read_csv(path)
+    df["months"] = df["months"].fillna(df["months"].median())
+    df = pd.get_dummies(df, columns=["plan"])
+    X, y = df.drop(columns=["left"]), df["left"]
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+    model = RandomForestClassifier(n_estimators=30, max_depth=4, random_state=0).fit(X_train, y_train)
+    pred = model.predict(X_test)
+    ones = float(y_test.mean())
+    return {
+        "features": list(X.columns),
+        "accuracy": float(accuracy_score(y_test, pred)),
+        "recall": float(recall_score(y_test, pred)),
+        "baseline": max(ones, 1 - ones),
+    }
+--- hints
+If left stays in X, the model simply sees the answer.
+baseline: y_test.mean() is the share of 1s. Take the larger of that and 1 minus it.
+--- setup
+_r = run("customers.csv")
+--- tests
+No answers hidden in the features ;; sorted(_r["features"]) ==> ["months", "plan_basic", "plan_pro", "tickets"]
+Better than guessing ;; _r["accuracy"] > _r["baseline"]
+Catches those it should ;; _r["recall"] >= 0.7
+Has a baseline to compare with ;; 0.5 <= _r["baseline"] < 1

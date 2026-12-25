@@ -1,0 +1,438 @@
+### Black Screen Forest | Commanding a computer with words
+=== look | Where am I? | Fog Bug
+A **terminal** means typing instead of clicking. Servers, the cloud and AI tools almost all rely on it. This one is a simulated Linux, so you cannot break anything.
+
+| Command | What it does |
+|---|---|
+| `pwd` | which folder am I in |
+| `ls` | what is here (`ls -la` shows hidden files too) |
+| `cd FOLDER` | go in (`cd ..` goes up, `cd ~` goes home) |
+| `cat FILE` | show a file's content |
+
+Files starting with `.` are hidden. You need `ls -a` to see them.
+
+You can type line by line in the command line below, or write everything in the editor and run it at once.
+--- task
+There is a folder `forest` in your home, with a note hidden inside. Go in, find the hidden file and print its content. Finish inside `forest`.
+--- files
+@@ forest/tree.txt
+just a tree
+@@ forest/.note
+the key is behind the waterfall
+--- start
+pwd
+ls
+--- sol
+pwd
+ls
+cd forest
+ls -a
+cat .note
+--- hints
+First cd forest, then ls -a, and you will see the file starting with a dot.
+--- tests
+Ends in forest ;; cwd ==> "/home/dev/forest"
+Read the note ;; OUT.includes("the key is behind the waterfall")
+Listed the hidden files ;; /ls\s+-\w*a/.test(SRC)
+=== files | Moving house | Porter Bug
+```run
+mkdir -p project/src
+echo "print('hi')" > project/src/app.py
+cp project/src/app.py backup.py
+mv backup.py project/old.py
+tree project
+rm project/old.py
+```
+
+- `mkdir -p` makes several levels at once.
+- `cp` copies (folders need `-r`), `mv` moves or renames.
+- `rm` deletes, and **there is no recycle bin**. `rm -r` deletes a whole folder, so look twice before pressing Enter.
+- `>` writes output to a file (replacing it), `>>` adds to the end.
+--- task
+Tidy up the mess: create `site/css` and `site/img`, move `style.css` into `site/css`, move `logo.png` and `cat.png` into `site/img` (you can use `*.png`), copy `index.html` into `site` (keeping the original), delete the folder `temp`, and finally add `done` to the end of `log.txt`.
+--- files
+@@ index.html
+<h1>Hi</h1>
+@@ style.css
+body {}
+@@ logo.png
+PNG
+@@ cat.png
+PNG
+@@ log.txt
+start
+@@ temp/junk.txt
+junk
+--- start
+ls
+--- sol
+mkdir -p site/css site/img
+mv style.css site/css
+mv *.png site/img
+cp index.html site
+rm -r temp
+echo "done" >> log.txt
+--- hints
+mkdir -p can take several folders.
+Adding to the end is >>. A single > replaces what was there.
+--- tests
+CSS was moved ;; [exists("site/css/style.css"), exists("style.css")] ==> [true, false]
+Pictures were moved ;; [exists("site/img/logo.png"), exists("site/img/cat.png"), exists("logo.png")] ==> [true, true, false]
+Home page was copied ;; [exists("site/index.html"), exists("index.html")] ==> [true, true]
+Junk is gone ;; exists("temp") ==> false
+Log was added to ;; file("log.txt") ==> "start\ndone\n"
+=== pipe | Master of pipes | Pipe Boss
+The spirit of Linux: small tools that each do one thing, joined with `|`. The output of one becomes the input of the next.
+
+```run
+printf "go\nrust\ngo\nc\ngo\n" > langs.txt
+sort langs.txt | uniq -c | sort -rn | head -n 2
+grep -c go langs.txt
+wc -l langs.txt
+```
+
+| Command | What it does |
+|---|---|
+| `grep TEXT FILE` | find lines containing the text (`-v` the opposite, `-i` ignore case, `-n` line numbers) |
+| `sort` / `uniq -c` | sort / merge neighbouring repeats and count them |
+| `head -n 5` / `tail -n 5` | the first / last few lines |
+| `cut -d' ' -f1` | split at spaces, take column 1 |
+| `wc -l` | count lines |
+--- task
+`access.log` is a website's log, where each line is `IP path status`. Write these results to files:
+`errors.txt`: every line whose status is 500.
+`count.txt`: the number of 404 lines, only the number.
+`top.txt`: the IP that visited most often, only the IP, on one line.
+--- files
+@@ access.log
+10.0.0.1 /home 200
+10.0.0.2 /login 500
+10.0.0.1 /cart 404
+10.0.0.3 /home 200
+10.0.0.1 /pay 500
+10.0.0.2 /oops 404
+10.0.0.1 /home 200
+--- start
+cat access.log
+--- sol
+grep " 500$" access.log > errors.txt
+grep -c " 404$" access.log > count.txt
+cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' > top.txt
+cat errors.txt count.txt top.txt
+--- hints
+$ means the end of the line, so " 500$" will not catch a 500 in the path.
+uniq only merges neighbours, so you must sort first.
+uniq -c gives "count IP". Take the second column with awk '{print $2}'.
+--- tests
+Lines with 500 ;; file("errors.txt") ==> "10.0.0.2 /login 500\n10.0.0.1 /pay 500\n"
+Number of 404s ;; file("count.txt").trim() ==> "2"
+Most frequent visitor ;; file("top.txt").trim() ==> "10.0.0.1"
+Uses pipes ;; (SRC.match(/\|/g) || []).length >= 2
+=== find | A needle in a haystack | Treasure Bug
+```run
+mkdir -p a/b
+echo "TODO fix" > a/b/app.js
+echo "done" > a/readme.md
+find . -name "*.js"
+grep -rn "TODO" .
+sed -i 's/TODO/DONE/' a/b/app.js
+cat a/b/app.js
+```
+
+- `find WHERE -name "PATTERN"` searches file names (`-type f` files only, `-type d` folders only).
+- `grep -rn TEXT WHERE` searches contents and tells you the file and line number.
+- `sed 's/old/new/g'` replaces. Add `-i` to change the file itself.
+- `find ... | xargs COMMAND`: do something with every file found.
+--- task
+1. Delete every `.tmp` file, at any depth.
+2. In every file in `src` that **contains** `old.api.test`, change it to `new.api.test`.
+3. Save the lines in `src` that contain `TODO` (with file name and line number) to `todo.txt`.
+--- files
+@@ a.tmp
+x
+@@ src/main.js
+const url = "http://old.api.test/v1";
+// TODO add error handling
+@@ src/lib/deep.js
+fetch("http://old.api.test/users");
+@@ src/lib/b.tmp
+x
+@@ src/ok.js
+// all fine
+--- start
+find . -type f
+--- sol
+find . -name "*.tmp" | xargs rm
+grep -rl "old.api.test" src | xargs sed -i 's/old.api.test/new.api.test/g'
+grep -rn "TODO" src > todo.txt
+cat todo.txt
+--- hints
+find . -name "*.tmp" | xargs rm
+grep -rl lists only file names, just right for feeding to xargs.
+--- tests
+Temporary files are gone ;; [exists("a.tmp"), exists("src/lib/b.tmp")] ==> [false, false]
+Addresses were changed ;; [file("src/main.js").includes("new.api.test"), file("src/lib/deep.js").includes("new.api.test"), file("src/main.js").includes("old.api")] ==> [true, true, false]
+To-do list ;; file("todo.txt").trim() ==> "src/main.js:2:// TODO add error handling"
+Other files are untouched ;; file("src/ok.js") ==> "// all fine\n"
+### The Server Room | Permissions, environment and processes
+=== chmod | Who may touch it | Gatekeeper Bug
+`ls -l` shows things like `-rwxr-xr--`. The first character is the type, then come groups of three: **owner**, **group**, **others**. Each has read `r`(4), write `w`(2) and execute `x`(1).
+
+Add the numbers up to get the permission: `7`=rwx, `6`=rw-, `5`=r-x, `4`=r--, `0`=nothing at all.
+
+```run
+echo 'echo Hi' > hi.sh
+ls -l hi.sh
+chmod +x hi.sh
+./hi.sh
+chmod 600 hi.sh
+ls -l hi.sh
+```
+
+Common ones: programs `755`, ordinary files `644`, keys `600`. Fixing a permission problem with `chmod 777` is like leaving the front door open. Do not do it.
+--- task
+1. Make `deploy.sh` executable (permission 755), then run it with `./deploy.sh`.
+2. `id_key` is a private key. Only you should be able to read and write it.
+3. Everyone may read `notes.txt`, but only you may write it.
+--- files
+@@ deploy.sh
+#!/bin/bash
+echo "deployed"
+@@ id_key
+secret
+@@ notes.txt
+notes
+--- start
+ls -l
+--- sol
+chmod 755 deploy.sh
+./deploy.sh
+chmod 600 id_key
+chmod 644 notes.txt
+ls -l
+--- hints
+Only you can read and write: 4+2=6, others 0, so 600.
+--- tests
+Script permission ;; String(mode("deploy.sh")).slice(-3) ==> "755"
+It was run ;; OUT.includes("deployed")
+Only you can see the key ;; String(mode("id_key")).slice(-3) ==> "600"
+Notes ;; String(mode("notes.txt")).slice(-3) ==> "644"
+=== env | Environment variables | Chameleon Bug
+Programs often read their settings from **environment variables**, such as API keys and database addresses, so they are not fixed in the code.
+
+```run
+export MODE=dev
+echo "Mode is $MODE"
+NAME=Slink
+echo "My name is ${NAME}"
+env | grep MODE
+echo 'export PORT=3000' > .env
+source .env
+echo $PORT
+```
+
+- Only after `export` can programs started from here see it.
+- `$VARIABLE` in double quotes is replaced by its value, but **not in single quotes**.
+- `PATH` is the list of folders to search for commands.
+--- task
+1. Set the environment variables `APP_ENV` to `production` and `PORT` to `8080`, so child programs can see them too.
+2. Run `start.sh` (with `bash start.sh`).
+3. Write the two lines `APP_ENV=production` and `PORT=8080` to `.env` (using the variables' values), and make `.env` readable and writable only by you.
+--- files
+@@ start.sh
+echo "Started in $APP_ENV mode on port $PORT"
+--- start
+bash start.sh
+--- sol
+export APP_ENV=production
+export PORT=8080
+bash start.sh
+echo "APP_ENV=$APP_ENV" > .env
+echo "PORT=$PORT" >> .env
+chmod 600 .env
+--- hints
+Without export, bash start.sh cannot see the variable.
+Use > for the first line and >> for the second.
+--- tests
+Started successfully ;; OUT.includes("Started in production mode on port 8080")
+Settings file ;; file(".env") ==> "APP_ENV=production\nPORT=8080\n"
+Settings file is private ;; String(mode(".env")).slice(-3) ==> "600"
+=== process | The program in your seat | Zombie Boss
+"Port 3000 already in use" is an error every developer meets: some program is still running.
+
+```run
+ps aux
+```
+
+- `ps aux` lists every program. The second column is the **PID** (its number).
+- `kill PID` asks it to stop. `kill -9 PID` forces it (a last resort, because it gets no time to save).
+- `Ctrl + C` stops the program running in the foreground.
+- Add `&` after a command to run it in the background.
+--- task
+A `node server.js` has been holding port 3000, and a `python worker.py` is doing important work. Find the PID of the node one, stop **only** that, then save the list of remaining programs to `ps.txt`.
+--- setup
+spawn node server.js
+spawn python worker.py
+--- start
+ps aux
+--- sol
+ps aux | grep node
+kill $(ps aux | grep "node server.js" | grep -v grep | awk '{print $2}')
+ps aux > ps.txt
+--- hints
+Run ps aux first, look at the second column of the node line, then kill that number.
+Advanced: kill $(ps aux | grep "node server.js" | grep -v grep | awk '{print $2}')
+--- tests
+node has stopped ;; procs.some(p => JSON.stringify(p).includes("server.js")) ==> false
+worker is still there ;; procs.some(p => JSON.stringify(p).includes("worker.py")) ==> true
+List was saved ;; [file("ps.txt").includes("worker.py"), file("ps.txt").includes("server.js")] ==> [true, false]
+### The Automation Factory | Writing scripts
+=== script | Saving commands as a program | Repetitive Bug
+Anything you do three times or more should become a script:
+
+```run
+cat > hello.sh << 'EOF'
+#!/bin/bash
+name=${1:-friend}
+echo "Hi, $name"
+for f in a b c; do
+  echo "Working on $f"
+done
+if [ -f hello.sh ]; then
+  echo "The file exists"
+fi
+EOF
+bash hello.sh Slink
+```
+
+- `$1` and `$2` are the arguments passed in. `${1:-default}` uses the default if none was given.
+- `[ -f FILE ]` file exists, `[ -d FOLDER ]`, `[ "$a" = "$b" ]`, `[ "$n" -gt 5 ]`. **Spaces inside the brackets are required.**
+- `command1 && command2`: the second runs only if the first worked. `||`: only if the first failed.
+--- task
+Write `backup.sh`, whose argument is a folder name. With no argument, print `Usage: backup.sh FOLDER`. If the folder does not exist, print `Cannot find NAME`. Otherwise create a folder `backup`, copy every `.txt` in it to `backup/ORIGINALNAME.bak`, and finally print `Backed up N files`. Then run it to back up `docs`.
+--- files
+@@ docs/a.txt
+A
+@@ docs/b.txt
+B
+@@ docs/skip.png
+P
+--- start
+cat > backup.sh << 'EOF'
+#!/bin/bash
+echo "not written yet"
+EOF
+bash backup.sh docs
+--- sol
+cat > backup.sh << 'EOF'
+#!/bin/bash
+dir=$1
+if [ -z "$dir" ]; then
+  echo "Usage: backup.sh FOLDER"
+  exit 1
+fi
+if [ ! -d "$dir" ]; then
+  echo "Cannot find $dir"
+  exit 1
+fi
+mkdir -p backup
+count=0
+for f in "$dir"/*.txt; do
+  cp "$f" "backup/$(basename "$f").bak"
+  count=$((count + 1))
+done
+echo "Backed up $count files"
+EOF
+bash backup.sh docs
+--- hints
+[ -z "$dir" ] means it is empty.
+basename removes the folder in front: $(basename "$f")
+Counting: count=$((count + 1))
+--- tests
+Files were backed up ;; [file("backup/a.txt.bak"), file("backup/b.txt.bak"), exists("backup/skip.png.bak")] ==> ["A\n", "B\n", false]
+Prints how many ;; OUT.includes("Backed up 2 files")
+No argument ;; sh("bash backup.sh").trim() ==> "Usage: backup.sh FOLDER"
+No such folder ;; sh("bash backup.sh nope").trim() ==> "Cannot find nope"
+=== quiz | The server at 3 a.m. | Night Shift Bug
+Decisions you will face when you connect to a real server.
+--- quiz
+? A tutorial online tells you to paste `curl SOME-ADDRESS | sudo bash`. What should you do?
+- Just paste it, tutorials are great
+* Download the script and read it first, and run it only if the source can be trusted
+- It is safe if you remove sudo
+> This lets a stranger run anything on your computer as the administrator.
+? What happens with `rm -rf $DIR/` if you forgot to set DIR?
+- Nothing at all
+* It becomes rm -rf / and tries to delete the whole computer
+- It only deletes the current folder
+> "${DIR:?}" stops with an error when it is not set.
+? What do you use to connect to a remote server?
+* ssh user@host
+- cd host
+- open host
+> ssh is an encrypted remote connection. Logging in with a key is safer than with a password.
+? The server's disk is full. What do you use first to look?
+* df -h, then du -sh * to find the biggest
+- ps aux
+- chmod
+> df shows the whole disk, du shows each folder. It is usually the log files.
+? How do you watch new lines in a log file as they arrive?
+- cat app.log
+* tail -f app.log
+- head app.log
+> -f means follow: it keeps up with new content.
+=== final | Rescue the crashed server | Kernel Grand Boss
+It is 3 a.m. and the website is down. All you have is a terminal.
+
+Read the logs, find the cause, fix the settings, free some space, write a report. This is everyday life in operations.
+--- task
+1. Find every `ERROR` line in `/home/dev/app/logs/app.log` and save them to `errors.txt` (inside `app`, like all the files below).
+2. The log shows that the database port is wrong. Change `DB_PORT=5433` to `5432` in `config/app.conf`. Before changing it, copy the original to `config/app.conf.bak`.
+3. Delete every `.old` file in `logs`.
+4. Make `bin/start.sh` executable, then start it from the `app` folder with `./bin/start.sh`.
+5. Write `report.txt`. The first line is `Errors: N` (count with a command), and the second is the most frequent error code (like `E42`).
+--- files
+@@ app/logs/app.log
+10:01 INFO started
+10:02 ERROR E42 cannot reach database 5433
+10:03 WARN retrying
+10:04 ERROR E42 cannot reach database 5433
+10:05 ERROR E07 timeout
+@@ app/logs/jan.old
+x
+@@ app/logs/feb.old
+x
+@@ app/config/app.conf
+HOST=localhost
+DB_PORT=5433
+@@ app/bin/start.sh
+#!/bin/bash
+if grep -q "DB_PORT=5432" config/app.conf; then
+  echo "Website is back"
+else
+  echo "Still cannot reach the database"
+fi
+--- start
+cd app
+ls
+--- sol
+cd app
+grep "ERROR" logs/app.log > errors.txt
+cp config/app.conf config/app.conf.bak
+sed -i 's/DB_PORT=5433/DB_PORT=5432/' config/app.conf
+rm logs/*.old
+chmod +x bin/start.sh
+./bin/start.sh
+echo "Errors: $(grep -c ERROR logs/app.log)" > report.txt
+cut -d' ' -f3 errors.txt | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' >> report.txt
+cat report.txt
+--- hints
+Order matters: back up first, then change.
+$( ) puts a command's result into text: echo "Errors: $(grep -c ERROR logs/app.log)"
+The error code is in column 3: cut -d' ' -f3
+--- tests
+List of errors ;; file("/home/dev/app/errors.txt").trim().split("\n").length ==> 3
+Backed up before fixing ;; [file("/home/dev/app/config/app.conf.bak").includes("5433"), file("/home/dev/app/config/app.conf")] ==> [true, "HOST=localhost\nDB_PORT=5432\n"]
+Space was freed ;; [exists("/home/dev/app/logs/jan.old"), exists("/home/dev/app/logs/app.log")] ==> [false, true]
+Website is back ;; OUT.includes("Website is back")
+Report ;; file("/home/dev/app/report.txt").trim() ==> "Errors: 3\nE42"

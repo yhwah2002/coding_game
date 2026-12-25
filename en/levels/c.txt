@@ -1,0 +1,783 @@
+### The Basement | The basics of C
+=== start | Closest to the machine | Gear Bug
+**C** is the language underneath operating systems, databases and Python itself. Learning it shows you what a computer is really doing.
+
+```run
+#include <stdio.h>
+
+int main(void) {
+    int level = 3;
+    double hp = 72.5;
+    printf("Level %d, %.1f HP left\n", level, hp);
+    return 0;
+}
+```
+
+- A program starts at `main`, and `return 0` means it ended well.
+- Every variable needs a type, and every statement ends with a semicolon.
+- In `printf`, `%d` is a whole number, `%f` a decimal, `%s` a string, `%c` a character. Only `\n` starts a new line.
+--- task
+Declare the whole numbers `slices = 50` and `people = 8`, and print two lines: `6 each, 2 left` and `Average 6.25`. Calculate the numbers. Dividing whole numbers drops the decimals, so convert first: `(double)slices / people`.
+--- start
+#include <stdio.h>
+
+int main(void) {
+    int slices = 50;
+    int people = 8;
+
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+int main(void) {
+    int slices = 50;
+    int people = 8;
+    printf("%d each, %d left\n", slices / people, slices % people);
+    printf("Average %.2f\n", (double)slices / people);
+    return 0;
+}
+--- hints
+One printf can hold several %d. Give the values in the same order.
+Two decimals is %.2f.
+--- tests
+First line ;; js: LINES[0] ==> "6 each, 2 left"
+Second line ;; js: LINES[1] ==> "Average 6.25"
+Answers are not typed in ;; js: !/6\.25|6 each/.test(SRC)
+=== functions | Decisions, loops, functions | Drive Belt Bug
+```run
+#include <stdio.h>
+
+int is_even(int n) {
+    return n % 2 == 0;      // in C, 0 is false and non-zero is true
+}
+
+int main(void) {
+    for (int i = 0; i < 4; i++) {
+        if (is_even(i)) printf("%d ", i);
+    }
+    printf("\n");
+    return 0;
+}
+```
+
+A function must appear before it is used, or be **declared** above: `int is_even(int n);`
+--- task
+Write `int is_prime(int n)`: return 1 for a prime, otherwise 0 (nothing below 2 is prime). Write `int count_primes(int limit)`: return how many primes there are from 2 to limit (included).
+--- start
+#include <stdio.h>
+
+int is_prime(int n) {
+    return 1;
+}
+
+int main(void) {
+    printf("%d\n", is_prime(7));
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+int is_prime(int n) {
+    if (n < 2) return 0;
+    for (int i = 2; i * i <= n; i++) {
+        if (n % i == 0) return 0;
+    }
+    return 1;
+}
+int count_primes(int limit) {
+    int count = 0;
+    for (int n = 2; n <= limit; n++) {
+        count += is_prime(n);
+    }
+    return count;
+}
+
+int main(void) {
+    printf("%d\n", count_primes(100));
+    return 0;
+}
+--- hints
+Trying up to i * i <= n is enough.
+is_prime returns 1 or 0, so you can add it straight to the count.
+--- tests
+Small ones ;; js: await printed('printf("%d%d%d%d", is_prime(1), is_prime(2), is_prime(9), is_prime(97));') ==> ["0101"]
+Counting ;; count_primes(10) ==> 4
+Up to 100 ;; count_primes(100) ==> 25
+No primes ;; count_primes(1) ==> 0
+=== arrays | A row of boxes | Out of Bounds Bug
+An array is a row of boxes side by side, with a fixed size. **C does not check whether you go past the end**. If you do, you read and write someone else's memory, and that is where many security holes come from.
+
+```run
+#include <stdio.h>
+
+int sum(const int a[], int n) {     // the length must be passed separately
+    int total = 0;
+    for (int i = 0; i < n; i++) total += a[i];
+    return total;
+}
+int main(void) {
+    int a[] = {3, 1, 2};
+    int n = sizeof(a) / sizeof(a[0]);
+    printf("%d numbers, sum %d\n", n, sum(a, n));
+    return 0;
+}
+```
+--- task
+Write `int max_of(const int a[], int n)`, which returns the largest value (n is at least 1, and all values may be negative). Write `void reverse(int a[], int n)`, which reverses the array in place.
+--- start
+#include <stdio.h>
+
+int max_of(const int a[], int n) {
+    int best = 0;
+    return best;
+}
+
+int main(void) {
+    int a[] = {3, 9, 2};
+    printf("%d\n", max_of(a, 3));
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+int max_of(const int a[], int n) {
+    int best = a[0];
+    for (int i = 1; i < n; i++) {
+        if (a[i] > best) best = a[i];
+    }
+    return best;
+}
+void reverse(int a[], int n) {
+    for (int i = 0, j = n - 1; i < j; i++, j--) {
+        int t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+    }
+}
+
+int main(void) {
+    int a[] = {3, 9, 2};
+    printf("%d\n", max_of(a, 3));
+    return 0;
+}
+--- hints
+best cannot start at 0, which is wrong when all are negative. Start from a[0].
+Reversing: swap the two ends and move towards the middle. Swapping needs a temporary variable.
+--- tests
+Largest value ;; js: await printed('int a[] = {3, 9, 2}; printf("%d", max_of(a, 3));') ==> ["9"]
+All negative ;; js: await printed('int a[] = {-3, -9, -2}; printf("%d", max_of(a, 3));') ==> ["-2"]
+Reverse an odd number ;; js: await printed('int a[] = {1, 2, 3}; reverse(a, 3); printf("%d %d %d", a[0], a[1], a[2]);') ==> ["3 2 1"]
+Reverse an even number ;; js: await printed('int a[] = {1, 2, 3, 4}; reverse(a, 4); printf("%d %d %d %d", a[0], a[1], a[2], a[3]);') ==> ["4 3 2 1"]
+=== pointer | Where things are kept | Pointer Boss
+A variable sits somewhere in memory. **A pointer is that "location"**:
+
+```run
+#include <stdio.h>
+
+void add_one(int *p) {   // receives a location
+    *p = *p + 1;         // changes the value there
+}
+int main(void) {
+    int hp = 10;
+    int *p = &hp;        // &hp: where hp is
+    printf("%d\n", *p);  // *p: what is stored there
+    add_one(&hp);
+    printf("%d\n", hp);
+    return 0;
+}
+```
+
+A C function always receives a **copy**. To change a variable outside, give it the location. `NULL` means "points nowhere", and using `*` on it crashes.
+--- task
+Write `void swap(int *a, int *b)`, which swaps two values. Write `int divide(int a, int b, int *q, int *r)`: if b is 0 return 0 and leave q and r alone, otherwise store the quotient and remainder and return 1.
+--- start
+#include <stdio.h>
+
+void swap(int a, int b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+
+int main(void) {
+    int x = 1, y = 2;
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+void swap(int *a, int *b) {
+    int t = *a;
+    *a = *b;
+    *b = t;
+}
+int divide(int a, int b, int *q, int *r) {
+    if (b == 0) return 0;
+    *q = a / b;
+    *r = a % b;
+    return 1;
+}
+
+int main(void) {
+    int x = 1, y = 2;
+    swap(&x, &y);
+    printf("%d %d\n", x, y);
+    return 0;
+}
+--- hints
+Write the parameter as int *a, and read and write with *a inside.
+To "return" two values, ask the caller for two locations.
+--- tests
+Swap ;; js: await printed('int x = 5, y = 8; swap(&x, &y); printf("%d %d", x, y);') ==> ["8 5"]
+Divide ;; js: await printed('int q, r; int ok = divide(17, 5, &q, &r); printf("%d %d %d", ok, q, r);') ==> ["1 3 2"]
+Divide by zero ;; js: await printed('int q = 7, r = 7; int ok = divide(1, 0, &q, &r); printf("%d %d %d", ok, q, r);') ==> ["0 7 7"]
+### The Boiler Room | You are in charge of memory
+=== strings | Strings are a lie | Tail Bug
+C has no string type, only an **array of characters ending with a `'\0'`**. `"cat"` really takes 4 boxes.
+
+```run
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char name[20] = "snake";
+    printf("%zu\n", strlen(name));
+    printf("%d\n", strcmp("a", "b") < 0);   // 0 means equal
+    for (char *p = name; *p != '\0'; p++) printf("%c-", *p);
+    printf("\n");
+    return 0;
+}
+```
+
+- Compare with `strcmp`. `==` compares **locations**.
+- `strcpy` and `strcat` do not care whether it fits. Use `snprintf(target, size, ...)` instead.
+--- task
+Write these yourself without `string.h`: `int length(const char *s)`, `int same(const char *a, const char *b)` (1 if equal), `void upper(char *s)`, which turns lowercase letters into capitals in place.
+--- start
+#include <stdio.h>
+
+int length(const char *s) {
+    return 0;
+}
+
+int main(void) {
+    printf("%d\n", length("snake"));
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+int length(const char *s) {
+    int n = 0;
+    while (s[n] != '\0') n++;
+    return n;
+}
+int same(const char *a, const char *b) {
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+void upper(char *s) {
+    for (; *s != '\0'; s++) {
+        if (*s >= 'a' && *s <= 'z') *s = *s - 'a' + 'A';
+    }
+}
+
+int main(void) {
+    printf("%d\n", length("snake"));
+    return 0;
+}
+--- hints
+Keep moving forward until you meet '\0'.
+Characters are really numbers: *s - 'a' + 'A' makes a capital.
+--- tests
+Length ;; js: await printed('printf("%d %d", length("snake"), length(""));') ==> ["5 0"]
+Compare ;; js: await printed('printf("%d%d%d%d", same("ab", "ab"), same("ab", "abc"), same("abc", "ab"), same("", ""));') ==> ["1001"]
+Capitals ;; js: await printed('char s[] = "Hack 24h!"; upper(s); printf("%s", s);') ==> ["HACK 24H!"]
+No string.h ;; js: !/string\.h|strlen|strcmp/.test(SRC)
+=== malloc | Return what you borrow | Leaky Bug
+When you only know the size while running, borrow memory with `malloc` and **`free` it when done**:
+
+```run
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int n = 5;
+    int *a = malloc(n * sizeof(int));
+    if (a == NULL) return 1;        // borrowing can fail
+    for (int i = 0; i < n; i++) a[i] = i * i;
+    printf("%d\n", a[4]);
+    free(a);
+    a = NULL;
+    return 0;
+}
+```
+
+The four great disasters:
+- Forgetting to return it → **memory leak**
+- Using it after returning → use after free
+- Returning it twice → double free
+- Going past the end → buffer overflow
+
+This game checks for all of them.
+--- task
+Write `int *filter_even(const int *a, int n, int *count)`: return a newly borrowed array with only the even numbers, and write how many to `count`. Write `char *join(const char *a, const char *b)`: return a newly borrowed string, a followed by b (you may use `string.h`). Try both in `main` and `free` everything.
+--- start
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void) {
+    return 0;
+}
+--- sol
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int *filter_even(const int *a, int n, int *count) {
+    int *out = malloc(n * sizeof(int));
+    *count = 0;
+    for (int i = 0; i < n; i++) {
+        if (a[i] % 2 == 0) {
+            out[*count] = a[i];
+            *count += 1;
+        }
+    }
+    return out;
+}
+char *join(const char *a, const char *b) {
+    char *out = malloc(strlen(a) + strlen(b) + 1);
+    strcpy(out, a);
+    strcat(out, b);
+    return out;
+}
+
+int main(void) {
+    int a[] = {1, 2, 3, 4}, n;
+    int *even = filter_even(a, 4, &n);
+    printf("%d %d\n", n, even[0]);
+    free(even);
+    char *s = join("hack", "athon");
+    printf("%s\n", s);
+    free(s);
+    return 0;
+}
+--- hints
+A string needs one more box for '\0': strlen(a) + strlen(b) + 1.
+There are at most n even numbers, so borrowing n is simplest.
+--- tests
+No leaks in main ;; js: LEAKS === 0 && /malloc/.test(SRC) && /free/.test(SRC)
+Keeps even numbers ;; js: await printed('int a[] = {1, 2, 3, 4, 6}, n; int *e = filter_even(a, 5, &n); printf("%d: %d %d %d", n, e[0], e[1], e[2]); free(e);') ==> ["3: 2 4 6"]
+No even numbers ;; js: await printed('int a[] = {1, 3}, n; int *e = filter_even(a, 2, &n); printf("%d", n); free(e);') ==> ["0"]
+Joins strings ;; js: await printed('char *s = join("ab", "cde"); printf("%s %zu", s, strlen(s)); free(s);') ==> ["abcde 5"]
+=== struct | Tying data together | Assembly Bug
+```run
+#include <stdio.h>
+
+typedef struct {
+    char name[20];
+    int hp;
+} Hero;
+
+void hurt(Hero *h, int n) {
+    h->hp -= n;              // -> for pointers, . for the thing itself
+}
+int main(void) {
+    Hero h = {"Snake", 10};
+    hurt(&h, 3);
+    printf("%s %d\n", h.name, h.hp);
+    return 0;
+}
+```
+
+`h->hp` is `(*h).hp`. Passing a pointer lets you change the original and saves copying the whole struct.
+--- task
+Define `Item { char name[20]; int price; int qty; }`. Write `int total(const Item *items, int n)` for the total amount; `Item *find(Item *items, int n, const char *name)`, which returns the location if found and `NULL` if not; `int sell(Item *items, int n, const char *name, int qty)`, which takes stock away and returns the income, or -1 if there is not enough or no such thing.
+--- start
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    char name[20];
+    int price;
+    int qty;
+} Item;
+
+int main(void) {
+    return 0;
+}
+--- sol
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    char name[20];
+    int price;
+    int qty;
+} Item;
+
+int total(const Item *items, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) sum += items[i].price * items[i].qty;
+    return sum;
+}
+Item *find(Item *items, int n, const char *name) {
+    for (int i = 0; i < n; i++) {
+        if (strcmp(items[i].name, name) == 0) return &items[i];
+    }
+    return NULL;
+}
+int sell(Item *items, int n, const char *name, int qty) {
+    Item *it = find(items, n, name);
+    if (it == NULL || it->qty < qty) return -1;
+    it->qty -= qty;
+    return it->price * qty;
+}
+
+int main(void) {
+    Item shop[] = {{"tea", 30, 5}, {"cake", 90, 2}};
+    printf("%d\n", total(shop, 2));
+    return 0;
+}
+--- hints
+Compare names with strcmp(...) == 0.
+Return the location: return &items[i];
+sell calls find first. Remember to check for NULL.
+--- tests
+Total amount ;; js: await printed('Item s[] = {{"tea", 30, 5}, {"cake", 90, 2}}; printf("%d", total(s, 2));') ==> ["330"]
+Found and not found ;; js: await printed('Item s[] = {{"tea", 30, 5}, {"cake", 90, 2}}; printf("%d %d", find(s, 2, "cake")->price, find(s, 2, "x") == NULL);') ==> ["90 1"]
+Selling reduces stock ;; js: await printed('Item s[] = {{"tea", 30, 5}}; int m = sell(s, 1, "tea", 2); printf("%d %d", m, s[0].qty);') ==> ["60 3"]
+Not enough to sell ;; js: await printed('Item s[] = {{"tea", 30, 1}}; int m = sell(s, 1, "tea", 2); printf("%d %d %d", m, s[0].qty, sell(s, 1, "zz", 1));') ==> ["-1 1 -1"]
+=== list | An array that grows | Memory Grand Boss
+Python's list can append forever. In C you build that yourself. The trick is to **move to a space twice as large when it is full**: `realloc(old, new_size)` moves the content over.
+
+What you build here is what is inside Python's `list` and C++'s `vector`.
+--- task
+Define `Vec { int *data; int size; int cap; }` and write:
+`Vec vec_new(void)` (size and cap are 0, data is NULL);
+`void vec_push(Vec *v, int x)`: grow when full (0 becomes 4, otherwise double);
+`int vec_pop(Vec *v, int *out)`: take the last one into out and return 1, or return 0 if empty;
+`void vec_free(Vec *v)`: return the memory and set all three fields to zero.
+In `main`, read whole numbers from the input until the end (`while (scanf("%d", &x) == 1)`), push them all, then print them in reverse on one line, separated by spaces.
+--- start
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int *data;
+    int size;
+    int cap;
+} Vec;
+
+int main(void) {
+    return 0;
+}
+--- sol
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int *data;
+    int size;
+    int cap;
+} Vec;
+
+Vec vec_new(void) {
+    Vec v = {NULL, 0, 0};
+    return v;
+}
+void vec_push(Vec *v, int x) {
+    if (v->size == v->cap) {
+        v->cap = v->cap == 0 ? 4 : v->cap * 2;
+        v->data = realloc(v->data, v->cap * sizeof(int));
+    }
+    v->data[v->size++] = x;
+}
+int vec_pop(Vec *v, int *out) {
+    if (v->size == 0) return 0;
+    *out = v->data[--v->size];
+    return 1;
+}
+void vec_free(Vec *v) {
+    free(v->data);
+    v->data = NULL;
+    v->size = v->cap = 0;
+}
+
+int main(void) {
+    Vec v = vec_new();
+    int x;
+    while (scanf("%d", &x) == 1) vec_push(&v, x);
+    while (vec_pop(&v, &x)) printf("%d ", x);
+    printf("\n");
+    vec_free(&v);
+    return 0;
+}
+--- hints
+When realloc's first argument is NULL, it works just like malloc.
+v->data[v->size++] = x: put it in, then add one to size.
+For pop, subtract first, then take: v->data[--v->size].
+--- stdin
+1 2 3 4 5
+--- tests
+Prints in reverse ;; js: OUT.trim() ==> "5 4 3 2 1"
+With another input ;; js: (await rerun("9 8")).join(" ").trim() ==> "8 9"
+No leaks ;; js: LEAKS === 0 && /realloc/.test(SRC)
+How it grows ;; js: await printed('Vec v = vec_new(); for (int i = 0; i < 5; i++) vec_push(&v, i * 10); printf("%d %d %d", v.size, v.cap, v.data[4]); vec_free(&v); printf(" %d %d", v.size, v.data == NULL);') ==> ["5 8 40 0 1"]
+Cannot take from empty ;; js: await printed('Vec v = vec_new(); int x = 7; printf("%d %d", vec_pop(&v, &x), x); vec_free(&v);') ==> ["0 7"]
+### The Control Room | Advanced C tools
+=== linked | Strung together with pointers | Chain Bug
+When every node remembers the location of the next, you have a **linked list**:
+
+```run
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node {
+    int val;
+    struct Node *next;
+} Node;
+
+int main(void) {
+    Node *a = malloc(sizeof(Node));
+    a->val = 1;
+    a->next = NULL;
+    printf("%d %d\n", a->val, a->next == NULL);
+    free(a);
+    return 0;
+}
+```
+
+To return a whole list, **remember the next one before returning this one**, or you lose the rest.
+--- task
+Write `Node *push(Node *head, int val)`: add one at the front and return the new head; `Node *reverse(Node *head)`: reverse in place; `Node *remove_val(Node *head, int val)`: remove (and free) the first node with that value and return the head; `void free_all(Node *head)`.
+--- start
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node {
+    int val;
+    struct Node *next;
+} Node;
+
+int main(void) {
+    return 0;
+}
+--- sol
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node {
+    int val;
+    struct Node *next;
+} Node;
+
+Node *push(Node *head, int val) {
+    Node *n = malloc(sizeof(Node));
+    n->val = val;
+    n->next = head;
+    return n;
+}
+Node *reverse(Node *head) {
+    Node *prev = NULL;
+    while (head != NULL) {
+        Node *next = head->next;
+        head->next = prev;
+        prev = head;
+        head = next;
+    }
+    return prev;
+}
+Node *remove_val(Node *head, int val) {
+    Node *prev = NULL, *cur = head;
+    while (cur != NULL && cur->val != val) {
+        prev = cur;
+        cur = cur->next;
+    }
+    if (cur == NULL) return head;
+    if (prev == NULL) head = cur->next;
+    else prev->next = cur->next;
+    free(cur);
+    return head;
+}
+void free_all(Node *head) {
+    while (head != NULL) {
+        Node *next = head->next;
+        free(head);
+        head = next;
+    }
+}
+
+int main(void) {
+    Node *h = push(push(push(NULL, 3), 2), 1);
+    h = remove_val(h, 2);
+    for (Node *p = h; p != NULL; p = p->next) printf("%d ", p->val);
+    printf("\n");
+    free_all(h);
+    return 0;
+}
+--- hints
+To remove one, remember the one before it. If you remove the first, the head changes.
+--- tests
+Adds at the front ;; js: await printed('Node *h = push(push(NULL, 2), 1); printf("%d %d %d", h->val, h->next->val, h->next->next == NULL); free_all(h);') ==> ["1 2 1"]
+Reverses ;; js: await printed('Node *h = reverse(push(push(push(NULL, 3), 2), 1)); for (Node *p = h; p; p = p->next) printf("%d", p->val); free_all(h);') ==> ["321"]
+Removes head, middle and missing ;; js: await printed('Node *h = push(push(push(NULL, 3), 2), 1); h = remove_val(h, 1); h = remove_val(h, 3); h = remove_val(h, 9); printf("%d %d", h->val, h->next == NULL); free_all(h);') ==> ["2 1"]
+main has no leaks ;; js: LEAKS === 0 && /malloc/.test(SRC)
+=== bits | Thinking in bits | Switch Bug
+A whole number is really a row of switches, 0 and 1:
+
+| Operator | Use |
+|---|---|
+| `a & b` | 1 only when both are 1: check a switch |
+| `a \| b` | turn a switch on |
+| `a & ~b` | turn a switch off |
+| `a ^ b` | flip a switch |
+| `1 << n` | only switch n is 1 |
+
+```run
+#include <stdio.h>
+#define READ  (1 << 0)
+#define WRITE (1 << 1)
+int main(void) {
+    int perm = READ | WRITE;
+    perm &= ~WRITE;
+    printf("%d %d\n", perm, (perm & READ) != 0);
+    return 0;
+}
+```
+
+Linux file permissions `rwx` are exactly three bits.
+--- task
+Write `int popcount(unsigned int x)`: how many 1s. `int is_power2(unsigned int x)`: is it a power of 2 (0 is not). `void perm_text(int mode, char out[4])`: 4 is read, 2 is write, 1 is execute, giving a string like `r-x` with `-` for what is missing. Remember the final `'\0'`.
+--- start
+#include <stdio.h>
+
+int main(void) {
+    return 0;
+}
+--- sol
+#include <stdio.h>
+
+int popcount(unsigned int x) {
+    int n = 0;
+    while (x) {
+        n += x & 1;
+        x >>= 1;
+    }
+    return n;
+}
+int is_power2(unsigned int x) {
+    return x != 0 && (x & (x - 1)) == 0;
+}
+void perm_text(int mode, char out[4]) {
+    out[0] = mode & 4 ? 'r' : '-';
+    out[1] = mode & 2 ? 'w' : '-';
+    out[2] = mode & 1 ? 'x' : '-';
+    out[3] = '\0';
+}
+
+int main(void) {
+    char s[4];
+    perm_text(5, s);
+    printf("%s\n", s);
+    return 0;
+}
+--- hints
+Look at the rightmost bit with x & 1, then shift right by one.
+A power of 2 has only one 1, so x & (x - 1) is 0.
+--- tests
+Counts 1s ;; js: await printed('printf("%d %d %d", popcount(0), popcount(7), popcount(256));') ==> ["0 3 1"]
+Powers of 2 ;; js: await printed('printf("%d%d%d%d", is_power2(0), is_power2(1), is_power2(64), is_power2(6));') ==> ["0110"]
+Permissions ;; js: await printed('char s[4]; perm_text(5, s); printf("%s ", s); perm_text(6, s); printf("%s ", s); perm_text(0, s); printf("%s", s);') ==> ["r-x rw- ---"]
+=== final | A mini interpreter | Mechanical Grand Boss
+The last level: build a calculator that understands expressions. Every programming language starts here.
+
+Use a **stack** to calculate postfix expressions (the operator comes last): `3 4 + 2 *` is `(3 + 4) * 2`. Push numbers onto the stack. On an operator, take two out, calculate, and put the result back.
+
+Functions have locations too, and can be stored in variables called **function pointers**:
+
+```run
+#include <stdio.h>
+int add(int a, int b) { return a + b; }
+int main(void) {
+    int (*op)(int, int) = add;
+    printf("%d\n", op(2, 3));
+    return 0;
+}
+```
+--- task
+Write `int eval(const char *s, int *result)`: calculate a postfix expression separated by spaces, supporting positive whole numbers (possibly several digits) and `+ - * /`. On success return 0 and store the answer in result. Error codes: 1 for too few numbers or more than one left at the end, 2 for division by zero, 3 for a character it does not understand. The stack holds at most 64.
+--- start
+#include <stdio.h>
+#include <ctype.h>
+
+int eval(const char *s, int *result) {
+    int stack[64], top = 0;
+
+    return 0;
+}
+
+int main(void) {
+    int r;
+    if (eval("3 4 + 2 *", &r) == 0) printf("%d\n", r);
+    return 0;
+}
+--- sol
+#include <stdio.h>
+#include <ctype.h>
+
+int eval(const char *s, int *result) {
+    int stack[64], top = 0;
+    while (*s != '\0') {
+        if (*s == ' ') {
+            s++;
+        } else if (isdigit(*s)) {
+            int n = 0;
+            while (isdigit(*s)) {
+                n = n * 10 + (*s - '0');
+                s++;
+            }
+            if (top == 64) return 1;
+            stack[top++] = n;
+        } else if (*s == '+' || *s == '-' || *s == '*' || *s == '/') {
+            if (top < 2) return 1;
+            int b = stack[--top];
+            int a = stack[--top];
+            if (*s == '/' && b == 0) return 2;
+            switch (*s) {
+                case '+': a = a + b; break;
+                case '-': a = a - b; break;
+                case '*': a = a * b; break;
+                default: a = a / b; break;
+            }
+            stack[top++] = a;
+            s++;
+        } else {
+            return 3;
+        }
+    }
+    if (top != 1) return 1;
+    *result = stack[0];
+    return 0;
+}
+
+int main(void) {
+    int r;
+    if (eval("3 4 + 2 *", &r) == 0) printf("%d\n", r);
+    return 0;
+}
+--- hints
+Several digits: n = n * 10 + (*s - '0'), until it is no longer a digit.
+Order matters: the first one taken out is b (right), the second is a (left).
+After reading everything, exactly one should be left on the stack.
+--- tests
+Basic arithmetic ;; js: await printed('int r = -1; int e = eval("3 4 + 2 *", &r); printf("%d %d", e, r);') ==> ["0 14"]
+Order in subtraction and division ;; js: await printed('int r = -1; int e = eval("100 7 - 3 /", &r); printf("%d %d", e, r);') ==> ["0 31"]
+Too few, too many, empty ;; js: await printed('int r; printf("%d%d%d", eval("1 +", &r), eval("1 2", &r), eval("", &r));') ==> ["111"]
+Division by zero ;; js: await printed('int r; printf("%d", eval("1 0 /", &r));') ==> ["2"]
+Not understood ;; js: await printed('int r; printf("%d", eval("1 a +", &r));') ==> ["3"]

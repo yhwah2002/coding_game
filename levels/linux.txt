@@ -1,0 +1,438 @@
+### 黑畫面森林 | 用文字指揮電腦
+=== look | 我在哪裡 | 迷霧蟲
+**終端機**就是用打字代替點滑鼠。伺服器、雲端、AI 工具幾乎都靠它。這裡是模擬的 Linux，怎麼玩都不會壞。
+
+| 指令 | 作用 |
+|---|---|
+| `pwd` | 我現在在哪個資料夾 |
+| `ls` | 這裡有什麼（`ls -la` 連隱藏檔都列出） |
+| `cd 資料夾` | 走進去（`cd ..` 回上一層、`cd ~` 回家） |
+| `cat 檔案` | 看檔案內容 |
+
+以 `.` 開頭的檔案是隱藏檔，要 `ls -a` 才看得到。
+
+你可以在下方的命令列一行一行打，也可以直接在編輯區寫好全部再執行。
+--- task
+家裡有個 `forest` 資料夾，裡面藏了一張紙條。走進去，找到隱藏的檔案，把內容印出來。最後要停在 `forest` 裡。
+--- files
+@@ forest/tree.txt
+只是一棵樹
+@@ forest/.note
+鑰匙在瀑布後面
+--- start
+pwd
+ls
+--- sol
+pwd
+ls
+cd forest
+ls -a
+cat .note
+--- hints
+先 cd forest，再 ls -a，就會看到 . 開頭的檔案。
+--- tests
+停在 forest ;; cwd ==> "/home/dev/forest"
+讀到紙條 ;; OUT.includes("鑰匙在瀑布後面")
+有列出隱藏檔 ;; /ls\s+-\w*a/.test(SRC)
+=== files | 搬家 | 搬運蟲
+```run
+mkdir -p project/src
+echo "print('hi')" > project/src/app.py
+cp project/src/app.py backup.py
+mv backup.py project/old.py
+tree project
+rm project/old.py
+```
+
+- `mkdir -p` 一次建好好幾層。
+- `cp` 複製（資料夾要加 `-r`）、`mv` 搬移或改名。
+- `rm` 刪除，**沒有垃圾桶**。`rm -r` 刪整個資料夾，按下去前多看一眼。
+- `>` 把輸出寫進檔案（蓋掉），`>>` 接在後面。
+--- task
+把亂七八糟的檔案整理好：建立 `site/css` 和 `site/img`，把 `style.css` 搬進 `site/css`，`logo.png` 和 `cat.png` 搬進 `site/img`（可以用 `*.png`），`index.html` 複製一份到 `site`（原本的留著），刪掉 `temp` 資料夾，最後把 `完成` 接在 `log.txt` 後面。
+--- files
+@@ index.html
+<h1>嗨</h1>
+@@ style.css
+body {}
+@@ logo.png
+PNG
+@@ cat.png
+PNG
+@@ log.txt
+開始
+@@ temp/junk.txt
+垃圾
+--- start
+ls
+--- sol
+mkdir -p site/css site/img
+mv style.css site/css
+mv *.png site/img
+cp index.html site
+rm -r temp
+echo "完成" >> log.txt
+--- hints
+mkdir -p 後面可以接好幾個資料夾。
+接在後面是 >>，只寫一個 > 會把原本的內容蓋掉。
+--- tests
+CSS 搬好了 ;; [exists("site/css/style.css"), exists("style.css")] ==> [true, false]
+圖片搬好了 ;; [exists("site/img/logo.png"), exists("site/img/cat.png"), exists("logo.png")] ==> [true, true, false]
+首頁是複製的 ;; [exists("site/index.html"), exists("index.html")] ==> [true, true]
+垃圾清掉了 ;; exists("temp") ==> false
+紀錄接在後面 ;; file("log.txt") ==> "開始\n完成\n"
+=== pipe | 水管大師 | 水管魔王
+Linux 的精神：小工具各做一件事，用 `|` 接起來。前一個的輸出，變成下一個的輸入。
+
+```run
+printf "go\nrust\ngo\nc\ngo\n" > langs.txt
+sort langs.txt | uniq -c | sort -rn | head -n 2
+grep -c go langs.txt
+wc -l langs.txt
+```
+
+| 指令 | 作用 |
+|---|---|
+| `grep 文字 檔案` | 找出含有文字的行（`-v` 反過來、`-i` 不分大小寫、`-n` 行號） |
+| `sort` / `uniq -c` | 排序 / 合併相鄰的重複行並計數 |
+| `head -n 5` / `tail -n 5` | 前 / 後幾行 |
+| `cut -d' ' -f1` | 用空白切開，拿第 1 欄 |
+| `wc -l` | 算行數 |
+--- task
+`access.log` 是網站紀錄，每行是 `IP 路徑 狀態碼`。把以下結果寫進檔案：
+`errors.txt`：所有狀態碼是 500 的行。
+`count.txt`：404 的行數，只有數字。
+`top.txt`：來訪最多次的 IP，只有 IP 本身，一行。
+--- files
+@@ access.log
+10.0.0.1 /home 200
+10.0.0.2 /login 500
+10.0.0.1 /cart 404
+10.0.0.3 /home 200
+10.0.0.1 /pay 500
+10.0.0.2 /oops 404
+10.0.0.1 /home 200
+--- start
+cat access.log
+--- sol
+grep " 500$" access.log > errors.txt
+grep -c " 404$" access.log > count.txt
+cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' > top.txt
+cat errors.txt count.txt top.txt
+--- hints
+$ 代表行尾，" 500$" 才不會誤抓到路徑裡的 500。
+uniq 只會合併「相鄰」的，所以前面一定要先 sort。
+uniq -c 的結果是「次數 IP」，用 awk '{print $2}' 拿第二欄。
+--- tests
+500 的行 ;; file("errors.txt") ==> "10.0.0.2 /login 500\n10.0.0.1 /pay 500\n"
+404 的數量 ;; file("count.txt").trim() ==> "2"
+最常來的 ;; file("top.txt").trim() ==> "10.0.0.1"
+有用水管 ;; (SRC.match(/\|/g) || []).length >= 2
+=== find | 大海撈針 | 藏寶蟲
+```run
+mkdir -p a/b
+echo "TODO 修正" > a/b/app.js
+echo "好了" > a/readme.md
+find . -name "*.js"
+grep -rn "TODO" .
+sed -i 's/TODO/DONE/' a/b/app.js
+cat a/b/app.js
+```
+
+- `find 哪裡 -name "樣式"` 找檔名（`-type f` 只找檔案、`-type d` 只找資料夾）。
+- `grep -rn 文字 哪裡` 找內容，會告訴你檔案和行號。
+- `sed 's/舊/新/g'` 取代；加 `-i` 直接改檔案。
+- `find ... | xargs 指令`：對找到的每個檔案做事。
+--- task
+1. 把所有 `.tmp` 檔案刪掉（不管藏在哪一層）。
+2. 把 `src` 裡**含有** `old.api.test` 的檔案，全部改成 `new.api.test`。
+3. 把 `src` 裡有 `TODO` 的那些行（含檔名和行號）存到 `todo.txt`。
+--- files
+@@ a.tmp
+x
+@@ src/main.js
+const url = "http://old.api.test/v1";
+// TODO 加上錯誤處理
+@@ src/lib/deep.js
+fetch("http://old.api.test/users");
+@@ src/lib/b.tmp
+x
+@@ src/ok.js
+// 沒事
+--- start
+find . -type f
+--- sol
+find . -name "*.tmp" | xargs rm
+grep -rl "old.api.test" src | xargs sed -i 's/old.api.test/new.api.test/g'
+grep -rn "TODO" src > todo.txt
+cat todo.txt
+--- hints
+find . -name "*.tmp" | xargs rm
+grep -rl 只會列出檔名，剛好餵給 xargs。
+--- tests
+暫存檔清光 ;; [exists("a.tmp"), exists("src/lib/b.tmp")] ==> [false, false]
+網址換好了 ;; [file("src/main.js").includes("new.api.test"), file("src/lib/deep.js").includes("new.api.test"), file("src/main.js").includes("old.api")] ==> [true, true, false]
+待辦清單 ;; file("todo.txt").trim() ==> "src/main.js:2:// TODO 加上錯誤處理"
+沒動到其他檔案 ;; file("src/ok.js") ==> "// 沒事\n"
+### 機房 | 權限、環境與程序
+=== chmod | 誰可以碰 | 守門蟲
+`ls -l` 會看到像 `-rwxr-xr--` 的東西。第一個字是類型，後面三個一組：**擁有者**、**群組**、**其他人**，各有讀 `r`(4)、寫 `w`(2)、執行 `x`(1)。
+
+把數字加起來就是權限：`7`=rwx、`6`=rw-、`5`=r-x、`4`=r--、`0`=什麼都不行。
+
+```run
+echo 'echo 嗨' > hi.sh
+ls -l hi.sh
+chmod +x hi.sh
+./hi.sh
+chmod 600 hi.sh
+ls -l hi.sh
+```
+
+常見：程式 `755`、一般檔案 `644`、金鑰 `600`。遇到權限問題就 `chmod 777` 等於大門全開，別這樣做。
+--- task
+1. 讓 `deploy.sh` 可以執行（權限設成 755），然後用 `./deploy.sh` 執行它。
+2. `id_key` 是私鑰，設成只有自己能讀寫。
+3. `notes.txt` 設成大家能讀、只有自己能寫。
+--- files
+@@ deploy.sh
+#!/bin/bash
+echo "部署完成"
+@@ id_key
+secret
+@@ notes.txt
+筆記
+--- start
+ls -l
+--- sol
+chmod 755 deploy.sh
+./deploy.sh
+chmod 600 id_key
+chmod 644 notes.txt
+ls -l
+--- hints
+只有自己能讀寫：4+2=6，其他人 0，所以是 600。
+--- tests
+腳本權限 ;; String(mode("deploy.sh")).slice(-3) ==> "755"
+有執行 ;; OUT.includes("部署完成")
+金鑰只有自己能看 ;; String(mode("id_key")).slice(-3) ==> "600"
+筆記 ;; String(mode("notes.txt")).slice(-3) ==> "644"
+=== env | 環境變數 | 變色蟲
+程式常從**環境變數**讀設定，像 API 金鑰、資料庫網址，這樣就不用寫死在程式裡。
+
+```run
+export MODE=dev
+echo "現在是 $MODE"
+NAME=小蛇
+echo "我叫 ${NAME}"
+env | grep MODE
+echo 'export PORT=3000' > .env
+source .env
+echo $PORT
+```
+
+- `export` 之後，從這裡啟動的程式才看得到。
+- 雙引號裡的 `$變數` 會換成值，**單引號不會**。
+- `PATH` 是「找指令要去哪些資料夾」的清單。
+--- task
+1. 設定環境變數 `APP_ENV` 為 `production`、`PORT` 為 `8080`，要讓子程式也看得到。
+2. 執行 `start.sh`（用 `bash start.sh`）。
+3. 把 `APP_ENV=production` 和 `PORT=8080` 兩行寫進 `.env`（用變數的值），並讓 `.env` 只有自己能讀寫。
+--- files
+@@ start.sh
+echo "在 $APP_ENV 模式，用 $PORT 埠啟動"
+--- start
+bash start.sh
+--- sol
+export APP_ENV=production
+export PORT=8080
+bash start.sh
+echo "APP_ENV=$APP_ENV" > .env
+echo "PORT=$PORT" >> .env
+chmod 600 .env
+--- hints
+沒有 export 的變數，bash start.sh 看不到。
+第一行用 >，第二行用 >>。
+--- tests
+啟動成功 ;; OUT.includes("在 production 模式，用 8080 埠啟動")
+設定檔 ;; file(".env") ==> "APP_ENV=production\nPORT=8080\n"
+設定檔是私密的 ;; String(mode(".env")).slice(-3) ==> "600"
+=== process | 佔住位子的程式 | 殭屍魔王
+「Port 3000 already in use」是每個開發者都會遇到的錯誤：有個程式還在跑。
+
+```run
+ps aux
+```
+
+- `ps aux` 列出所有程式，第二欄是 **PID**（編號）。
+- `kill PID` 請它結束，`kill -9 PID` 強制結束（最後手段，它來不及存檔）。
+- `Ctrl + C` 停掉目前在前景跑的程式。
+- 指令後面加 `&` 會在背景跑。
+--- task
+有個 `node server.js` 一直佔著 3000 埠，另外有個 `python worker.py` 正在處理重要的工作。找出 node 那個的 PID，**只**把它結束掉，然後把剩下的程式清單存到 `ps.txt`。
+--- setup
+spawn node server.js
+spawn python worker.py
+--- start
+ps aux
+--- sol
+ps aux | grep node
+kill $(ps aux | grep "node server.js" | grep -v grep | awk '{print $2}')
+ps aux > ps.txt
+--- hints
+先執行 ps aux，看 node 那行的第二欄是多少，再 kill 那個數字。
+進階：kill $(ps aux | grep "node server.js" | grep -v grep | awk '{print $2}')
+--- tests
+node 結束了 ;; procs.some(p => JSON.stringify(p).includes("server.js")) ==> false
+worker 還在 ;; procs.some(p => JSON.stringify(p).includes("worker.py")) ==> true
+清單存好了 ;; [file("ps.txt").includes("worker.py"), file("ps.txt").includes("server.js")] ==> [true, false]
+### 自動化工廠 | 寫腳本
+=== script | 把指令存成程式 | 重複蟲
+重複做三次以上的事，就寫成腳本：
+
+```run
+cat > hello.sh << 'EOF'
+#!/bin/bash
+name=${1:-朋友}
+echo "嗨，$name"
+for f in a b c; do
+  echo "處理 $f"
+done
+if [ -f hello.sh ]; then
+  echo "檔案存在"
+fi
+EOF
+bash hello.sh 小蛇
+```
+
+- `$1`、`$2` 是傳進來的參數，`${1:-預設}` 沒給就用預設。
+- `[ -f 檔案 ]` 檔案存在、`[ -d 資料夾 ]`、`[ "$a" = "$b" ]`、`[ "$n" -gt 5 ]`。中括號裡面**一定要有空白**。
+- `指令1 && 指令2`：前面成功才做後面；`||`：前面失敗才做。
+--- task
+寫 `backup.sh`：參數是資料夾名稱。沒有給參數，印 `用法：backup.sh 資料夾`；資料夾不存在，印 `找不到 名稱`；都沒問題，就建立 `backup` 資料夾，把裡面每個 `.txt` 複製成 `backup/原檔名.bak`，最後印 `備份了 N 個檔案`。然後執行它備份 `docs`。
+--- files
+@@ docs/a.txt
+A
+@@ docs/b.txt
+B
+@@ docs/skip.png
+P
+--- start
+cat > backup.sh << 'EOF'
+#!/bin/bash
+echo "還沒寫"
+EOF
+bash backup.sh docs
+--- sol
+cat > backup.sh << 'EOF'
+#!/bin/bash
+dir=$1
+if [ -z "$dir" ]; then
+  echo "用法：backup.sh 資料夾"
+  exit 1
+fi
+if [ ! -d "$dir" ]; then
+  echo "找不到 $dir"
+  exit 1
+fi
+mkdir -p backup
+count=0
+for f in "$dir"/*.txt; do
+  cp "$f" "backup/$(basename "$f").bak"
+  count=$((count + 1))
+done
+echo "備份了 $count 個檔案"
+EOF
+bash backup.sh docs
+--- hints
+[ -z "$dir" ] 代表是空的。
+basename 會去掉前面的資料夾：$(basename "$f")
+計數：count=$((count + 1))
+--- tests
+備份檔案 ;; [file("backup/a.txt.bak"), file("backup/b.txt.bak"), exists("backup/skip.png.bak")] ==> ["A\n", "B\n", false]
+印出數量 ;; OUT.includes("備份了 2 個檔案")
+沒給參數 ;; sh("bash backup.sh").trim() ==> "用法：backup.sh 資料夾"
+資料夾不存在 ;; sh("bash backup.sh nope").trim() ==> "找不到 nope"
+=== quiz | 半夜三點的伺服器 | 夜班蟲
+實際連上伺服器時會遇到的判斷題。
+--- quiz
+? 網路上的教學叫你貼上 `curl 某網址 | sudo bash`，應該？
+- 直接貼，教學都很好用
+* 先把腳本下載下來看過，確定來源可信再執行
+- 去掉 sudo 就安全
+> 這等於讓陌生人用管理員身分在你的電腦上執行任何東西。
+? `rm -rf $DIR/` 裡的 DIR 忘了設定會怎樣？
+- 什麼事都沒有
+* 變成 rm -rf /，想刪掉整台電腦
+- 只刪目前的資料夾
+> 用 "${DIR:?}" 可以在沒設定時直接報錯停下。
+? 要連到遠端伺服器，用什麼？
+* ssh 使用者@主機
+- cd 主機
+- open 主機
+> ssh 是加密的遠端連線，用金鑰登入比密碼安全。
+? 伺服器磁碟滿了，先用什麼看？
+* df -h，再用 du -sh * 找出誰最大
+- ps aux
+- chmod
+> df 看整體，du 看各資料夾。多半是紀錄檔。
+? 想即時看紀錄檔新增的內容？
+- cat app.log
+* tail -f app.log
+- head app.log
+> -f 是 follow，會一直跟著更新。
+=== final | 拯救當機的伺服器 | 核心大魔王
+凌晨三點，網站掛了。你只有一個終端機。
+
+看紀錄、找原因、修設定、清空間、寫報告。這就是維運的日常。
+--- task
+1. `/home/dev/app/logs/app.log` 裡，找出所有 `ERROR` 的行，存到 `errors.txt`（放在 `app` 裡，後面的檔案也是）。
+2. 紀錄顯示資料庫埠號設錯。把 `config/app.conf` 的 `DB_PORT=5433` 改成 `5432`，改之前先把原檔複製成 `config/app.conf.bak`。
+3. 刪掉 `logs` 裡所有 `.old` 檔。
+4. 讓 `bin/start.sh` 可以執行，然後在 `app` 資料夾裡用 `./bin/start.sh` 啟動。
+5. 寫 `report.txt`，第一行是 `錯誤 N 筆`（用指令算），第二行是最常出現的錯誤代碼（像 `E42`）。
+--- files
+@@ app/logs/app.log
+10:01 INFO 啟動
+10:02 ERROR E42 連不到資料庫 5433
+10:03 WARN 重試
+10:04 ERROR E42 連不到資料庫 5433
+10:05 ERROR E07 逾時
+@@ app/logs/jan.old
+x
+@@ app/logs/feb.old
+x
+@@ app/config/app.conf
+HOST=localhost
+DB_PORT=5433
+@@ app/bin/start.sh
+#!/bin/bash
+if grep -q "DB_PORT=5432" config/app.conf; then
+  echo "網站恢復了"
+else
+  echo "還是連不到資料庫"
+fi
+--- start
+cd app
+ls
+--- sol
+cd app
+grep "ERROR" logs/app.log > errors.txt
+cp config/app.conf config/app.conf.bak
+sed -i 's/DB_PORT=5433/DB_PORT=5432/' config/app.conf
+rm logs/*.old
+chmod +x bin/start.sh
+./bin/start.sh
+echo "錯誤 $(grep -c ERROR logs/app.log) 筆" > report.txt
+cut -d' ' -f3 errors.txt | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' >> report.txt
+cat report.txt
+--- hints
+順序很重要：先備份再修改。
+$( ) 會把指令的結果放進文字：echo "錯誤 $(grep -c ERROR logs/app.log) 筆"
+錯誤代碼在第 3 欄：cut -d' ' -f3
+--- tests
+錯誤清單 ;; file("/home/dev/app/errors.txt").trim().split("\n").length ==> 3
+先備份再修 ;; [file("/home/dev/app/config/app.conf.bak").includes("5433"), file("/home/dev/app/config/app.conf")] ==> [true, "HOST=localhost\nDB_PORT=5432\n"]
+空間清出來 ;; [exists("/home/dev/app/logs/jan.old"), exists("/home/dev/app/logs/app.log")] ==> [false, true]
+網站恢復 ;; OUT.includes("網站恢復了")
+報告 ;; file("/home/dev/app/report.txt").trim() ==> "錯誤 3 筆\nE42"

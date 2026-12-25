@@ -1,0 +1,726 @@
+### 計時塔 | 快還是慢
+=== bigo | 十倍資料，幾倍時間 | 蝸牛蟲
+**大 O** 描述資料變多時，要做的事變多少，不管電腦快慢：
+
+| 名字 | 例子 | 一百萬筆要幾步 |
+|---|---|---|
+| O(1) | 用鑰匙查字典 | 1 |
+| O(log n) | 二分搜尋 | 20 |
+| O(n) | 走過一遍 | 100 萬 |
+| O(n log n) | 好的排序 | 2000 萬 |
+| O(n²) | 兩層迴圈 | 1 兆 |
+
+只看成長最快的部分，常數不管：`3n + 100` 就是 O(n)。
+--- quiz
+? 一個迴圈走過 n 個東西，裡面查一次 `x in 集合`，總共是？
+* O(n)
+- O(n²)
+- O(log n)
+> 集合的查詢大約是 O(1)，走 n 次就是 O(n)。
+? 同樣的迴圈，改成 `x in 串列` 呢？
+- O(n)
+* O(n²)
+- O(1)
+> 串列要從頭找，每次 O(n)，n 次就是 O(n²)。這是最常見的效能地雷。
+? 迴圈每次把 n 除以 2，直到變成 1，要跑幾次？
+- O(n)
+* O(log n)
+- O(1)
+> 一百萬除以 2 二十次就到 1 了。
+? 兩個**前後分開**的 O(n) 迴圈，合起來是？
+* O(n)
+- O(n²)
+- O(2n)，跟 O(n) 不同
+> 前後相加是 2n，常數不管。包在一起才是相乘。
+? n 最大是 100000，時間限制約 1 秒，兩層迴圈行嗎？
+- 行，電腦很快
+* 不行，要 100 億步，得想 O(n) 或 O(n log n)
+> 粗略估計：一般語言一秒約一億步，Python 更少，大約一千萬步。
+=== twopointers | 兩個人一起走 | 夾心蟲
+資料**排序過**時，用兩個指針從兩端往中間走，常常能把 O(n²) 變成 O(n)。
+
+例如找兩個數加起來等於目標：和太小，左邊往右；太大，右邊往左。
+
+```run
+nums, target = [1, 3, 4, 8, 11], 12
+left, right = 0, len(nums) - 1
+while left < right:
+    s = nums[left] + nums[right]
+    if s == target:
+        print(nums[left], nums[right])
+        break
+    if s < target:
+        left += 1
+    else:
+        right -= 1
+```
+--- task
+寫 `max_water(h)`：`h` 是一排柱子的高度，選兩根，中間能裝的水是「比較矮的高度 × 距離」，回傳最大值。用兩個指針，O(n)。
+--- start
+def max_water(h):
+    best = 0
+    for i in range(len(h)):
+        for j in range(i + 1, len(h)):
+            best = max(best, min(h[i], h[j]) * (j - i))
+    return best
+--- sol
+def max_water(h):
+    left, right, best = 0, len(h) - 1, 0
+    while left < right:
+        best = max(best, min(h[left], h[right]) * (right - left))
+        if h[left] < h[right]:
+            left += 1
+        else:
+            right -= 1
+    return best
+--- hints
+從最外面兩根開始，距離一定越來越小，所以只有換掉**比較矮的**才可能變好。
+--- setup
+class _L(list):
+    n = 0
+    def __getitem__(self, i):
+        _L.n += 1
+        return list.__getitem__(self, i)
+_big = _L([(i * 7919) % 1000 for i in range(400)])
+--- tests
+經典例子 ;; max_water([1, 8, 6, 2, 5, 4, 8, 3, 7]) ==> 49
+兩根 ;; max_water([4, 3]) ==> 3
+遞增 ;; max_water([1, 2, 3, 4, 5]) ==> 6
+沒有兩層迴圈（讀取次數夠少） ;; (max_water(_big), _L.n < 5000)[1] ==> True
+=== window | 會伸縮的窗戶 | 毛毛蟲
+要找「連續一段」最長或最短，用**滑動視窗**：右邊一直往前，條件不合就縮左邊。每個元素最多進出各一次，所以是 O(n)。
+
+```
+left = 0
+for right in range(n):
+    把 right 加進視窗
+    while 視窗不合格:
+        把 left 移出，left += 1
+    更新答案
+```
+--- task
+寫 `longest_unique(s)`：回傳最長的「沒有重複字」的連續片段長度。再寫 `min_len(nums, target)`：正整數陣列裡，總和大於等於 target 的最短連續片段長度，沒有就 0。
+--- start
+def longest_unique(s):
+    return 0
+
+def min_len(nums, target):
+    return 0
+--- sol
+def longest_unique(s):
+    seen, left, best = {}, 0, 0
+    for right, ch in enumerate(s):
+        if ch in seen and seen[ch] >= left:
+            left = seen[ch] + 1
+        seen[ch] = right
+        best = max(best, right - left + 1)
+    return best
+
+def min_len(nums, target):
+    left, total, best = 0, 0, len(nums) + 1
+    for right, n in enumerate(nums):
+        total += n
+        while total >= target:
+            best = min(best, right - left + 1)
+            total -= nums[left]
+            left += 1
+    return best if best <= len(nums) else 0
+--- hints
+第一題：用字典記每個字上次的位置，重複時左邊直接跳到它後面。
+第二題：總和夠了就一直縮左邊，邊縮邊更新答案。
+--- tests
+一般 ;; longest_unique("abcabcbb") ==> 3
+左邊不能往回跳 ;; longest_unique("abba") ==> 2
+空字串 ;; longest_unique("") ==> 0
+最短片段 ;; min_len([2, 3, 1, 2, 4, 3], 7) ==> 2
+不可能 ;; min_len([1, 1], 5) ==> 0
+=== binary | 猜數字的最快方法 | 對半魔王
+排序過的資料，每次看中間，一次刪掉一半：**二分搜尋**，O(log n)。
+
+它不只能找數字，還能**找答案**：只要「某個值以上都可以、以下都不行」，就能對答案做二分。
+
+```
+lo, hi = 最小可能, 最大可能
+while lo < hi:
+    mid = (lo + hi) // 2
+    if 可以(mid): hi = mid
+    else: lo = mid + 1
+答案是 lo
+```
+--- task
+寫 `first_ge(nums, x)`：排序陣列中第一個大於等於 x 的位置，沒有就回傳長度。寫 `min_speed(piles, hours)`：每堆香蕉要吃完，每小時選一堆、最多吃 k 根（吃完這堆這小時就休息），回傳能在 hours 小時內吃完的最小 k。
+--- start
+def first_ge(nums, x):
+    return 0
+
+def min_speed(piles, hours):
+    return max(piles)
+--- sol
+def first_ge(nums, x):
+    lo, hi = 0, len(nums)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] >= x:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+def min_speed(piles, hours):
+    lo, hi = 1, max(piles)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sum((p + mid - 1) // mid for p in piles) <= hours:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+--- hints
+hi 一開始是 len(nums)，不是 len(nums) - 1，因為答案可能是「沒有」。
+一堆 p 根、速度 k，要 (p + k - 1) // k 小時（無條件進位）。
+--- tests
+找位置 ;; [first_ge([1, 3, 3, 5], x) for x in (0, 3, 4, 9)] ==> [0, 1, 3, 4]
+空陣列 ;; first_ge([], 1) ==> 0
+吃香蕉 ;; [min_speed([3, 6, 7, 11], 8), min_speed([30, 11, 23, 4, 20], 5)] ==> [4, 30]
+答案很大也很快 ;; min_speed([10**12], 1000) ==> 10**9
+### 容器工廠 | 資料結構
+=== stack | 後進先出 | 括號蟲
+**堆疊（stack）**像一疊盤子，最後放的先拿。Python 用串列的 `append` 和 `pop` 就是。適合「最近的要先處理」：括號、復原、瀏覽器上一頁。
+
+**佇列（queue）**像排隊，先來先走，用 `collections.deque` 的 `append` 和 `popleft`。
+--- task
+寫 `valid(s)`：檢查 `()[]{}` 有沒有正確配對，其他字忽略。寫 `warmer(temps)`：每天要等幾天才會更暖，等不到是 0，要 O(n)。
+--- start
+def valid(s):
+    return s.count("(") == s.count(")")
+
+def warmer(temps):
+    return [0] * len(temps)
+--- sol
+def valid(s):
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for ch in s:
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in pairs:
+            if not stack or stack.pop() != pairs[ch]:
+                return False
+    return not stack
+
+def warmer(temps):
+    out, stack = [0] * len(temps), []
+    for i, t in enumerate(temps):
+        while stack and temps[stack[-1]] < t:
+            j = stack.pop()
+            out[j] = i - j
+        stack.append(i)
+    return out
+--- hints
+遇到右括號，堆疊最上面必須是對應的左括號。最後堆疊要是空的。
+warmer：堆疊放「還在等的日子」，今天比較暖就把它們一個個拿出來填答案。
+--- tests
+正確配對 ;; [valid("{[()]}"), valid("f(a[0])")] ==> [True, True]
+交錯不行 ;; [valid("([)]"), valid("(("), valid("]")] ==> [False, False, False]
+等更暖 ;; warmer([73, 74, 75, 71, 69, 72, 76, 73]) ==> [1, 1, 4, 2, 1, 1, 0, 0]
+一直變冷 ;; warmer([3, 2, 1]) ==> [0, 0, 0]
+=== linked | 手牽手 | 斷線蟲
+**鏈結串列**：每個節點記住自己的值和下一個是誰。插入刪除很快，但要找第 n 個得從頭走。
+
+```run
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = Node(1, Node(2, Node(3)))
+node = head
+while node:
+    print(node.val)
+    node = node.next
+```
+
+兩個必學技巧：**反轉**（一路把箭頭掉頭），和**快慢指針**（一個走一步、一個走兩步，相遇就有環）。
+--- task
+寫 `reverse(head)` 反轉並回傳新的頭（不要建新的節點）；`middle(head)` 回傳中間節點的值（偶數個取後面那個）；`has_cycle(head)` 有沒有繞圈，不可以用額外的集合。
+--- start
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def reverse(head):
+    return head
+
+def middle(head):
+    return head.val
+
+def has_cycle(head):
+    return False
+--- sol
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def reverse(head):
+    prev = None
+    while head:
+        head.next, prev, head = prev, head, head.next
+    return prev
+
+def middle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+    return slow.val
+
+def has_cycle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+        if slow is fast:
+            return True
+    return False
+--- hints
+反轉：先記住下一個，再把 next 指回前一個，然後兩個人一起往前。
+fast 走到底時，slow 剛好在中間。
+--- setup
+def _mk(xs):
+    h = None
+    for x in reversed(xs): h = Node(x, h)
+    return h
+def _ls(h):
+    out = []
+    while h and len(out) < 50: out.append(h.val); h = h.next
+    return out
+_a, _b, _c = Node(1), Node(2), Node(3)
+_a.next, _b.next, _c.next = _b, _c, _b
+_h = _mk([1, 2, 3])
+_r = reverse(_h)
+--- tests
+反轉 ;; _ls(_r) ==> [3, 2, 1]
+沒有建新節點 ;; (_ls(_h), _ls(reverse(None))) ==> ([1], [])
+中間 ;; [middle(_mk([1, 2, 3])), middle(_mk([1, 2, 3, 4]))] ==> [2, 3]
+有沒有環 ;; [has_cycle(_a), has_cycle(_mk([1, 2])), has_cycle(None)] ==> [True, False, False]
+=== tree | 分岔再分岔 | 樹懶蟲
+**二元樹**：每個節點最多兩個小孩。資料夾、網頁 DOM、組織圖都是樹。
+
+樹的題目幾乎都用遞迴：**假設左右兩邊都已經算好了，我要怎麼用？**
+
+```run
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def size(t):
+    return 0 if t is None else 1 + size(t.left) + size(t.right)
+
+print(size(Tree(1, Tree(2), Tree(3, Tree(4)))))
+```
+
+**二元搜尋樹（BST）**：左邊全部比我小、右邊全部比我大，所以能像二分搜尋一樣找東西。
+--- task
+寫 `depth(t)`（空樹是 0）；`levels(t)` 一層一層回傳，例如 `[[1], [2, 3], [4]]`；`is_bst(t)` 是不是二元搜尋樹（不能有重複）。
+--- start
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def depth(t):
+    return 0
+
+def levels(t):
+    return []
+
+def is_bst(t):
+    if t is None:
+        return True
+    if t.left and t.left.val >= t.val:
+        return False
+    if t.right and t.right.val <= t.val:
+        return False
+    return is_bst(t.left) and is_bst(t.right)
+--- sol
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def depth(t):
+    return 0 if t is None else 1 + max(depth(t.left), depth(t.right))
+
+def levels(t):
+    out, row = [], [t] if t else []
+    while row:
+        out.append([n.val for n in row])
+        row = [c for n in row for c in (n.left, n.right) if c]
+    return out
+
+def is_bst(t, lo=float("-inf"), hi=float("inf")):
+    if t is None:
+        return True
+    return lo < t.val < hi and is_bst(t.left, lo, t.val) and is_bst(t.right, t.val, hi)
+--- hints
+levels：手上拿著一整排節點，每次換成它們的小孩。
+is_bst 只看小孩不夠，孫子也不能越界。往下傳「允許的範圍」。
+--- setup
+_t = Tree(1, Tree(2), Tree(3, Tree(4)))
+_bad = Tree(5, Tree(3), Tree(8, Tree(4), Tree(9)))
+--- tests
+深度 ;; [depth(_t), depth(None)] ==> [3, 0]
+一層一層 ;; [levels(_t), levels(None)] ==> [[[1], [2, 3], [4]], []]
+是 BST ;; is_bst(Tree(5, Tree(3, Tree(1)), Tree(8))) ==> True
+孫子越界 ;; is_bst(_bad) ==> False
+重複不行 ;; is_bst(Tree(2, Tree(2))) ==> False
+=== heap | 永遠知道誰最小 | 插隊魔王
+**堆積（heap）**：隨時拿出最小的，O(log n)。適合「前 k 大」「下一個最急的工作」。
+
+```run
+import heapq
+h = [5, 1, 8]
+heapq.heapify(h)
+heapq.heappush(h, 3)
+print(heapq.heappop(h), heapq.heappop(h))
+print(heapq.nlargest(2, [4, 9, 2, 7]))
+```
+
+Python 只有最小堆積，要最大就放負數。放元組 `(優先度, 編號, 東西)` 可以依優先度排，編號用來處理平手。
+--- task
+寫 `top_k(nums, k)`：回傳最大的 k 個（由大到小），過程中堆積最多只放 k 個。寫類別 `Tasks`：`add(name, priority)`、`next()` 拿出 priority 最大的名稱，一樣大就先加入的先，沒有就 `None`。
+--- start
+import heapq
+
+def top_k(nums, k):
+    return sorted(nums, reverse=True)[:k]
+
+class Tasks:
+    pass
+--- sol
+import heapq
+
+def top_k(nums, k):
+    h = []
+    for n in nums:
+        heapq.heappush(h, n)
+        if len(h) > k:
+            heapq.heappop(h)
+    return sorted(h, reverse=True)
+
+class Tasks:
+    def __init__(self):
+        self.heap, self.count = [], 0
+
+    def add(self, name, priority):
+        heapq.heappush(self.heap, (-priority, self.count, name))
+        self.count += 1
+
+    def next(self):
+        return heapq.heappop(self.heap)[2] if self.heap else None
+--- hints
+留下最大的 k 個，反而要用「最小」堆積：超過 k 個就把最小的丟掉。
+優先度放負的：(-priority, self.count, name)。
+--- setup
+_q = Tasks()
+for _a in [("洗碗", 1), ("救火", 9), ("回信", 5), ("報警", 9)]: _q.add(*_a) if hasattr(_q, "add") else None
+--- tests
+前三大 ;; top_k([3, 1, 5, 12, 2, 11], 3) ==> [12, 11, 5]
+不到 k 個 ;; top_k([1], 3) ==> [1]
+有用堆積 ;; uses(r"heapq\.heappush")
+依優先度、平手看先後 ;; [_q.next() for _ in range(5)] ==> ["救火", "報警", "回信", "洗碗", None]
+### 迷宮與山路 | 圖與動態規劃
+=== graph | 誰認識誰 | 八卦蟲
+**圖**就是點和線：朋友關係、地圖、套件相依。用「每個點連到誰」的字典存：
+
+```run
+edges = [("A", "B"), ("B", "C")]
+graph = {}
+for a, b in edges:
+    graph.setdefault(a, []).append(b)
+    graph.setdefault(b, []).append(a)
+print(graph)
+```
+
+- **DFS**：一條路走到底再回頭（遞迴或堆疊）
+- **BFS**：一圈一圈往外（佇列），找最少步數
+
+兩種都要記住走過的點，不然會繞不出來。
+--- task
+寫 `islands(grid)`：`grid` 是字串串列，`1` 是陸地、`0` 是水，上下左右相連算同一座，回傳島的數量。寫 `order(n, pairs)`：課程 0 到 n-1，`(a, b)` 代表修 a 之前要先修 b，回傳一個可行的順序，不可能就回傳 `[]`。
+--- start
+def islands(grid):
+    return 0
+
+def order(n, pairs):
+    return []
+--- sol
+from collections import deque
+
+def islands(grid):
+    land = {(r, c) for r, row in enumerate(grid) for c, v in enumerate(row) if v == "1"}
+    count = 0
+    while land:
+        count += 1
+        stack = [land.pop()]
+        while stack:
+            r, c = stack.pop()
+            for p in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if p in land:
+                    land.remove(p)
+                    stack.append(p)
+    return count
+
+def order(n, pairs):
+    after, need = {}, [0] * n
+    for a, b in pairs:
+        after.setdefault(b, []).append(a)
+        need[a] += 1
+    q, out = deque(i for i in range(n) if need[i] == 0), []
+    while q:
+        b = q.popleft()
+        out.append(b)
+        for a in after.get(b, []):
+            need[a] -= 1
+            if need[a] == 0:
+                q.append(a)
+    return out if len(out) == n else []
+--- hints
+島：找到一塊陸地就把整座島都標記掉，數量加一。
+順序：先修「沒有先修條件」的課，修完把後面課程的條件數減一，變 0 就能修。這叫拓撲排序。
+--- setup
+def _ok(n, ps):
+    o = order(n, ps)
+    return sorted(o) == list(range(n)) and all(o.index(b) < o.index(a) for a, b in ps)
+--- tests
+三座島 ;; islands(["11000", "11000", "00100", "00011"]) ==> 3
+斜的不算相連 ;; islands(["10", "01"]) ==> 2
+沒有陸地 ;; islands(["00"]) ==> 0
+排得出順序 ;; _ok(4, [(1, 0), (2, 0), (3, 1), (3, 2)]) ==> True
+互相等待就不可能 ;; order(2, [(0, 1), (1, 0)]) ==> []
+=== dijkstra | 最便宜的路 | 導航蟲
+每條路長度不同時，用 **Dijkstra**：BFS 的佇列換成堆積，每次先走目前**總成本最低**的點。導航就是這樣算的（再加上一些加速）。
+--- task
+寫 `cheapest(roads, start, end)`：`roads` 是 `(a, b, 成本)`，雙向。回傳 `(總成本, 路徑串列)`，到不了回傳 `(-1, [])`。
+--- start
+import heapq
+
+def cheapest(roads, start, end):
+    return (-1, [])
+--- sol
+import heapq
+
+def cheapest(roads, start, end):
+    graph = {}
+    for a, b, w in roads:
+        graph.setdefault(a, []).append((b, w))
+        graph.setdefault(b, []).append((a, w))
+    heap, done = [(0, start, [start])], set()
+    while heap:
+        cost, node, path = heapq.heappop(heap)
+        if node == end:
+            return (cost, path)
+        if node in done:
+            continue
+        done.add(node)
+        for nxt, w in graph.get(node, []):
+            if nxt not in done:
+                heapq.heappush(heap, (cost + w, nxt, path + [nxt]))
+    return (-1, [])
+--- hints
+堆積放 (目前總成本, 節點, 走過的路)。
+拿出來時如果已經處理過就跳過；拿到終點的那一刻，成本一定是最低的。
+--- setup
+_r = [("家", "站", 5), ("家", "店", 1), ("店", "站", 2), ("站", "校", 4), ("店", "校", 9)]
+--- tests
+繞路比較便宜 ;; cheapest(_r, "家", "校") ==> (7, ["家", "店", "站", "校"])
+原地 ;; cheapest(_r, "家", "家") ==> (0, ["家"])
+到不了 ;; cheapest(_r, "家", "火星") ==> (-1, [])
+雙向 ;; cheapest(_r, "校", "家")[0] ==> 7
+=== dp | 記住就不用重算 | 金魚魔王
+**動態規劃**：大問題的答案由小問題組成，小問題會重複出現，所以記下來。
+
+思考三步：
+1. `dp[i]` 代表什麼？（用一句話講清楚）
+2. `dp[i]` 怎麼從前面的算出來？
+3. 最小的情況是什麼？
+
+爬樓梯一次走 1 或 2 階：`dp[i] = dp[i-1] + dp[i-2]`，因為最後一步只可能從這兩階來。
+
+```run
+def climb(n):
+    a, b = 1, 1
+    for _ in range(n - 1):
+        a, b = b, a + b
+    return b
+print([climb(i) for i in range(1, 7)])
+```
+--- task
+寫 `coins(kinds, amount)`：用最少幾枚硬幣湊出 amount，每種無限個，湊不出來回傳 -1。寫 `rob(money)`：一排房子不能搶相鄰兩間，回傳最多能拿多少。寫 `lcs(a, b)`：最長共同子序列的長度（順序一樣、不用連續）。
+--- start
+def coins(kinds, amount):
+    return -1
+
+def rob(money):
+    return 0
+
+def lcs(a, b):
+    return 0
+--- sol
+def coins(kinds, amount):
+    dp = [0] + [float("inf")] * amount
+    for i in range(1, amount + 1):
+        dp[i] = min((dp[i - k] + 1 for k in kinds if k <= i), default=float("inf"))
+    return dp[amount] if dp[amount] < float("inf") else -1
+
+def rob(money):
+    skip = take = 0
+    for m in money:
+        skip, take = max(skip, take), skip + m
+    return max(skip, take)
+
+def lcs(a, b):
+    row = [0] * (len(b) + 1)
+    for x in a:
+        new = [0]
+        for j, y in enumerate(b):
+            new.append(row[j] + 1 if x == y else max(row[j + 1], new[j]))
+        row = new
+    return row[-1]
+--- hints
+coins：dp[i] 是湊出 i 元的最少枚數，試試最後一枚是哪一種。
+rob：每間只有「搶」和「不搶」兩種，搶的話前一間一定是不搶。
+lcs：兩個字一樣就是左上角 + 1，不一樣就取上面和左邊比較大的。
+--- tests
+貪心會錯的例子 ;; coins([1, 3, 4], 6) ==> 2
+一般與湊不出來 ;; [coins([1, 5, 10], 28), coins([5], 3), coins([1], 0)] ==> [6, -1, 0]
+搶房子 ;; [rob([2, 7, 9, 3, 1]), rob([5, 1, 1, 5]), rob([])] ==> [12, 10, 0]
+共同子序列 ;; [lcs("abcde", "ace"), lcs("abc", "xyz"), lcs("AGGTAB", "GXTXAYB")] ==> [3, 0, 4]
+=== backtrack | 試試看，不行就回頭 | 死胡同蟲
+要列出**所有可能**（排列、組合、數獨），用**回溯**：做一個選擇 → 往下走 → 收回選擇，換下一個。
+
+```run
+def subsets(xs):
+    out, pick = [], []
+    def go(i):
+        if i == len(xs):
+            out.append(pick[:])      # 要複製，不然之後會被改掉
+            return
+        go(i + 1)                    # 不選
+        pick.append(xs[i])           # 選
+        go(i + 1)
+        pick.pop()                   # 收回
+    go(0)
+    return out
+print(subsets([1, 2]))
+```
+--- task
+寫 `combos(nums, target)`：每個數字可以重複用，回傳所有加起來等於 target 的組合，每組由小到大，整體依字典順序。寫 `queens(n)`：n×n 棋盤放 n 個互不攻擊的皇后，回傳有幾種放法。
+--- start
+def combos(nums, target):
+    return []
+
+def queens(n):
+    return 0
+--- sol
+def combos(nums, target):
+    nums, out, pick = sorted(nums), [], []
+
+    def go(i, left):
+        if left == 0:
+            out.append(pick[:])
+            return
+        for j in range(i, len(nums)):
+            if nums[j] > left:
+                break
+            pick.append(nums[j])
+            go(j, left - nums[j])
+            pick.pop()
+    go(0, target)
+    return out
+
+def queens(n):
+    cols, d1, d2 = set(), set(), set()
+
+    def go(r):
+        if r == n:
+            return 1
+        total = 0
+        for c in range(n):
+            if c in cols or r + c in d1 or r - c in d2:
+                continue
+            cols.add(c); d1.add(r + c); d2.add(r - c)
+            total += go(r + 1)
+            cols.remove(c); d1.remove(r + c); d2.remove(r - c)
+        return total
+    return go(0)
+--- hints
+combos：先排序，下一層從同一個位置 j 開始（可以重複用），就不會出現重複的組合。
+queens：一列放一個。同一條斜線的 r + c 或 r - c 會一樣，用集合記住。
+--- tests
+組合 ;; combos([2, 3, 6, 7], 7) ==> [[2, 2, 3], [7]]
+多種 ;; combos([3, 2, 5], 8) ==> [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+沒有答案 ;; combos([4], 3) ==> []
+皇后 ;; [queens(1), queens(3), queens(4), queens(6)] ==> [1, 0, 2, 4]
+=== final | 面試模擬考 | 白板大魔王
+真正的面試不會告訴你用哪一招。看題目的線索：
+
+- 「排序過」→ 二分、兩個指針
+- 「連續一段」→ 滑動視窗
+- 「最少步數」→ BFS
+- 「前 k 個、最急的」→ 堆積
+- 「有幾種、最多、最少」→ 動態規劃
+- 「列出全部」→ 回溯
+- 「有沒有看過」→ 字典或集合
+--- task
+三題都要在資料很大時也夠快：
+`meeting_rooms(times)`：會議 `(開始, 結束)`，最少需要幾間會議室（一場結束、另一場同時開始，可以共用）。
+`longest_run(nums)`：未排序的整數中，最長的連續數字有多長，例如 `[100, 4, 200, 1, 3, 2]` 是 4。要 O(n)。
+`word_steps(start, end, words)`：每次換一個字母，中間每個都要在 words 裡，從 start 到 end 最少幾步，到不了 -1。
+--- start
+def meeting_rooms(times):
+    return len(times)
+
+def longest_run(nums):
+    return 0
+
+def word_steps(start, end, words):
+    return -1
+--- sol
+import heapq
+from collections import deque
+
+def meeting_rooms(times):
+    rooms = []
+    for start, end in sorted(times):
+        if rooms and rooms[0] <= start:
+            heapq.heapreplace(rooms, end)
+        else:
+            heapq.heappush(rooms, end)
+    return len(rooms)
+
+def longest_run(nums):
+    s, best = set(nums), 0
+    for n in s:
+        if n - 1 not in s:
+            m = n
+            while m + 1 in s:
+                m += 1
+            best = max(best, m - n + 1)
+    return best
+
+def word_steps(start, end, words):
+    left, q = set(words), deque([(start, 0)])
+    while q:
+        word, d = q.popleft()
+        if word == end:
+            return d
+        for w in [w for w in left if len(w) == len(word) and sum(a != b for a, b in zip(w, word)) == 1]:
+            left.remove(w)
+            q.append((w, d + 1))
+    return -1
+--- hints
+會議室：依開始時間排序，用堆積記每間最早什麼時候空出來。
+連續數字：全部放進集合，只從「前一個數不存在」的數開始數。
+換字母：最少步數就是 BFS，換過的字從集合拿掉。
+--- tests
+會議室 ;; [meeting_rooms([(9, 10), (9, 12), (10, 11)]), meeting_rooms([(1, 5), (2, 6), (3, 7)]), meeting_rooms([])] ==> [2, 3, 0]
+連續數字 ;; [longest_run([100, 4, 200, 1, 3, 2]), longest_run([1, 1, 2]), longest_run([])] ==> [4, 2, 0]
+連續數字夠快 ;; longest_run(list(range(20000, 0, -1))) ==> 20000
+換字母 ;; word_steps("hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]) ==> 4
+到不了 ;; word_steps("hit", "cog", ["hot", "dot"]) ==> -1

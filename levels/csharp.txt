@@ -1,0 +1,577 @@
+### 遊戲工作室 | C# 的基本功
+=== start | 做遊戲的語言 | 像素蟲
+**C#** 用在 Unity 遊戲、Windows 程式、後端（ASP.NET）。寫法像 Java，但更簡潔。
+
+```run
+string name = "小蛇";
+int level = 1;
+var hp = 72.5;                       // var：自動判斷型別
+level++;
+Console.WriteLine($"{name} 升到 {level} 級，剩 {hp:F1} 血");
+```
+
+- `$"..."` 可以直接放變數，`{hp:F1}` 是一位小數，`{n:N0}` 會加千分位。
+- 小程式可以直接寫，不需要 `Main`。
+- 字串可以直接用 `==` 比內容，跟 Java 不一樣。
+--- task
+`int slices = 50, people = 8;`，印出 `每人 6 片，剩 2 片`，下一行 `平均 6.25 片`（兩位小數，用 `:F2`），第三行印 `預算 12,000 元`，用變數 `budget = 12000` 和 `:N0`。
+--- start
+int slices = 50, people = 8;
+int budget = 12000;
+--- sol
+int slices = 50, people = 8;
+int budget = 12000;
+Console.WriteLine($"每人 {slices / people} 片，剩 {slices % people} 片");
+Console.WriteLine($"平均 {(double)slices / people:F2} 片");
+Console.WriteLine($"預算 {budget:N0} 元");
+--- hints
+先轉型再除：(double)slices / people
+--- tests
+第一行 ;; js: LINES[0] ==> "每人 6 片，剩 2 片"
+第二行 ;; js: LINES[1] ==> "平均 6.25 片"
+第三行 ;; js: LINES[2] ==> "預算 12,000 元"
+不是直接打答案 ;; js: !/6\.25|12,000|每人 6/.test(SRC)
+=== methods | 方法與模式比對 | 方塊蟲
+```run
+int Area(int w, int h = 1) => w * h;          // 一行就能寫完
+
+string Grade(int score) => score switch
+{
+    >= 90 => "優",
+    >= 60 => "過",
+    _ => "再試"
+};
+Console.WriteLine(Area(3, 4) + Grade(75));
+Console.WriteLine(Area(h: 2, w: 5));          // 可以指定參數名稱
+
+bool TryHalf(int n, out int half)             // out：多回傳一個值
+{
+    half = n / 2;
+    return n % 2 == 0;
+}
+if (TryHalf(10, out int h)) Console.WriteLine(h);
+```
+
+C# 的方法名稱用**大寫開頭**。
+--- task
+寫 `string Size(int cm)`：用 switch 運算式，小於 160 是 `"S"`，小於 170 是 `"M"`，小於 180 是 `"L"`，其他 `"XL"`。寫 `int Clamp(int value, int min = 0, int max = 100)`。寫 `bool TryDivide(int a, int b, out int result)`：b 是 0 時 result 給 0、回傳 false。
+--- start
+string Size(int cm)
+{
+    return "";
+}
+--- sol
+string Size(int cm) => cm switch
+{
+    < 160 => "S",
+    < 170 => "M",
+    < 180 => "L",
+    _ => "XL"
+};
+int Clamp(int value, int min = 0, int max = 100) => Math.Max(min, Math.Min(max, value));
+
+bool TryDivide(int a, int b, out int result)
+{
+    if (b == 0)
+    {
+        result = 0;
+        return false;
+    }
+    result = a / b;
+    return true;
+}
+Console.WriteLine(Size(165));
+--- hints
+switch 由上往下比，先符合的先贏。
+out 的參數離開方法前一定要給值。
+--- tests
+尺寸 ;; Size(159) + Size(160) + Size(175) + Size(180) ==> "SMLXL"
+限制範圍 ;; js: await printed('Console.WriteLine($"{Clamp(150)} {Clamp(-3)} {Clamp(7, 10, 20)}");') ==> ["100 0 10"]
+除法 ;; js: await printed('bool a = TryDivide(9, 2, out int x); bool b = TryDivide(1, 0, out int y); Console.WriteLine($"{a} {x} {b} {y}");') ==> ["True 4 False 0"]
+有用 switch 運算式 ;; js: /switch\s*\{/.test(SRC)
+=== collections | 背包系統 | 背包蟲
+```run
+var items = new List<string> { "劍", "盾" };
+items.Add("藥水");
+Console.WriteLine($"{items.Count} {items[0]} {items.Contains("盾")}");
+
+var stock = new Dictionary<string, int> { ["藥水"] = 3 };
+stock["藥水"] += 2;
+if (stock.TryGetValue("劍", out int n)) Console.WriteLine(n);
+else Console.WriteLine("沒有劍");
+
+foreach (var (name, count) in stock) Console.WriteLine($"{name} x{count}");
+```
+
+`dict[key]` 讀不存在的鍵會丟錯，不確定就用 `TryGetValue`。
+--- task
+寫類別 `Inventory`：`void Add(string name, int count = 1)`；`bool Use(string name)`：有就減 1 並回傳 true，變 0 要移除；`int Count(string name)`，沒有是 0；`string Show()`，照名稱排序，格式 `弓x1, 藥水x2`，空的是 `空空的`（用 `string.Join(", ", ...)`）。
+--- start
+class Inventory
+{
+}
+--- sol
+class Inventory
+{
+    private readonly SortedDictionary<string, int> items = new();
+
+    public int Count(string name) => items.TryGetValue(name, out int n) ? n : 0;
+
+    public void Add(string name, int count = 1)
+    {
+        items[name] = Count(name) + count;
+    }
+    public bool Use(string name)
+    {
+        int n = Count(name);
+        if (n == 0) return false;
+        if (n == 1) items.Remove(name);
+        else items[name] = n - 1;
+        return true;
+    }
+    public string Show()
+    {
+        if (items.Count == 0) return "空空的";
+        var parts = new List<string>();
+        foreach (var (name, n) in items) parts.Add($"{name}x{n}");
+        return string.Join(", ", parts);
+    }
+}
+--- hints
+SortedDictionary 會自動照鍵排序。
+先寫好 Count，其他方法都能用它。
+--- tests
+加入和顯示 ;; js: await printed('var v = new Inventory(); v.Add("b"); v.Add("a", 2); v.Add("b"); Console.WriteLine(v.Show());') ==> ["ax2, bx2"]
+使用 ;; js: await printed('var v = new Inventory(); v.Add("a", 2); Console.WriteLine($"{v.Use("a")} {v.Count("a")} {v.Use("a")} {v.Use("a")} {v.Show()}");') ==> ["True 1 True False 空空的"]
+=== classes | 角色與屬性 | 分身魔王
+C# 的**屬性（property）**看起來像欄位，實際上可以加規則：
+
+```run
+var h = new Hero("小蛇", 10);
+h.Hp -= 30;
+Console.WriteLine($"{h.Name} {h.Hp} {h.IsAlive}");
+
+class Hero
+{
+    private int hp;
+    public string Name { get; }                       // 只能讀
+    public int Hp
+    {
+        get => hp;
+        set => hp = Math.Max(0, value);               // 永遠不會變負的
+    }
+    public bool IsAlive => Hp > 0;                    // 算出來的
+
+    public Hero(string name, int hp)
+    {
+        Name = name;
+        Hp = hp;
+    }
+}
+```
+
+繼承用 `:`，父類別的方法標 `virtual`，小孩用 `override`。
+--- task
+寫 `class Enemy`：建構子 `(string name, int hp)`；屬性 `Name` 只能讀、`Hp` 外面只能讀（`private set`）；`virtual int Attack() => 5`；`virtual void TakeDamage(int n)`，血不低於 0；`IsDead`。
+`class Boss : Enemy`：建構子 `(string name, int hp, int armor)`；受到的傷害先減 armor（最少 1）；血**低於一半**時 `Attack()` 是 20，否則 10。
+--- start
+class Enemy
+{
+    public string Name;
+    public int Hp;
+}
+--- sol
+class Enemy
+{
+    public string Name { get; }
+    public int Hp { get; private set; }
+    public bool IsDead => Hp <= 0;
+
+    public Enemy(string name, int hp)
+    {
+        Name = name;
+        Hp = hp;
+    }
+    public virtual int Attack() => 5;
+    public virtual void TakeDamage(int n) => Hp = Math.Max(0, Hp - n);
+}
+class Boss : Enemy
+{
+    private readonly int armor;
+    private readonly int maxHp;
+
+    public Boss(string name, int hp, int armor) : base(name, hp)
+    {
+        this.armor = armor;
+        maxHp = hp;
+    }
+    public override int Attack() => Hp * 2 < maxHp ? 20 : 10;
+    public override void TakeDamage(int n) => base.TakeDamage(Math.Max(1, n - armor));
+}
+--- hints
+呼叫父類別的建構子：public Boss(...) : base(name, hp)
+呼叫父類別的方法：base.TakeDamage(...)
+--- tests
+小怪 ;; js: await printed('var e = new Enemy("蟲", 10); e.TakeDamage(3); Console.Write($"{e.Name}{e.Hp} "); e.TakeDamage(99); Console.WriteLine($"{e.Hp} {e.IsDead} {e.Attack()}");') ==> ["蟲7 0 True 5"]
+魔王的護甲 ;; js: await printed('Enemy b = new Boss("王", 100, 5); b.TakeDamage(15); b.TakeDamage(2); Console.WriteLine($"{b.Hp} {b.Attack()}");') ==> ["89 10"]
+低血量變兇 ;; js: await printed('Enemy b = new Boss("王", 100, 0); b.TakeDamage(51); Console.WriteLine(b.Attack());') ==> ["20"]
+不能從外面改血量 ;; js: cc('void Hack() { var e = new Enemy("a", 1); e.Hp = 99; } Hack();') !== "ok"
+### 引擎室 | 現代 C#
+=== interfaces | 技能系統 | 介面蟲
+```run
+var skills = new List<ISkill> { new Fire(), new Heal() };
+foreach (var s in skills) Console.WriteLine($"{s.Name}：{s.Use(10)}");
+
+interface ISkill
+{
+    string Name { get; }
+    int Use(int power);
+}
+class Fire : ISkill
+{
+    public string Name => "火球";
+    public int Use(int power) => power * 2;
+}
+class Heal : ISkill
+{
+    public string Name => "治療";
+    public int Use(int power) => -power;
+}
+```
+
+介面名稱習慣用 `I` 開頭。只裝資料用 `record`，有內容比較，還能用 `with` 複製並改一點：
+
+`var b = a with { X = 5 };`
+--- task
+`record Stats(int Hp, int Atk);`。`interface IEffect { Stats Apply(Stats s); }`，實作 `Damage(int n)`（血減 n，不低於 0）、`Buff(int n)`（攻擊加 n）、`Combo(params IEffect[] effects)`（依序套用裡面每一個，自己也是一種效果）。
+--- start
+record Stats(int Hp, int Atk);
+--- sol
+record Stats(int Hp, int Atk);
+
+interface IEffect
+{
+    Stats Apply(Stats s);
+}
+class Damage : IEffect
+{
+    private readonly int n;
+    public Damage(int n) => this.n = n;
+    public Stats Apply(Stats s) => s with { Hp = Math.Max(0, s.Hp - n) };
+}
+class Buff : IEffect
+{
+    private readonly int n;
+    public Buff(int n) => this.n = n;
+    public Stats Apply(Stats s) => s with { Atk = s.Atk + n };
+}
+class Combo : IEffect
+{
+    private readonly IEffect[] effects;
+    public Combo(params IEffect[] effects) => this.effects = effects;
+    public Stats Apply(Stats s)
+    {
+        foreach (var e in effects) s = e.Apply(s);
+        return s;
+    }
+}
+--- hints
+s with { Hp = ... } 會產生新的 record，原本的不變。
+Combo 用迴圈：s = e.Apply(s);
+--- tests
+傷害 ;; js: await printed('var s = new Stats(10, 3); var t = new Damage(99).Apply(s); Console.WriteLine($"{t.Hp} {s.Hp}");') ==> ["0 10"]
+連招 ;; js: await printed('Console.WriteLine(new Combo(new Damage(3), new Buff(2)).Apply(new Stats(10, 3)) == new Stats(7, 5));') ==> ["True"]
+連招裡面還有連招 ;; js: await printed('var t = new Combo(new Combo(new Buff(1), new Buff(1)), new Buff(1)).Apply(new Stats(1, 0)); Console.WriteLine(t.Atk);') ==> ["3"]
+=== linq | 用一句話查資料 | 查詢蟲
+**LINQ** 讓你像查資料庫一樣查任何集合：
+
+```run
+var nums = new List<int> { 5, 2, 8, 1 };
+Console.WriteLine(string.Join(",", nums.Where(n => n > 1).OrderBy(n => n).Select(n => n * 10)));
+Console.WriteLine($"{nums.Sum()} {nums.Max()} {nums.Any(n => n > 7)} {nums.First()}");
+
+foreach (var g in nums.GroupBy(n => n % 2 == 0 ? "偶" : "奇"))
+    Console.WriteLine($"{g.Key}：{g.Count()}");
+```
+
+`Where` 篩選、`Select` 轉換、`OrderByDescending(...).ThenBy(...)` 排序、`Take(n)` 前幾個、`ToList()` 變回清單。
+--- task
+`record Player(string Name, string Team, int Score);`。寫 `List<string> Top(List<Player> ps, int n)`：分數高的前 n 名名稱，同分照名稱；`Dictionary<string, int> TeamScores(List<Player> ps)`：每隊總分；`string Mvp(List<Player> ps, string team)`：那隊最高分的名稱，沒有就 `"無"`。
+--- start
+record Player(string Name, string Team, int Score);
+--- sol
+record Player(string Name, string Team, int Score);
+
+List<string> Top(List<Player> ps, int n) =>
+    ps.OrderByDescending(p => p.Score).ThenBy(p => p.Name).Take(n).Select(p => p.Name).ToList();
+
+Dictionary<string, int> TeamScores(List<Player> ps) =>
+    ps.GroupBy(p => p.Team).ToDictionary(g => g.Key, g => g.Sum(p => p.Score));
+
+string Mvp(List<Player> ps, string team) =>
+    ps.Where(p => p.Team == team).OrderByDescending(p => p.Score).FirstOrDefault()?.Name ?? "無";
+--- hints
+GroupBy 之後用 ToDictionary(g => g.Key, g => ...)。
+FirstOrDefault() 沒有就是 null，接 ?.Name ?? "無"。
+--- setup
+var _ps = new List<Player> { new("Cat", "紅", 5), new("Amy", "藍", 9), new("Bob", "紅", 9), new("Dan", "藍", 1) };
+--- tests
+前三名 ;; js: await printed('Console.WriteLine(string.Join(",", Top(_ps, 3)));') ==> ["Amy,Bob,Cat"]
+隊伍總分 ;; js: await printed('var t = TeamScores(_ps); Console.WriteLine($"{t["紅"]} {t["藍"]}");') ==> ["14 10"]
+隊伍最高 ;; Mvp(_ps, "紅") + Mvp(_ps, "綠") ==> "Bob無"
+=== nullable | null 與例外 | 空指標魔王
+發明 null 的人說它是「十億美元的錯誤」。C# 用 `?` 標示可能是 null：
+
+```run
+string? nick = null;
+Console.WriteLine(nick?.Length ?? 0);     // ?. 是 null 就停、?? 給預設值
+nick ??= "無名";                           // 是 null 才給值
+Console.WriteLine(nick);
+
+int? age = null;                          // 數字也可以沒有
+Console.WriteLine(age.HasValue);
+
+try { int.Parse("abc"); }
+catch (FormatException) { Console.WriteLine("不是數字"); }
+finally { Console.WriteLine("收尾"); }
+```
+
+- `int.TryParse(文字, out int n)`：不丟錯的版本。
+- `using var file = ...`：離開範圍自動關閉。
+--- task
+寫 `int? ParseAge(string? text)`：null、不是數字、不在 0 到 150，都回傳 null。寫 `class SaveException : Exception`（收訊息）。寫 `string Load(Dictionary<string, string?> saves, string slot)`：沒有這格丟 `SaveException("沒有存檔")`；內容是 null 或空字串丟 `SaveException("存檔壞了")`；否則回傳內容。寫 `string LoadOrNew(...)`（參數一樣），出錯時回傳 `"新遊戲（原因）"`。
+--- start
+int? ParseAge(string? text)
+{
+    return int.Parse(text);
+}
+--- sol
+int? ParseAge(string? text)
+{
+    if (!int.TryParse(text, out int n)) return null;
+    return n is >= 0 and <= 150 ? n : null;
+}
+string Load(Dictionary<string, string?> saves, string slot)
+{
+    if (!saves.TryGetValue(slot, out string? data)) throw new SaveException("沒有存檔");
+    if (string.IsNullOrEmpty(data)) throw new SaveException("存檔壞了");
+    return data;
+}
+string LoadOrNew(Dictionary<string, string?> saves, string slot)
+{
+    try
+    {
+        return Load(saves, slot);
+    }
+    catch (SaveException e)
+    {
+        return $"新遊戲（{e.Message}）";
+    }
+}
+
+class SaveException : Exception
+{
+    public SaveException(string message) : base(message) { }
+}
+--- hints
+string.IsNullOrEmpty(data) 一次檢查 null 和空字串。
+int.TryParse 收到 null 會回傳 false，不會當掉。
+--- tests
+正常年齡 ;; js: await printed('Console.WriteLine(ParseAge("20") + 1);') ==> ["21"]
+不正常的 ;; js: await printed('Console.WriteLine($"{ParseAge(null) == null} {ParseAge("x") == null} {ParseAge("200") == null} {ParseAge("-1") == null}");') ==> ["True True True True"]
+讀檔 ;; js: await printed('var s = new Dictionary<string, string?> { ["A"] = "第三關", ["B"] = "" }; Console.WriteLine(LoadOrNew(s, "A")); Console.WriteLine(LoadOrNew(s, "B")); Console.WriteLine(LoadOrNew(s, "C"));') ==> ["第三關", "新遊戲（存檔壞了）", "新遊戲（沒有存檔）"]
+=== events | 通知大家 | 廣播蟲
+**委派（delegate）**是「可以放函式的變數」。`Func<int, int>` 有回傳值，`Action<string>` 沒有。**事件（event）**讓別人訂閱你發生的事，UI 和 Unity 到處都是：
+
+```run
+Func<int, int> twice = x => x * 2;
+Action<string> say = s => Console.WriteLine("說：" + s);
+say(twice(4).ToString());
+
+var b = new Button();
+b.Clicked += () => Console.WriteLine("被按了");
+b.Click();
+
+class Button
+{
+    public event Action? Clicked;
+    public void Click() => Clicked?.Invoke();     // 沒有人訂閱就是 null
+}
+```
+--- task
+寫 `class Health`：建構子收最大血量，`Current` 一開始是滿的；`event Action<int, int>? Changed`（舊值、新值）和 `event Action? Died`；`void Change(int delta)`：限制在 0 到最大值，**真的有變**才觸發 `Changed`；變成 0 時觸發 `Died`，死了以後再呼叫不會有任何事。
+--- start
+class Health
+{
+    public int Current { get; private set; }
+}
+--- sol
+class Health
+{
+    private readonly int max;
+    public int Current { get; private set; }
+    public event Action<int, int>? Changed;
+    public event Action? Died;
+
+    public Health(int max)
+    {
+        this.max = max;
+        Current = max;
+    }
+    public void Change(int delta)
+    {
+        if (Current == 0) return;
+        int old = Current;
+        Current = Math.Clamp(Current + delta, 0, max);
+        if (Current == old) return;
+        Changed?.Invoke(old, Current);
+        if (Current == 0) Died?.Invoke();
+    }
+}
+--- hints
+Math.Clamp(值, 最小, 最大) 可以限制範圍。
+先記住舊值，改完比較有沒有不一樣。
+--- tests
+通知變化 ;; js: await printed('var h = new Health(10); h.Changed += (a, b) => Console.Write($"{a}>{b} "); h.Change(-3); h.Change(99); Console.WriteLine(h.Current);') ==> ["10>7 7>10 10"]
+沒變就不通知 ;; js: await printed('var h = new Health(10); h.Changed += (a, b) => Console.Write("x"); h.Change(5); Console.WriteLine("安靜");') ==> ["安靜"]
+死亡只有一次 ;; js: await printed('var h = new Health(5); int n = 0; h.Died += () => n++; h.Change(-9); h.Change(-1); h.Change(3); Console.WriteLine($"{n} {h.Current}");') ==> ["1 0"]
+沒有人訂閱也不會當 ;; js: await printed('var h = new Health(5); h.Change(-5); Console.WriteLine("好");') ==> ["好"]
+### 上市 | 完成你的作品
+=== async | 一邊載入一邊玩 | 讀取蟲
+下載、讀檔很慢，用 `async / await` 就不會卡住畫面：
+
+```run
+async Task<string> LoadAsync(string name, int ms)
+{
+    await Task.Delay(ms);
+    return name + "好了";
+}
+Console.WriteLine(await LoadAsync("地圖", 10));
+
+var both = await Task.WhenAll(LoadAsync("音樂", 20), LoadAsync("圖片", 5));
+Console.WriteLine(string.Join("、", both));
+```
+
+- 方法標 `async`，回傳 `Task<T>`，名稱習慣加 `Async`。
+- 互不相關的工作用 `Task.WhenAll` 一起等。
+- **不要用 `.Result` 或 `.Wait()`**，在 UI 裡會整個卡死。
+--- task
+寫 `async Task<int> LoadLevelAsync(int id)`：等 `Task.Delay(5)`，id 小於 1 丟 `ArgumentException("沒有這一關")`，否則回傳 `id * 100`。寫 `async Task<int> TotalAsync(List<int> ids)`：同時載入全部（`Task.WhenAll`），回傳總和。寫 `async Task<string> SafeAsync(int id)`：成功 `"分數 N"`，失敗 `"失敗：沒有這一關"`。
+--- start
+async Task<int> LoadLevelAsync(int id)
+{
+    await Task.Delay(5);
+    return 0;
+}
+--- sol
+async Task<int> LoadLevelAsync(int id)
+{
+    await Task.Delay(5);
+    if (id < 1) throw new ArgumentException("沒有這一關");
+    return id * 100;
+}
+async Task<int> TotalAsync(List<int> ids)
+{
+    var scores = await Task.WhenAll(ids.Select(id => LoadLevelAsync(id)));
+    return scores.Sum();
+}
+async Task<string> SafeAsync(int id)
+{
+    try
+    {
+        return $"分數 {await LoadLevelAsync(id)}";
+    }
+    catch (ArgumentException e)
+    {
+        return $"失敗：{e.Message}";
+    }
+}
+Console.WriteLine(await SafeAsync(3));
+--- hints
+ids.Select(id => LoadLevelAsync(id)) 會得到一堆 Task，交給 Task.WhenAll。
+--- tests
+單一關卡 ;; js: await printed('Console.WriteLine(await LoadLevelAsync(3));') ==> ["300"]
+全部一起 ;; js: await printed('Console.WriteLine(await TotalAsync(new List<int> { 1, 2, 3 }));') ==> ["600"]
+成功與失敗 ;; js: await printed('Console.WriteLine(await SafeAsync(2)); Console.WriteLine(await SafeAsync(0));') ==> ["分數 200", "失敗：沒有這一關"]
+有用 WhenAll ;; js: /Task\.WhenAll/.test(SRC) && !/\.Result\b|\.Wait\(/.test(SRC)
+=== final | 回合制戰鬥引擎 | 最終大魔王
+做一個真的戰鬥引擎，學到的全部用上。這套結構搬到 Unity，就是一個遊戲的核心。
+--- task
+1. `abstract class Fighter`：建構子 `(string name, int hp, int atk)`；`Name`、`Hp`（外面唯讀）、`Atk`、`IsAlive`；`void Hit(int n)`，不低於 0；`abstract int Damage(int turn)`。
+2. `Warrior`：每回合傷害是 `Atk`，第 3、6、9… 回合兩倍。
+3. `Mage`：傷害是 `Atk + 回合數`，有 `Mana` 從 3 開始，每次攻擊用 1，沒有了傷害只有 1。
+4. `class Battle(Fighter a, Fighter b)`：`event Action<string>? Log`；`Fighter? Run(int maxTurns = 50)`：回合從 1 開始，a 先打 b，b 還活著才反擊。每次攻擊記錄 `T1 A→B 5`（回合、攻擊者→被打者、傷害）。有人倒下就回傳贏家，超過回合數回傳 null。
+--- start
+abstract class Fighter
+{
+}
+--- sol
+abstract class Fighter
+{
+    public string Name { get; }
+    public int Hp { get; private set; }
+    public int Atk { get; }
+    public bool IsAlive => Hp > 0;
+
+    protected Fighter(string name, int hp, int atk)
+    {
+        Name = name;
+        Hp = hp;
+        Atk = atk;
+    }
+    public void Hit(int n) => Hp = Math.Max(0, Hp - n);
+    public abstract int Damage(int turn);
+}
+class Warrior : Fighter
+{
+    public Warrior(string name, int hp, int atk) : base(name, hp, atk) { }
+    public override int Damage(int turn) => turn % 3 == 0 ? Atk * 2 : Atk;
+}
+class Mage : Fighter
+{
+    public int Mana { get; private set; } = 3;
+    public Mage(string name, int hp, int atk) : base(name, hp, atk) { }
+    public override int Damage(int turn)
+    {
+        if (Mana == 0) return 1;
+        Mana--;
+        return Atk + turn;
+    }
+}
+class Battle
+{
+    private readonly Fighter a, b;
+    public event Action<string>? Log;
+
+    public Battle(Fighter a, Fighter b)
+    {
+        this.a = a;
+        this.b = b;
+    }
+    private bool Attack(int turn, Fighter from, Fighter to)
+    {
+        int n = from.Damage(turn);
+        to.Hit(n);
+        Log?.Invoke($"T{turn} {from.Name}→{to.Name} {n}");
+        return !to.IsAlive;
+    }
+    public Fighter? Run(int maxTurns = 50)
+    {
+        for (int turn = 1; turn <= maxTurns; turn++)
+        {
+            if (Attack(turn, a, b)) return a;
+            if (Attack(turn, b, a)) return b;
+        }
+        return null;
+    }
+}
+--- hints
+把「攻擊一次」抽成方法 Attack(turn, from, to)，回傳對方是不是倒下了。
+Damage 是抽象的，Battle 不用知道對方是戰士還是法師。
+Mana 用屬性初始值：public int Mana { get; private set; } = 3;
+--- tests
+戰鬥紀錄 ;; js: await printed('var b = new Battle(new Warrior("W", 20, 5), new Mage("M", 12, 4)); b.Log += s => Console.WriteLine(s); Console.WriteLine(b.Run()?.Name);') ==> ["T1 W→M 5", "T1 M→W 5", "T2 W→M 5", "T2 M→W 6", "T3 W→M 10", "W"]
+法師沒魔力 ;; js: await printed('var m = new Mage("M", 1, 4); Console.WriteLine($"{m.Damage(1)} {m.Damage(1)} {m.Damage(1)} {m.Damage(1)} {m.Mana}");') ==> ["5 5 5 1 0"]
+打不完就沒有贏家 ;; js: await printed('var r = new Battle(new Warrior("A", 100, 1), new Warrior("B", 100, 1)).Run(5); Console.WriteLine(r == null);') ==> ["True"]
+可以加新職業 ;; js: await printed('var r = new Battle(new Dummy(), new Warrior("B", 5, 1)).Run(); Console.WriteLine(r.Name); class Dummy : Fighter { public Dummy() : base("D", 1, 0) { } public override int Damage(int turn) => 99; }') ==> ["D"]
+Fighter 是抽象的 ;; js: /abstract\s+class\s+Fighter/.test(SRC) && /abstract\s+int\s+Damage/.test(SRC)

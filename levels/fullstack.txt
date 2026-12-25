@@ -1,0 +1,774 @@
+### 第一條線 | 前端接後端
+=== hello | 一來一回 | 斷線蟲
+**全端**就是前端、後端、資料庫都會，並且接得起來。這個遊戲每關都有好幾個檔案：
+
+- `server.js`：後端，用 Express
+- `index.html`、`app.js`：前端
+
+前端用 `fetch("/api/...")` 呼叫自己的後端。兩邊溝通的約定（網址、欄位、狀態碼）叫 **API 合約**，動手前先講好，就能分工。
+前端用 `<script type="module">`，最外層就能直接寫 `await`。
+--- task
+後端 `GET /api/hello` 回傳 `{ message: "後端連上了" }`；前端載入後呼叫它，把訊息放進 `<h1>`。
+--- start
+//// server.js
+import express from "express";
+const app = express();
+
+//// index.html
+<h1>載入中…</h1>
+<script type="module" src="app.js"></script>
+
+//// app.js
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.get("/api/hello", (req, res) => res.json({ message: "後端連上了" }));
+
+//// index.html
+<h1>載入中…</h1>
+<script type="module" src="app.js"></script>
+
+//// app.js
+const res = await fetch("/api/hello");
+const { message } = await res.json();
+document.querySelector("h1").textContent = message;
+--- hints
+先做後端，確定網址和欄位名稱，再寫前端。
+--- tests
+後端回應正確 ;; (await call("GET", "/api/hello")).body ==> { message: "後端連上了" }
+畫面有更新 ;; (await wait(80), text("h1")) ==> "後端連上了"
+不是寫死的 ;; /後端連上了/.test(SRC.split("//// app.js")[1] ?? "") ==> false
+=== post | 送資料過去 | 啞巴郵差
+送資料要三樣東西：方法、標頭、把物件轉成文字的 body。
+
+```
+await fetch("/api/notes", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text }),
+});
+```
+
+少了 `Content-Type`，後端的 `express.json()` 就不會處理，`req.body` 會是空的。後端記得 `app.use(express.json())`。
+--- task
+做留言板。後端：`GET /api/notes` 回傳陣列，`POST /api/notes` 收 `{ text }`，去空白後是空的回 400 `{ error: "請輸入內容" }`，成功回 201 和新的那筆 `{ id, text }`。前端：載入時列出全部；送出表單後新增、清空、更新清單；後端回錯時把 `error` 放進 `#err`。
+--- start
+//// server.js
+import express from "express";
+const app = express();
+const notes = [{ id: 1, text: "第一則" }];
+
+//// index.html
+<form><input name="text" aria-label="留言"><button>送出</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+const notes = [{ id: 1, text: "第一則" }];
+
+app.get("/api/notes", (req, res) => res.json(notes));
+app.post("/api/notes", (req, res) => {
+  const text = (req.body.text ?? "").trim();
+  if (!text) return res.status(400).json({ error: "請輸入內容" });
+  const note = { id: notes.length + 1, text };
+  notes.push(note);
+  res.status(201).json(note);
+});
+
+//// index.html
+<form><input name="text" aria-label="留言"><button>送出</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+const err = document.querySelector("#err");
+
+async function load() {
+  const notes = await (await fetch("/api/notes")).json();
+  document.querySelector("ul").replaceChildren(...notes.map((n) => {
+    const li = document.createElement("li");
+    li.textContent = n.text;
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/notes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: form.elements.text.value }),
+  });
+  if (!res.ok) {
+    err.textContent = (await res.json()).error;
+    return;
+  }
+  err.textContent = "";
+  form.reset();
+  await load();
+});
+load();
+--- hints
+先用測試確定後端兩條路由都對，再寫前端。
+新增成功後再呼叫一次 load()，是最簡單又不會出錯的做法。
+--- tests
+列出現有的 ;; (await wait(80), $$("li").map(l => l.textContent)) ==> ["第一則"]
+新增 ;; (await type('[name="text"]', "第二則"), await submit("form"), await wait(120), [$$("li").map(l => l.textContent), $('[name="text"]').value]) ==> [["第一則", "第二則"], ""]
+真的存在後端 ;; (await call("GET", "/api/notes")).body.length ==> 2
+空白顯示錯誤 ;; (await type('[name="text"]', " "), await submit("form"), await wait(80), text("#err")) ==> "請輸入內容"
+後端自己也會擋 ;; (await call("POST", "/api/notes", { body: {} })).status ==> 400
+沒有重新載入 ;; RELOAD ==> 0
+=== db | 三層都通 | 記憶斷層魔王
+加上資料庫，一筆資料的旅程就完整了：
+
+**畫面 → fetch → 路由 → SQL → 資料庫**，再原路回來。
+
+```
+import Database from "better-sqlite3";
+const db = new Database("app.db");
+db.exec("CREATE TABLE IF NOT EXISTS ...");
+```
+
+SQLite 沒有布林，用 0 和 1，回給前端時用 `!!row.done` 轉一下。
+
+出錯時由後往前查：資料庫有沒有？後端回什麼？前端收到什麼？一次只查一段。
+--- task
+做待辦清單，資料存在 SQLite 表 `todos(id, title, done)`。後端：`GET /api/todos`（`done` 是布林）、`POST /api/todos`、`PATCH /api/todos/:id`（收 `{ done }`，沒有這筆回 404）。前端：每筆是 `<li>` 裡一個核取方塊加標題，勾選就更新；表單新增。
+--- start
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("app.db");
+
+//// index.html
+<form><input name="title" aria-label="待辦"><button>新增</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("app.db");
+db.exec("CREATE TABLE IF NOT EXISTS todos(id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
+
+const view = (row) => ({ ...row, done: !!row.done });
+const byId = db.prepare("SELECT * FROM todos WHERE id = ?");
+
+app.get("/api/todos", (req, res) => {
+  res.json(db.prepare("SELECT * FROM todos ORDER BY id").all().map(view));
+});
+app.post("/api/todos", (req, res) => {
+  const { lastInsertRowid } = db.prepare("INSERT INTO todos(title) VALUES (?)").run(req.body.title);
+  res.status(201).json(view(byId.get(lastInsertRowid)));
+});
+app.patch("/api/todos/:id", (req, res) => {
+  const { changes } = db.prepare("UPDATE todos SET done = ? WHERE id = ?").run(req.body.done ? 1 : 0, req.params.id);
+  if (!changes) return res.status(404).json({ error: "找不到" });
+  res.json(view(byId.get(req.params.id)));
+});
+
+//// index.html
+<form><input name="title" aria-label="待辦"><button>新增</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+
+async function api(method, path, body) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+async function load() {
+  const todos = await api("GET", "/todos");
+  document.querySelector("ul").replaceChildren(...todos.map((t) => {
+    const li = document.createElement("li");
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = t.done;
+    box.addEventListener("change", async () => {
+      await api("PATCH", `/todos/${t.id}`, { done: box.checked });
+      load();
+    });
+    label.append(box, ` ${t.title}`);
+    li.append(label);
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await api("POST", "/todos", { title: form.elements.title.value });
+  form.reset();
+  load();
+});
+load();
+--- hints
+run() 會回傳 { changes, lastInsertRowid }，changes 是 0 代表沒有這筆。
+前端寫一個 api(method, path, body) 小工具，就不用每次重複寫標頭。
+--- tests
+新增兩筆 ;; (await type('[name="title"]', "報名"), await submit("form"), await wait(120), await type('[name="title"]', "組隊"), await submit("form"), await wait(120), $$("li").map(l => l.textContent.trim())) ==> ["報名", "組隊"]
+勾選後存進資料庫 ;; (await click('li input[type="checkbox"]'), await wait(120), (await call("GET", "/api/todos")).body) ==> [{ id: 1, title: "報名", done: true }, { id: 2, title: "組隊", done: false }]
+畫面跟資料一致 ;; $$('li input[type="checkbox"]').map(c => c.checked) ==> [true, false]
+不存在的 ;; (await call("PATCH", "/api/todos/99", { body: { done: true } })).status ==> 404
+### 串接工程 | 真實產品的細節
+=== react | React 接後端 | 半套蟲
+大部分作品會用 React 做前端。把所有呼叫後端的程式放進 `api.js`，元件就只管畫面：
+
+```
+// api.js
+export async function api(path, options = {}) { ... }
+
+// App.jsx
+useEffect(() => { api("/posts").then(setPosts); }, []);
+```
+
+列表資料有好幾種狀態：載入中、失敗、空的、有東西，四種都要畫。
+--- task
+後端 `GET /api/events` 已經寫好（第一次呼叫會回 500）。完成 `api.js` 的 `getEvents()`（不 ok 就丟錯）和 `App.jsx`：載入中顯示「載入中…」；失敗顯示「載入失敗」和「重試」按鈕；空陣列顯示「目前沒有活動」；有資料就用 `<li>` 列出 `title`。
+--- start
+//// server.js
+import express from "express";
+const app = express();
+let calls = 0;
+app.get("/api/events", (req, res) => {
+  if (++calls === 1) return res.status(500).json({ error: "暖機中" });
+  if (calls === 3) return res.json([]);
+  res.json([{ id: 1, title: "黑客松" }, { id: 2, title: "讀書會" }]);
+});
+
+//// api.js
+export async function getEvents() {
+}
+
+//// App.jsx
+import { useState, useEffect } from "react";
+import { getEvents } from "./api.js";
+
+export default function App() {
+  return <button>重試</button>;
+}
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+let calls = 0;
+app.get("/api/events", (req, res) => {
+  if (++calls === 1) return res.status(500).json({ error: "暖機中" });
+  if (calls === 3) return res.json([]);
+  res.json([{ id: 1, title: "黑客松" }, { id: 2, title: "讀書會" }]);
+});
+
+//// api.js
+export async function getEvents() {
+  const res = await fetch("/api/events");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+//// App.jsx
+import { useState, useEffect } from "react";
+import { getEvents } from "./api.js";
+
+export default function App() {
+  const [state, setState] = useState({ status: "loading" });
+
+  async function load() {
+    setState({ status: "loading" });
+    try {
+      setState({ status: "ok", events: await getEvents() });
+    } catch {
+      setState({ status: "error" });
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  if (state.status === "loading") return <p>載入中…</p>;
+  if (state.status === "error") return <p>載入失敗 <button onClick={load}>重試</button></p>;
+  return (
+    <>
+      {state.events.length === 0 && <p>目前沒有活動</p>}
+      <ul>{state.events.map((e) => <li key={e.id}>{e.title}</li>)}</ul>
+      <button onClick={load}>重新整理</button>
+    </>
+  );
+}
+--- hints
+用一個 state 物件 { status, events }，就不會出現「又載入中又失敗」的矛盾。
+useEffect(() => { load(); }, []);
+有資料時也留一顆重新載入的按鈕，測試會用到「重」開頭的按鈕。
+--- tests
+第一次失敗 ;; (await wait(150), text("#root").includes("載入失敗")) ==> true
+重試成功 ;; (await click(btn("重")), await wait(150), $$("li").map(l => l.textContent)) ==> ["黑客松", "讀書會"]
+空的狀態 ;; (await click(btn("重")), await wait(150), text("#root").includes("目前沒有活動")) ==> true
+=== auth | 登入與權限 | 越權蟲
+兩個很像但不同的問題：
+
+- **你是誰？**（驗證，401）：沒登入或通行證無效
+- **你可以做這件事嗎？**（授權，403）：登入了，但這不是你的東西
+
+最常見的漏洞是只在前端把按鈕藏起來。任何人都能直接呼叫你的 API，所以**後端一定要檢查這筆資料是不是他的**。
+--- task
+後端已有登入。補上：`requireAuth` 從 `Authorization: Bearer` 讀通行證，設定 `req.user`，無效回 401；`POST /api/posts` 要登入，`author` **用登入的人**，不可以相信 body；`DELETE /api/posts/:id` 要登入，找不到 404、不是作者 403、成功 204。前端完成登入後存 `token`，只在**自己的**文章旁顯示「刪除」。
+--- start
+//// server.js
+import express from "express";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = "dev-secret";
+let posts = [{ id: 1, author: "阿貓", text: "喵" }, { id: 2, author: "小蛇", text: "嘶" }];
+app.post("/api/login", (req, res) => res.json({ token: jwt.sign({ name: req.body.name }, SECRET), name: req.body.name }));
+app.get("/api/posts", (req, res) => res.json(posts));
+
+//// index.html
+<form><input name="name" aria-label="名字"><button>登入</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+let me = null;
+let token = "";
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = "dev-secret";
+let posts = [{ id: 1, author: "阿貓", text: "喵" }, { id: 2, author: "小蛇", text: "嘶" }];
+app.post("/api/login", (req, res) => res.json({ token: jwt.sign({ name: req.body.name }, SECRET), name: req.body.name }));
+app.get("/api/posts", (req, res) => res.json(posts));
+
+function requireAuth(req, res, next) {
+  try {
+    req.user = jwt.verify((req.get("authorization") ?? "").replace("Bearer ", ""), SECRET);
+  } catch {
+    return res.status(401).json({ error: "請先登入" });
+  }
+  next();
+}
+app.post("/api/posts", requireAuth, (req, res) => {
+  const post = { id: Math.max(0, ...posts.map((p) => p.id)) + 1, author: req.user.name, text: req.body.text };
+  posts.push(post);
+  res.status(201).json(post);
+});
+app.delete("/api/posts/:id", requireAuth, (req, res) => {
+  const post = posts.find((p) => p.id === Number(req.params.id));
+  if (!post) return res.status(404).json({ error: "找不到" });
+  if (post.author !== req.user.name) return res.status(403).json({ error: "這不是你的文章" });
+  posts = posts.filter((p) => p !== post);
+  res.sendStatus(204);
+});
+
+//// index.html
+<form><input name="name" aria-label="名字"><button>登入</button></form>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+let me = null;
+let token = "";
+const form = document.querySelector("form");
+
+async function load() {
+  const posts = await (await fetch("/api/posts")).json();
+  document.querySelector("ul").replaceChildren(...posts.map((p) => {
+    const li = document.createElement("li");
+    li.textContent = `${p.author}：${p.text} `;
+    if (p.author === me) {
+      const btn = document.createElement("button");
+      btn.textContent = "刪除";
+      btn.addEventListener("click", async () => {
+        await fetch(`/api/posts/${p.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+        load();
+      });
+      li.append(btn);
+    }
+    return li;
+  }));
+}
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: form.elements.name.value }),
+  });
+  ({ token, name: me } = await res.json());
+  load();
+});
+load();
+--- hints
+後端三個檢查的順序：有沒有登入 → 有沒有這筆 → 是不是他的。
+form.elements.name 才是輸入框，form.name 是表單自己的名字。
+前端藏按鈕只是體貼，真正的保護在後端。
+--- tests
+沒登入不能刪 ;; (await call("DELETE", "/api/posts/1")).status ==> 401
+刪別人的 ;; await (async () => { const { token } = (await call("POST", "/api/login", { body: { name: "小蛇" } })).body; return (await call("DELETE", "/api/posts/1", { headers: { Authorization: "Bearer " + token } })).status; })() ==> 403
+作者不能冒充 ;; await (async () => { const { token } = (await call("POST", "/api/login", { body: { name: "小蛇" } })).body; return (await call("POST", "/api/posts", { headers: { Authorization: "Bearer " + token }, body: { text: "嗨", author: "老闆" } })).body.author; })() ==> "小蛇"
+沒登入看不到刪除鈕 ;; (await wait(80), $$("li button").length) ==> 0
+登入後只有自己的能刪 ;; (await type('[name="name"]', "阿貓"), await submit("form"), await wait(150), [$$("li button").length, text("li").includes("刪除")]) ==> [1, true]
+刪除成功 ;; (await click(btn("刪除")), await wait(150), (await call("GET", "/api/posts")).body.some(p => p.author === "阿貓")) ==> false
+=== optimistic | 先改畫面再說 | 遲鈍魔王
+按下愛心要等半秒才變紅，感覺很鈍。**樂觀更新**：先假設會成功，馬上改畫面；失敗了再改回來並告訴使用者。
+
+步驟：
+1. 記住舊的狀態
+2. 立刻改畫面
+3. 呼叫後端
+4. 失敗就還原，顯示訊息
+
+適合小動作（按讚、勾選），不適合付款這種不能猜的事。
+--- task
+後端已寫好：`POST /api/like` 收 `{ on }`，80 毫秒後回 `{ likes }`；第三次會失敗。完成 `App.jsx`：按鈕文字「♥ 數字」，`aria-pressed` 是有沒有按讚。按下馬上變化；成功後用後端回傳的 `likes`；失敗就還原，並在 `role="alert"` 顯示「沒有成功，請再試一次」。等待時不能重複按。
+--- start
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+let likes = 10, calls = 0;
+app.post("/api/like", async (req, res) => {
+  await new Promise((r) => setTimeout(r, 80));
+  if (++calls === 3) return res.status(503).json({ error: "忙線中" });
+  likes += req.body.on ? 1 : -1;
+  res.json({ likes });
+});
+
+//// App.jsx
+import { useState } from "react";
+
+export default function App() {
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(10);
+  return <button aria-pressed={liked}>♥ {likes}</button>;
+}
+--- sol
+//// server.js
+import express from "express";
+const app = express();
+app.use(express.json());
+let likes = 10, calls = 0;
+app.post("/api/like", async (req, res) => {
+  await new Promise((r) => setTimeout(r, 80));
+  if (++calls === 3) return res.status(503).json({ error: "忙線中" });
+  likes += req.body.on ? 1 : -1;
+  res.json({ likes });
+});
+
+//// App.jsx
+import { useState } from "react";
+
+export default function App() {
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function toggle() {
+    const before = { liked, likes };
+    const on = !liked;
+    setLiked(on);
+    setLikes(likes + (on ? 1 : -1));
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/like", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on }),
+      });
+      if (!res.ok) throw new Error();
+      setLikes((await res.json()).likes);
+    } catch {
+      setLiked(before.liked);
+      setLikes(before.likes);
+      setError("沒有成功，請再試一次");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button aria-pressed={liked} disabled={busy} onClick={toggle}>♥ {likes}</button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+--- hints
+先存 const before = { liked, likes }，失敗時還原。
+用 busy 停用按鈕，finally 裡恢復。
+--- tests
+馬上變化 ;; (await click("button"), [text("button"), attr("button", "aria-pressed"), $("button").disabled]) ==> ["♥ 11", "true", true]
+跟後端一致 ;; (await wait(200), [text("button"), $("button").disabled]) ==> ["♥ 11", false]
+取消 ;; (await click("button"), await wait(200), [text("button"), attr("button", "aria-pressed")]) ==> ["♥ 10", "false"]
+失敗會還原 ;; (await click("button"), text("button") === "♥ 11" && (await wait(200), [text("button"), attr("button", "aria-pressed"), text('[role="alert"]')])) ==> ["♥ 10", "false", "沒有成功，請再試一次"]
+再試就成功 ;; (await click("button"), await wait(200), [text("button"), $$('[role="alert"]').length]) ==> ["♥ 11", 0]
+### 出貨 | 做成一個產品
+=== ai | 接上 AI | 額度燒光蟲
+加 AI 功能時最重要的規矩：**金鑰只能放在後端**。放在前端程式裡，任何人打開開發者工具就能拿走。
+
+所以流程是：前端 → 你的後端（檢查、限制）→ AI 服務。
+
+後端要做的事：限制輸入長度、限制次數、把模型的回答整理成固定格式、出錯時給使用者看得懂的訊息。
+--- task
+`ai(prompt)`（已給）會回傳文字，需要 `process.env.AI_KEY`。`POST /api/summary` 收 `{ text }`：空的回 400「請貼上文章」；超過 200 字回 413「文章太長」；AI 出錯回 502「AI 暫時無法使用」；成功回 `{ points: [...] }`，把模型回的每行「- 重點」整理成陣列。錯誤都是 `{ error }`。前端：送出時按鈕顯示「整理中…」並停用，完成後恢復成「整理重點」；重點用 `<li>` 列出，錯誤放 `#err`。
+--- files
+@@ .env
+AI_KEY=sk-secret
+--- start
+//// server.js
+import express from "express";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+
+async function ai(prompt) {
+  if (!process.env.AI_KEY) throw new Error("沒有金鑰");
+  await new Promise((r) => setTimeout(r, 60));
+  if (prompt.includes("爆炸")) throw new Error("overloaded");
+  return "好的，重點如下：\n- 蛇會寫程式\n\n- 蛇贏了黑客松\n";
+}
+
+//// index.html
+<form><textarea name="text" aria-label="文章"></textarea><button>整理重點</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+--- sol
+//// server.js
+import express from "express";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+
+async function ai(prompt) {
+  if (!process.env.AI_KEY) throw new Error("沒有金鑰");
+  await new Promise((r) => setTimeout(r, 60));
+  if (prompt.includes("爆炸")) throw new Error("overloaded");
+  return "好的，重點如下：\n- 蛇會寫程式\n\n- 蛇贏了黑客松\n";
+}
+
+app.post("/api/summary", async (req, res) => {
+  const text = String(req.body?.text ?? "").trim();
+  if (!text) return res.status(400).json({ error: "請貼上文章" });
+  if (text.length > 200) return res.status(413).json({ error: "文章太長" });
+  try {
+    const reply = await ai(`用「- 」開頭條列這篇文章的重點：\n${text}`);
+    const points = reply.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim());
+    res.json({ points });
+  } catch (e) {
+    console.error(e.message);
+    res.status(502).json({ error: "AI 暫時無法使用" });
+  }
+});
+
+//// index.html
+<form><textarea name="text" aria-label="文章"></textarea><button>整理重點</button></form>
+<p id="err" role="alert"></p>
+<ul></ul>
+<script src="app.js" defer></script>
+
+//// app.js
+const form = document.querySelector("form");
+const button = form.querySelector("button");
+const err = document.querySelector("#err");
+const list = document.querySelector("ul");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  button.disabled = true;
+  button.textContent = "整理中…";
+  err.textContent = "";
+  list.replaceChildren();
+  try {
+    const res = await fetch("/api/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: form.elements.text.value }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    list.replaceChildren(...data.points.map((p) => {
+      const li = document.createElement("li");
+      li.textContent = p;
+      return li;
+    }));
+  } catch (e) {
+    err.textContent = e.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "整理重點";
+  }
+});
+--- hints
+整理文字：split("\n") → 留下 "- " 開頭的 → slice(2)。
+AI 的錯誤訊息只寫進後端紀錄，不要送給使用者。
+--- tests
+整理成功 ;; (await call("POST", "/api/summary", { body: { text: "一篇文章" } })).body ==> { points: ["蛇會寫程式", "蛇贏了黑客松"] }
+檢查輸入 ;; [(await call("POST", "/api/summary", { body: { text: " " } })).status, (await call("POST", "/api/summary", { body: { text: "a".repeat(201) } })).status] ==> [400, 413]
+AI 出錯 ;; await call("POST", "/api/summary", { body: { text: "爆炸" } }).then(r => [r.status, r.body]) ==> [502, { error: "AI 暫時無法使用" }]
+等待時 ;; (await type("textarea", "文章"), submit("form"), await wait(10), [btn("整理").textContent, $("button").disabled]) ==> ["整理中…", true]
+顯示重點 ;; (await wait(200), [$$("li").map(l => l.textContent), btn("整理").textContent]) ==> [["蛇會寫程式", "蛇贏了黑客松"], "整理重點"]
+顯示錯誤 ;; (await type("textarea", "爆炸"), await submit("form"), await wait(200), [text("#err"), $("button").disabled]) ==> ["AI 暫時無法使用", false]
+前端沒有金鑰 ;; /sk-|AI_KEY/.test(SRC.split("//// app.js")[1]) ==> false
+=== final | 黑客松點子牆 | 全端大魔王
+把整條線自己做一次。順序建議：
+
+1. 寫下 API 合約和資料表
+2. 後端做好、測試通過
+3. 前端先能列出，再能新增、投票
+4. 最後處理錯誤和空白狀態
+
+真的比賽時也照這個順序，中途時間到，你手上至少有會動的東西。
+--- task
+**後端**（SQLite）：
+`GET /api/ideas` 依票數多到少、同票 id 小的在前，回傳 `{ id, title, votes }`。
+`POST /api/ideas` 收 `{ title }`，去空白後 1 到 30 字，否則 400 `{ error: "標題要 1 到 30 字" }`；重複回 409 `{ error: "這個點子已經有了" }`；成功 201。
+`POST /api/ideas/:id/vote` 要標頭 `x-voter`；同一人對同一個點子只能投一次，重複回 409 `{ error: "你投過了" }`；沒有這個點子回 404；成功回新的 `{ id, title, votes }`。
+**前端** `App.jsx`：標籤「你的點子」的表單、清單（每項有標題、「N 票」、`aria-label` 為「投給 標題」的按鈕）、錯誤用 `role="alert"`、沒有點子時顯示「成為第一個」。投票者固定是 `"me"`。
+--- start
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("ideas.db");
+
+//// App.jsx
+import { useState, useEffect } from "react";
+
+export default function App() {
+  return <p>成為第一個</p>;
+}
+--- sol
+//// server.js
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database("ideas.db");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY, title TEXT NOT NULL UNIQUE);
+  CREATE TABLE IF NOT EXISTS votes(idea_id INTEGER NOT NULL REFERENCES ideas(id), voter TEXT NOT NULL, PRIMARY KEY (idea_id, voter));
+`);
+const LIST = "SELECT i.id, i.title, COUNT(v.voter) AS votes FROM ideas i LEFT JOIN votes v ON v.idea_id = i.id";
+const one = (id) => db.prepare(`${LIST} WHERE i.id = ? GROUP BY i.id`).get(id);
+
+app.get("/api/ideas", (req, res) => {
+  res.json(db.prepare(`${LIST} GROUP BY i.id ORDER BY votes DESC, i.id`).all());
+});
+app.post("/api/ideas", (req, res) => {
+  const title = String(req.body?.title ?? "").trim();
+  if (!title || title.length > 30) return res.status(400).json({ error: "標題要 1 到 30 字" });
+  if (db.prepare("SELECT 1 FROM ideas WHERE title = ?").get(title)) return res.status(409).json({ error: "這個點子已經有了" });
+  const { lastInsertRowid } = db.prepare("INSERT INTO ideas(title) VALUES (?)").run(title);
+  res.status(201).json(one(lastInsertRowid));
+});
+app.post("/api/ideas/:id/vote", (req, res) => {
+  const id = Number(req.params.id);
+  const voter = req.get("x-voter");
+  if (!voter) return res.status(401).json({ error: "不知道你是誰" });
+  if (!one(id)) return res.status(404).json({ error: "找不到這個點子" });
+  if (db.prepare("SELECT 1 FROM votes WHERE idea_id = ? AND voter = ?").get(id, voter)) return res.status(409).json({ error: "你投過了" });
+  db.prepare("INSERT INTO votes(idea_id, voter) VALUES (?, ?)").run(id, voter);
+  res.json(one(id));
+});
+
+//// App.jsx
+import { useState, useEffect } from "react";
+
+async function api(method, path, body) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", "x-voter": "me" },
+    body: body && JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+export default function App() {
+  const [ideas, setIdeas] = useState([]);
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+
+  const load = async () => setIdeas(await api("GET", "/ideas"));
+  const run = async (work) => {
+    setError("");
+    try {
+      await work();
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  useEffect(() => { run(async () => {}); }, []);
+
+  function submit(e) {
+    e.preventDefault();
+    run(async () => {
+      await api("POST", "/ideas", { title });
+      setTitle("");
+    });
+  }
+  return (
+    <main>
+      <form onSubmit={submit}>
+        <label>你的點子 <input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <button>送出</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {ideas.length === 0 && <p>成為第一個</p>}
+      <ul>
+        {ideas.map((i) => (
+          <li key={i.id}>
+            {i.title} {i.votes} 票
+            <button aria-label={`投給 ${i.title}`} onClick={() => run(() => api("POST", `/ideas/${i.id}/vote`))}>+1</button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+--- hints
+投票另外開一張表 votes(idea_id, voter)，兩個欄位一起當主鍵，就不可能重複投。
+票數用 LEFT JOIN 加 COUNT(v.voter) 算，沒人投的才會是 0。
+前端寫一個 run(work)：清掉錯誤 → 做事 → 重新載入 → 失敗就顯示，新增和投票都能共用。
+--- tests
+一開始是空的 ;; (await wait(100), text("#root").includes("成為第一個")) ==> true
+後端檢查標題 ;; [(await call("POST", "/api/ideas", { body: { title: " " } })).status, (await call("POST", "/api/ideas", { body: { title: "x".repeat(31) } })).status] ==> [400, 400]
+從畫面新增 ;; (await type("input", "AI 食譜"), await submit("form"), await wait(200), [$$("li").length, text("li").includes("0 票"), $("input").value]) ==> [1, true, ""]
+重複會提醒 ;; (await type("input", "AI 食譜"), await submit("form"), await wait(200), text('[role="alert"]')) ==> "這個點子已經有了"
+投票後往前排 ;; (await type("input", "蛇蛇交友"), await submit("form"), await wait(200), await click(btn("投給 蛇蛇交友")), await wait(200), [text("li").includes("蛇蛇交友"), text("li").includes("1 票")]) ==> [true, true]
+不能重複投 ;; (await click(btn("投給 蛇蛇交友")), await wait(200), [text('[role="alert"]'), text("li").includes("1 票")]) ==> ["你投過了", true]
+別人可以投 ;; (await call("POST", "/api/ideas/2/vote", { headers: { "x-voter": "amy" } })).body ==> { id: 2, title: "蛇蛇交友", votes: 2 }
+沒有的點子 ;; (await call("POST", "/api/ideas/99/vote", { headers: { "x-voter": "amy" } })).status ==> 404

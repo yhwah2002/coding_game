@@ -1,0 +1,480 @@
+### Query Harbor | Getting answers out of data
+=== select | Ask the database a question | Fog Bug
+A database is like a stack of tables. **SQL** is the language for asking it questions, and companies all over the world use it.
+
+```run
+SELECT name, city FROM users;
+```
+
+- After `SELECT`, list the **columns** you want. `*` means all of them.
+- After `FROM`, say **which table**.
+- `AS` gives a column a new name.
+--- task
+From `products`, select `name` and `price`, plus one more column: the price with 5% tax (`price * 1.05`), named `with_tax`.
+--- start
+SELECT * FROM products;
+--- sol
+SELECT name, price, price * 1.05 AS with_tax FROM products;
+--- hints
+Separate columns with commas, but put no comma after the last one.
+You can write the calculation directly: price * 1.05 AS with_tax
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+New column is called with_tax ;; COLS.includes('with_tax')
+=== where | Keep only what you want | Filter Bug
+`WHERE` is the filter:
+
+```run
+SELECT name, price FROM products
+WHERE price < 1000 AND category = 'gear';
+```
+
+- Text goes in **single quotes**. Equal is a single `=`, not equal is `<>`.
+- Combine with `AND`, `OR`, `NOT`, and add brackets when you mix them.
+- `BETWEEN 10 AND 20` (both ends included), `IN ('a', 'b')`, `LIKE 'Note%'` (`%` stands for any text).
+--- task
+Find the `name`, `city` and `age` of users who live in Taipei or Taichung and are under 30.
+--- start
+SELECT name, city, age FROM users;
+--- sol
+SELECT name, city, age FROM users WHERE city IN ('Taipei', 'Taichung') AND age < 30;
+--- hints
+city IN ('Taipei', 'Taichung') is clearer than writing OR twice.
+Then add AND age < 30.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== null | Nothing is not equal to nothing | Ghost Bug
+`NULL` means "unknown". Comparing it with anything is never true. Not even `NULL = NULL`.
+
+```run
+SELECT name FROM users WHERE city = NULL;      -- finds nothing
+SELECT name FROM users WHERE city IS NULL;     -- this is right
+SELECT name, COALESCE(city, 'unknown') AS city FROM users;
+```
+
+`COALESCE(a, b)` gives you the first value that is not NULL.
+--- task
+Find the `name` and `city` of everyone who does **not live in Taipei**, including people with no city. Show their city as `unknown`.
+--- start
+SELECT name, city FROM users WHERE city <> 'Taipei';
+--- sol
+SELECT name, COALESCE(city, 'unknown') AS city FROM users WHERE city <> 'Taipei' OR city IS NULL;
+--- hints
+city <> 'Taipei' misses the people whose city is NULL.
+Add OR city IS NULL to the condition, and use COALESCE for display.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== order | Line up | Queue Jumping Bug
+```run
+SELECT name, price FROM products
+ORDER BY price DESC, name
+LIMIT 3;
+```
+
+- `DESC` is high to low, `ASC` is low to high (the default).
+- You can sort by several columns. A later one only matters when the earlier ones are equal.
+- `LIMIT 3 OFFSET 6` skips 6 rows and takes 3. This is how **paging** works.
+- Without `ORDER BY`, the order is not guaranteed.
+--- task
+Sort the products by price from high to low, 2 per page, and select the `name` and `price` on **page 2**.
+--- start
+SELECT name, price FROM products;
+--- sol
+SELECT name, price FROM products ORDER BY price DESC LIMIT 2 OFFSET 2;
+--- hints
+Page 2 skips one page, which is 2 rows.
+ORDER BY price DESC LIMIT 2 OFFSET 2
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== group | Sort into piles, then count | Heap Boss
+Put things of the same kind in a pile, then calculate something for each pile:
+
+```run
+SELECT city, COUNT(*) AS n, AVG(age) AS avg_age
+FROM users
+GROUP BY city;
+```
+
+- The aggregate functions are `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`.
+- `WHERE` filters **before** grouping. `HAVING` filters **after** grouping.
+
+Order of execution: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.
+--- task
+For each `category`, find the number of products `n` and the average price `avg_price`. Show only categories with **more than 1 product**, sorted by average price from high to low.
+--- start
+SELECT category FROM products GROUP BY category;
+--- sol
+SELECT category, COUNT(*) AS n, AVG(price) AS avg_price FROM products GROUP BY category HAVING COUNT(*) > 1 ORDER BY avg_price DESC;
+--- hints
+The condition on the count comes after grouping, so use HAVING COUNT(*) > 1.
+ORDER BY can use the name you gave, avg_price.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+### Join Islands | Connecting several tables
+=== join | Making the match | Lonely Island Bug
+A good database does not store the same thing twice. Orders only keep a `user_id`. To see the name, **join** the two tables:
+
+```run
+SELECT orders.id, users.name, orders.qty
+FROM orders
+JOIN users ON users.id = orders.user_id;
+```
+
+Give long table names a short alias: `FROM orders o JOIN users u ON u.id = o.user_id`.
+--- task
+For each order, find the user's name, the product's name and the `subtotal` (price times quantity), sorted by order id. Name the columns `user`, `product`, `subtotal`.
+--- start
+SELECT o.id
+FROM orders o;
+--- sol
+SELECT u.name AS user, p.name AS product, p.price * o.qty AS subtotal FROM orders o JOIN users u ON u.id = o.user_id JOIN products p ON p.id = o.product_id ORDER BY o.id;
+--- hints
+You can JOIN twice: once with users, once with products.
+Both tables have a name column, so write u.name AS user.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== left | Leave no one out | Slip-Through Bug
+`JOIN` keeps only rows that match on both sides. To keep **everything** on the left, use `LEFT JOIN`. Where the right side has nothing, you get NULL:
+
+```run
+SELECT u.name, o.id AS order_id
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id;
+```
+
+To count "how many", use `COUNT(o.id)`, which ignores NULL. `COUNT(*)` would give 1.
+--- task
+Find the `name` and number of orders `orders` for **every** user. People who never bought anything show 0. Sort by orders from most to fewest, then by name.
+--- start
+SELECT u.name, COUNT(*) AS orders
+FROM users u
+JOIN orders o ON o.user_id = u.id
+GROUP BY u.id;
+--- sol
+SELECT u.name, COUNT(o.id) AS orders FROM users u LEFT JOIN orders o ON o.user_id = u.id GROUP BY u.id ORDER BY orders DESC, u.name;
+--- hints
+Change JOIN to LEFT JOIN.
+Change COUNT(*) to COUNT(o.id), so people with no orders get 0.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== subquery | A question inside a question | Nesting Doll Bug
+A query can sit inside another query:
+
+```run
+SELECT name, price FROM products
+WHERE price > (SELECT AVG(price) FROM products);
+```
+
+When it gets long, use `WITH` to name a step first. It is like writing the steps down, and much easier to read:
+
+```run
+WITH spent AS (
+  SELECT o.user_id, SUM(p.price * o.qty) AS total
+  FROM orders o JOIN products p ON p.id = o.product_id
+  GROUP BY o.user_id
+)
+SELECT * FROM spent;
+```
+--- task
+Find the `name` and `total` of users who spent **more than the average total** (the average only counts people who bought something). Use `WITH`.
+--- start
+WITH spent AS (
+  SELECT user_id, 0 AS total FROM orders GROUP BY user_id
+)
+SELECT * FROM spent;
+--- sol
+WITH spent AS (SELECT o.user_id, SUM(p.price * o.qty) AS total FROM orders o JOIN products p ON p.id = o.product_id GROUP BY o.user_id) SELECT u.name, s.total FROM spent s JOIN users u ON u.id = s.user_id WHERE s.total > (SELECT AVG(total) FROM spent);
+--- hints
+You can use spent twice: once as the table, once for the average.
+WHERE s.total > (SELECT AVG(total) FROM spent)
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+Uses WITH ;; /\bwith\b/i.test(SRC)
+=== case | Making decisions in a query | Chameleon Bug
+`CASE` is SQL's version of if:
+
+```run
+SELECT name,
+  CASE WHEN price >= 1000 THEN 'pricey' ELSE 'cheap' END AS level
+FROM products;
+```
+
+Together with `SUM` it turns rows into columns, which is great for reports:
+
+```run
+SELECT SUM(CASE WHEN category = 'gear' THEN 1 ELSE 0 END) AS gear_count
+FROM products;
+```
+--- task
+Group the orders by month (`substr(day, 1, 7)`). The columns are `month`, the number of small orders `small` (subtotal under 1000) and big orders `big` (subtotal 1000 or more). Sort by month.
+--- start
+SELECT substr(day, 1, 7) AS month
+FROM orders
+GROUP BY month;
+--- sol
+SELECT substr(o.day, 1, 7) AS month, SUM(CASE WHEN p.price * o.qty < 1000 THEN 1 ELSE 0 END) AS small, SUM(CASE WHEN p.price * o.qty >= 1000 THEN 1 ELSE 0 END) AS big FROM orders o JOIN products p ON p.id = o.product_id GROUP BY month ORDER BY month;
+--- hints
+The subtotal needs the product price, so JOIN products first.
+SUM(CASE WHEN condition THEN 1 ELSE 0 END) means "how many rows match the condition".
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+=== window | Ranking next to your neighbours | Ladder Boss
+A **window function** calculates over a group of rows without merging them:
+
+```run
+SELECT name, category, price,
+  RANK() OVER (PARTITION BY category ORDER BY price DESC) AS rk
+FROM products;
+```
+
+- `PARTITION BY`: each group is calculated separately.
+- `ROW_NUMBER()` numbers rows one by one. `RANK()` gives ties the same rank and then skips.
+- `SUM(x) OVER (ORDER BY day)` is a running total.
+- `LAG(x) OVER (ORDER BY day)` is the value from the previous row.
+
+A window function cannot go straight into `WHERE`. Wrap it in another query first.
+--- task
+Find the `category`, `name` and `price` of the **most expensive product in each category**, sorted by category. Use a window function.
+--- start
+SELECT category, name, price
+FROM products;
+--- sol
+SELECT category, name, price FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY category ORDER BY price DESC) AS rn FROM products) WHERE rn = 1 ORDER BY category;
+--- hints
+Work out the number rn in the inner query first.
+Then in the outer query, WHERE rn = 1.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT
+Uses a window function ;; /over\s*\(/i.test(SRC)
+### The Foundry | Designing and changing data
+=== write | Add, change, delete | Slippery Hand Bug
+```run
+INSERT INTO users(name, city, age) VALUES ('Dolphin', 'Hualien', 20);
+UPDATE users SET city = 'Tainan' WHERE id = 2;
+DELETE FROM users WHERE id = 5;
+SELECT * FROM users;
+```
+
+**An `UPDATE` or `DELETE` with no `WHERE` changes the whole table.** First `SELECT` with the same condition to see what would be affected, then do it.
+--- task
+Do three things: add a product `Headphones` (price 990, category gear); raise the price of everything in `stationery` by 10; delete orders from before `2026-01-04`.
+--- start
+-- three statements, each ending with a semicolon
+
+--- sol
+INSERT INTO products(name, price, category) VALUES ('Headphones', 990, 'gear');
+UPDATE products SET price = price + 10 WHERE category = 'stationery';
+DELETE FROM orders WHERE day < '2026-01-04';
+--- hints
+SET price = price + 10 can use the current value.
+When dates are stored like 2026-01-03, you can compare them with <.
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+Headphones were added ;; SELECT price, category FROM products WHERE name = 'Headphones'
+Only stationery went up ;; SELECT name, price FROM products ORDER BY id
+Old orders are gone ;; SELECT id FROM orders ORDER BY id
+=== schema | Designing a good table | Trash Bug
+Write the rules into the table itself, and bad data cannot get in:
+
+```run
+CREATE TABLE members(
+  id INTEGER PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
+  team_id INTEGER REFERENCES users(id)
+);
+```
+
+**One-to-many**: put the foreign key on the "many" side. **Many-to-many** (a student takes many courses, a course has many students): add a table in the middle with two foreign keys.
+--- task
+Design sign-ups for events:
+`events(id, title required, capacity must be greater than 0)`;
+`signups(id, event_id refers to events, email required)`, and **the same email cannot sign up twice for the same event**.
+--- start
+CREATE TABLE events(
+  id INTEGER PRIMARY KEY
+);
+--- sol
+CREATE TABLE events(
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  capacity INTEGER CHECK (capacity > 0)
+);
+CREATE TABLE signups(
+  id INTEGER PRIMARY KEY,
+  event_id INTEGER REFERENCES events(id),
+  email TEXT NOT NULL,
+  UNIQUE (event_id, email)
+);
+--- hints
+To make two columns unique together, add a last line: UNIQUE (event_id, email).
+Foreign key: event_id INTEGER REFERENCES events(id)
+--- setup
+SELECT 1;
+--- tests
+Can add an event ;; fails("INSERT INTO events(id, title, capacity) VALUES (1, 'Hackathon', 100)") ==> false
+Title is required ;; fails("INSERT INTO events(capacity) VALUES (5)")
+Capacity must be above 0 ;; fails("INSERT INTO events(title, capacity) VALUES ('x', 0)")
+Can sign up ;; fails("INSERT INTO signups(event_id, email) VALUES (1, 'a@b.c')") ==> false
+Cannot sign up twice ;; fails("INSERT INTO signups(event_id, email) VALUES (1, 'a@b.c')")
+Event must exist ;; fails("INSERT INTO signups(event_id, email) VALUES (99, 'z@b.c')")
+=== index | Making queries fly | Sloth Bug
+Without an **index** the database reads the table from start to end. With one, it is like the index at the back of a book: go straight to the page.
+
+```run
+EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = 'Taipei';
+```
+
+`SCAN` means the whole table was read. `SEARCH ... USING INDEX` means an index was used.
+
+- Columns often used in `WHERE`, `JOIN` and `ORDER BY` are good candidates.
+- Indexes slow down writing and take space, so do not index every column.
+- Using a function on the column (`WHERE lower(name) = ...`) usually means the index is not used.
+--- task
+People often look up `orders` by "a certain user, after a certain day". Create an index called `idx_orders_user_day` that this query can use, containing both columns.
+--- start
+-- CREATE INDEX name ON table(column, column);
+
+--- sol
+CREATE INDEX idx_orders_user_day ON orders(user_id, day);
+--- hints
+Order matters: put the column compared with "equals" first and the one compared by range second.
+CREATE INDEX idx_orders_user_day ON orders(user_id, day);
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The query uses your index ;; plan("SELECT * FROM orders WHERE user_id = 1 AND day > '2026-01-01'").includes('idx_orders_user_day')
+Both columns are used ;; /user_id=\? AND day>\?/.test(plan("SELECT * FROM orders WHERE user_id = 1 AND day > '2026-01-01'"))
+=== tx | All or nothing | Halfway Bug
+A transfer is two steps: take money from A, give money to B. What if the power goes out in between? Tie them together with a **transaction**:
+
+```run
+BEGIN;
+UPDATE products SET price = 1 WHERE id = 1;
+ROLLBACK;                 -- changed my mind, undo everything
+SELECT price FROM products WHERE id = 1;
+```
+
+Nothing is final until `COMMIT`.
+--- task
+In `accounts`, Slink (id 1) sends 300 to Coco (id 2). Also record it in `transfers(from_id, to_id, amount)`. Put all three actions in one transaction.
+--- start
+UPDATE accounts SET balance = balance - 300 WHERE id = 1;
+--- sol
+BEGIN;
+UPDATE accounts SET balance = balance - 300 WHERE id = 1;
+UPDATE accounts SET balance = balance + 300 WHERE id = 2;
+INSERT INTO transfers(from_id, to_id, amount) VALUES (1, 2, 300);
+COMMIT;
+--- hints
+Start with BEGIN; and end with COMMIT;
+--- setup
+CREATE TABLE accounts(id INTEGER PRIMARY KEY, name TEXT, balance INTEGER CHECK (balance >= 0)); INSERT INTO accounts VALUES(1,'Slink',1000),(2,'Coco',50); CREATE TABLE transfers(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, amount INTEGER);
+--- tests
+Balances are right ;; SELECT id, balance FROM accounts ORDER BY id
+It is recorded ;; SELECT from_id, to_id, amount FROM transfers
+Wrapped in a transaction ;; /begin[\s\S]*insert[\s\S]*commit/i.test(SRC)
+=== final | The boss wants a report | Report Boss
+The last level uses everything. How to break it down: decide **what one row stands for**, then which tables you need, and write the columns last.
+--- task
+The boss wants a **member report** with one row per user and these columns in order:
+`name`, `orders` (number of orders), `total` (total spent, 0 if none), `last_day` (last purchase date, `never` if none), `rk` (rank by total spent, highest is 1, using `RANK()`). Sort by rank, then by name.
+--- start
+SELECT u.name
+FROM users u;
+--- sol
+WITH s AS (SELECT u.name, COUNT(o.id) AS orders, COALESCE(SUM(p.price * o.qty), 0) AS total, COALESCE(MAX(o.day), 'never') AS last_day FROM users u LEFT JOIN orders o ON o.user_id = u.id LEFT JOIN products p ON p.id = o.product_id GROUP BY u.id) SELECT *, RANK() OVER (ORDER BY total DESC) AS rk FROM s ORDER BY rk, name;
+--- hints
+One row is one user, so start from users and use LEFT JOIN both times.
+Work out the first four columns in WITH, then add the rank outside.
+For people with no orders SUM is NULL, so use COALESCE(..., 0).
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'Slink','Taipei',22),(2,'Coco','Taichung',19),(3,'Bruno','Taipei',35),(4,'Fox','Kaohsiung',28),(5,'Penguin',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'Keyboard',1200,'gear'),(2,'Mouse',600,'gear'),(3,'Laptop',32000,'computer'),(4,'Sticker',30,'stationery'),(5,'Notebook',80,'stationery');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+The result is right ;; RESULT

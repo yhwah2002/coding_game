@@ -1,0 +1,594 @@
+### 會動的紙 | 語法基礎
+=== start | 按下開關 | 開機蟲
+JavaScript 是瀏覽器唯一聽得懂的程式語言，網頁會動都靠它。
+
+```run
+console.log("嗨");
+const name = "小蛇";   // 不會再換的，用 const
+let level = 1;         // 之後會變的，用 let
+level = level + 1;
+console.log(`${name} 升到 ${level} 級`);
+```
+
+用反引號 `` ` `` 包起來的字串叫**樣板字串**，`${}` 裡可以放變數和算式。舊程式會看到 `var`，現在不用了。
+--- task
+宣告 `hero` 是 `"小蛇"`、`hp` 是 100。把 `hp` 減掉 30，然後用樣板字串印出 `小蛇剩下 70 點`。
+--- start
+const hero = "小蛇";
+--- sol
+const hero = "小蛇";
+let hp = 100;
+hp -= 30;
+console.log(`${hero}剩下 ${hp} 點`);
+--- hints
+hp 會改變，所以要用 let。
+hp -= 30 等於 hp = hp - 30。
+--- tests
+hp 是 70 ;; hp ==> 70
+印出正確 ;; LINES[0] ==> "小蛇剩下 70 點"
+有用樣板字串 ;; /\$\{hp\}/.test(SRC)
+=== equal | 三個等號的秘密 | 變臉蟲
+JavaScript 會偷偷幫你轉型別，常常幫倒忙：
+
+```run
+console.log("5" + 1, "5" - 1);
+console.log(0 == "", 0 === "");
+console.log(Boolean(""), Boolean([]), Boolean("0"));
+```
+
+- 比較**一律用 `===` 和 `!==`**。
+- 會被當成 false 的只有：`false`、`0`、`""`、`null`、`undefined`、`NaN`。
+- `a ?? b`：a 是 null 或 undefined 才用 b。`a || b`：a 是 0 或 `""` 也會用 b。
+--- task
+寫 `showQty(qty)`：qty 是 `null` 或 `undefined` 時回傳 `"未設定"`；是 0 時回傳 `"售完"`；其他回傳 `"剩 N 件"`。
+--- start
+function showQty(qty) {
+  return qty || "未設定";
+}
+--- sol
+function showQty(qty) {
+  if (qty === 0) return "售完";
+  if (qty === null || qty === undefined) return "未設定";
+  return `剩 ${qty} 件`;
+}
+--- hints
+0 會被 || 當成沒有，所以要先用 qty === 0 檢查。
+--- tests
+有數字 ;; showQty(3) ==> "剩 3 件"
+零 ;; showQty(0) ==> "售完"
+null ;; showQty(null) ==> "未設定"
+沒給 ;; showQty() ==> "未設定"
+=== functions | 箭頭與小機器 | 弓箭蟲
+```run
+function add(a, b = 1) {
+  return a + b;
+}
+const double = (n) => n * 2;          // 只有一行可以省略 return
+const makeUser = (name) => ({ name }); // 回傳物件要多包一層小括號
+console.log(add(2), double(4), makeUser("Amy"));
+```
+
+函式可以當參數傳，也可以回傳函式。裡面的函式會**記得外面的變數**，這叫**閉包**：
+
+```run
+function counter() {
+  let n = 0;
+  return () => ++n;
+}
+const next = counter();
+console.log(next(), next());
+```
+--- task
+寫 `makeWallet(start)`，回傳一個物件，有三個函式：`add(n)`、`spend(n)`（錢不夠回傳 `false` 且不扣，夠就扣並回傳 `true`）、`total()`。外面不能直接改到餘額。
+--- start
+function makeWallet(start) {
+  return {};
+}
+--- sol
+function makeWallet(start) {
+  let money = start;
+  return {
+    add: (n) => { money += n; },
+    spend: (n) => {
+      if (n > money) return false;
+      money -= n;
+      return true;
+    },
+    total: () => money,
+  };
+}
+--- hints
+在 makeWallet 裡用 let money = start，三個函式都能用到它。
+回傳 { add: (n) => { ... }, spend: ..., total: () => money }
+--- tests
+開始的錢 ;; makeWallet(10).total() ==> 10
+加錢 ;; (() => { const w = makeWallet(10); w.add(5); return w.total(); })() ==> 15
+花得起 ;; (() => { const w = makeWallet(10); return [w.spend(4), w.total()]; })() ==> [true, 6]
+花不起 ;; (() => { const w = makeWallet(10); return [w.spend(40), w.total()]; })() ==> [false, 10]
+外面看不到餘額 ;; Object.values(makeWallet(7)).every(v => typeof v === "function")
+=== loops | 繞圈圈 | 旋轉魔王
+```run
+for (let i = 0; i < 3; i++) console.log(i);
+for (const ch of "abc") console.log(ch);         // 走過每個東西
+for (const key in { a: 1, b: 2 }) console.log(key); // 走過物件的鍵
+```
+
+陣列請用 `for...of`，不要用 `for...in`。
+--- task
+寫 `pyramid(n)`，回傳一個陣列，畫出 n 層金字塔。例如 `pyramid(3)` 是 `["  *", " ***", "*****"]`（右邊不補空白）。`"*".repeat(3)` 可以重複文字。
+--- start
+function pyramid(n) {
+  const rows = [];
+
+  return rows;
+}
+console.log(pyramid(4).join("\n"));
+--- sol
+function pyramid(n) {
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    rows.push(" ".repeat(n - 1 - i) + "*".repeat(i * 2 + 1));
+  }
+  return rows;
+}
+console.log(pyramid(4).join("\n"));
+--- hints
+第 i 層（從 0 開始）有 i * 2 + 1 顆星。
+左邊的空白是 n - 1 - i 個。
+--- tests
+三層 ;; pyramid(3) ==> ["  *", " ***", "*****"]
+一層 ;; pyramid(1) ==> ["*"]
+五層的最下面 ;; pyramid(5)[4] ==> "*********"
+### 資料叢林 | 陣列與物件
+=== arrays | 三劍客 | 毛線蟲
+處理陣列最常用的三個方法，都會給你**新的結果**，不改原本的：
+
+```run
+const nums = [1, 2, 3, 4];
+console.log(nums.map(n => n * 10));          // 每個都變一下
+console.log(nums.filter(n => n % 2 === 0));  // 留下符合的
+console.log(nums.reduce((sum, n) => sum + n, 0)); // 全部合成一個
+```
+
+還有 `find`（第一個符合的）、`some`（有沒有任何一個）、`every`（是不是全部）、`includes`。
+--- task
+`cart` 裡每項有 `name`、`price`、`qty`。寫 `total(cart)` 回傳總金額；寫 `expensive(cart, min)` 回傳單價大於等於 min 的商品**名稱**陣列。都不要用 for。
+--- start
+const total = (cart) => 0;
+const expensive = (cart, min) => [];
+--- sol
+const total = (cart) => cart.reduce((sum, p) => sum + p.price * p.qty, 0);
+const expensive = (cart, min) => cart.filter((p) => p.price >= min).map((p) => p.name);
+--- hints
+reduce 的最後要給起始值 0，空陣列才不會出錯。
+先 filter 再 map，可以直接用點接起來。
+--- tests
+總金額 ;; total([{ name: "茶", price: 30, qty: 2 }, { name: "蛋糕", price: 90, qty: 1 }]) ==> 150
+空車 ;; total([]) ==> 0
+貴的商品 ;; expensive([{ name: "茶", price: 30 }, { name: "蛋糕", price: 90 }], 50) ==> ["蛋糕"]
+沒有用 for ;; !/\bfor\b/.test(SRC)
+=== objects | 拆開與展開 | 拼圖蟲
+```run
+const user = { name: "Amy", city: "台北", tags: ["js"] };
+const { name, city: place, age = 18 } = user;   // 拆開，可改名、給預設
+console.log(name, place, age);
+
+const older = { ...user, age: 20 };              // 複製一份再蓋掉
+const [first, ...rest] = [1, 2, 3];
+console.log(older, first, rest);
+console.log(user.address?.zip);                  // 沒有就給 undefined，不會出錯
+```
+
+`...` 只複製**一層**，裡面的陣列和物件還是同一個。React 很依賴「不改原本、做一份新的」這個習慣。
+--- task
+寫 `updateUser(users, id, changes)`，回傳**新的陣列**：id 相符的那位合併 `changes`，其他不變。不可以改到原本的資料。
+--- start
+function updateUser(users, id, changes) {
+  const u = users.find((u) => u.id === id);
+  Object.assign(u, changes);
+  return users;
+}
+--- sol
+function updateUser(users, id, changes) {
+  return users.map((u) => (u.id === id ? { ...u, ...changes } : u));
+}
+--- hints
+用 map：符合的回傳新物件，不符合的回傳原本的。
+{ ...u, ...changes }，後面的會蓋掉前面的。
+--- tests
+有更新 ;; updateUser([{ id: 1, n: "a" }, { id: 2, n: "b" }], 2, { n: "z" }) ==> [{ id: 1, n: "a" }, { id: 2, n: "z" }]
+原本的沒變 ;; (() => { const a = [{ id: 1, n: "a" }]; updateUser(a, 1, { n: "z" }); return a[0].n; })() ==> "a"
+沒改到的維持同一個物件 ;; (() => { const a = [{ id: 1 }, { id: 2 }]; return updateUser(a, 1, {})[1] === a[1]; })() ==> true
+找不到也不出錯 ;; updateUser([{ id: 1 }], 9, { n: 1 }) ==> [{ id: 1 }]
+=== sort | 排序的陷阱 | 亂數蟲
+```run
+console.log([10, 9, 1].sort());                    // 變成文字來比！
+console.log([10, 9, 1].sort((a, b) => a - b));
+const names = ["bob", "Amy"];
+console.log([...names].sort((a, b) => a.localeCompare(b)));
+```
+
+- `sort()` 會**改到原本的陣列**，先用 `[...arr]` 複製。
+- 比較函式：回傳負數代表 a 在前面。
+
+`Object.entries(obj)` 把物件變成 `[[鍵, 值], ...]`，就能排序和篩選了。
+--- task
+寫 `topWords(text, n)`：數每個單字的次數（不分大小寫），回傳最多的 n 個，格式 `[["go", 3], ["js", 2]]`。次數多的在前，一樣多就照字母順序。
+--- start
+function topWords(text, n) {
+  const counts = {};
+
+  return [];
+}
+--- sol
+function topWords(text, n) {
+  const counts = {};
+  for (const w of text.toLowerCase().split(/\s+/).filter(Boolean)) {
+    counts[w] = (counts[w] ?? 0) + 1;
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, n);
+}
+--- hints
+counts[w] = (counts[w] ?? 0) + 1
+比較函式：b[1] - a[1] || a[0].localeCompare(b[0])，前面是 0 才會比後面。
+--- tests
+數次數 ;; topWords("go js Go rust go js", 2) ==> [["go", 3], ["js", 2]]
+平手看字母 ;; topWords("b a", 2) ==> [["a", 1], ["b", 1]]
+空字串 ;; topWords("", 3) ==> []
+=== classes | 類別與集合 | 收藏魔王
+```run
+class Timer {
+  #ms = 0;                     // # 開頭是私有的，外面碰不到
+  constructor(name) { this.name = name; }
+  add(ms) { this.#ms += ms; return this; }
+  get seconds() { return this.#ms / 1000; }
+}
+console.log(new Timer("a").add(500).add(1000).seconds);
+
+const seen = new Set([1, 1, 2]);          // 不重複
+const map = new Map([["a", 1]]);          // 鍵可以是任何東西，也記得順序
+console.log(seen.size, map.get("a"), [...seen]);
+```
+--- task
+做 `LRU` 快取：`new LRU(size)`。`get(key)` 拿值（沒有就 `undefined`），`set(key, value)` 存值。超過 size 時，丟掉**最久沒被用到**的那個；get 和 set 都算「用到」。提示：`Map` 會記得放進去的順序。
+--- start
+class LRU {
+  constructor(size) {
+    this.size = size;
+    this.map = new Map();
+  }
+}
+--- sol
+class LRU {
+  constructor(size) {
+    this.size = size;
+    this.map = new Map();
+  }
+  get(key) {
+    if (!this.map.has(key)) return undefined;
+    const value = this.map.get(key);
+    this.map.delete(key);
+    this.map.set(key, value);
+    return value;
+  }
+  set(key, value) {
+    this.map.delete(key);
+    this.map.set(key, value);
+    if (this.map.size > this.size) this.map.delete(this.map.keys().next().value);
+  }
+}
+--- hints
+「剛用過」就先 delete 再 set，它會跑到最後面。
+最舊的在最前面：this.map.keys().next().value
+--- tests
+存取 ;; (() => { const c = new LRU(2); c.set("a", 1); return [c.get("a"), c.get("z")]; })() ==> [1, undefined]
+丟掉最舊的 ;; (() => { const c = new LRU(2); c.set("a", 1); c.set("b", 2); c.set("c", 3); return [c.get("a"), c.get("b"), c.get("c")]; })() ==> [undefined, 2, 3]
+get 也算用過 ;; (() => { const c = new LRU(2); c.set("a", 1); c.set("b", 2); c.get("a"); c.set("c", 3); return [c.get("a"), c.get("b")]; })() ==> [1, undefined]
+重設同一個鍵 ;; (() => { const c = new LRU(2); c.set("a", 1); c.set("a", 5); c.set("b", 2); return c.get("a"); })() ==> 5
+### 時間迷宮 | 非同步
+=== promise | 等一下再給你 | 拖延蟲
+有些事要等：讀網路、計時、讀檔案。JavaScript 不會停在那裡，而是給你一張**號碼牌（Promise）**，用 `await` 等它。
+
+```run
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function cook() {
+  console.log("開始煮");
+  await wait(100);
+  console.log("好了");
+}
+cook();
+console.log("這行比「好了」先印出來");
+```
+
+- `await` 只能放在 `async` 函式裡（或模組最外層）。
+- `async` 函式一定回傳 Promise。忘記 `await` 就會拿到 `Promise { … }` 而不是值。
+--- task
+寫 `delay(ms, value)`：回傳一個 ms 毫秒後給出 value 的 Promise。再寫 async 函式 `relay()`：依序等 `delay(20, "一")`、`delay(10, "二")`，回傳 `["一", "二"]`。
+--- start
+const delay = (ms, value) => value;
+
+async function relay() {
+  return [];
+}
+--- sol
+const delay = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+
+async function relay() {
+  const a = await delay(20, "一");
+  const b = await delay(10, "二");
+  return [a, b];
+}
+--- hints
+new Promise((resolve) => setTimeout(() => resolve(value), ms))
+每個都用 await 等完再繼續。
+--- tests
+回傳 Promise ;; delay(1, 5) instanceof Promise
+拿到值 ;; await delay(5, "ok") ==> "ok"
+依序等 ;; await relay() ==> ["一", "二"]
+=== fetch | 向世界要資料 | 斷線蟲
+```run
+const res = await fetch("https://api.dojo.test/weather?city=台北");
+console.log(res.status, res.ok);
+const data = await res.json();
+console.log(data);
+```
+
+**`fetch` 遇到 404 或 500 不會丟錯**，要自己檢查 `res.ok`。只有網路斷掉才會丟錯。
+
+> 這裡連的是遊戲內建的練習伺服器。
+--- task
+寫 async 函式 `getUser(id)`，網址是 `https://api.dojo.test/users/編號`。成功回傳使用者的 `name`；404 回傳 `null`；其他失敗丟出 `new Error("HTTP 狀態碼")`。
+--- start
+async function getUser(id) {
+  const res = await fetch(`https://api.dojo.test/users/${id}`);
+  const user = await res.json();
+  return user.name;
+}
+--- sol
+async function getUser(id) {
+  const res = await fetch(`https://api.dojo.test/users/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const user = await res.json();
+  return user.name;
+}
+--- hints
+先看狀態碼，再讀內容。
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+--- tests
+找得到 ;; await getUser(1) ==> "小蛇"
+404 ;; await getUser(99) ==> null
+有檢查 res.ok ;; /\.ok\b/.test(SRC)
+=== parallel | 一起出發 | 單行道蟲
+一個一個 `await` 很慢。互不相關的，就一起出發：
+
+```run
+const [a, b] = await Promise.all([
+  fetch("https://api.dojo.test/users/1").then(r => r.json()),
+  fetch("https://api.dojo.test/users/2").then(r => r.json()),
+]);
+console.log(a.name, b.name);
+```
+
+- `Promise.all`：有一個失敗就全部失敗。
+- `Promise.allSettled`：等全部有結果，每個給你 `{status, value 或 reason}`。
+- `try { ... } catch (e) { ... } finally { ... }` 可以接住 await 的錯誤。
+--- task
+寫 `loadAll(tasks)`：`tasks` 是一串會回傳 Promise 的函式。**同時**執行全部，回傳 `{ ok: [成功的值], failed: 失敗的數量 }`。
+--- start
+async function loadAll(tasks) {
+  const ok = [];
+  for (const t of tasks) ok.push(await t());
+  return { ok, failed: 0 };
+}
+--- sol
+async function loadAll(tasks) {
+  const results = await Promise.allSettled(tasks.map((t) => t()));
+  const ok = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  return { ok, failed: results.length - ok.length };
+}
+--- hints
+tasks.map((t) => t()) 會讓全部一起開始。
+成功的 status 是 "fulfilled"，值在 value。
+--- tests
+混合結果 ;; await loadAll([async () => 1, async () => { throw new Error("x"); }, async () => 3]) ==> { ok: [1, 3], failed: 1 }
+真的同時跑 ;; await (async () => { let now = 0, peak = 0; const t = async () => { peak = Math.max(peak, ++now); await wait(10); now--; }; await loadAll([t, t, t]); return peak; })() ==> 3
+沒有工作 ;; await loadAll([]) ==> { ok: [], failed: 0 }
+=== debounce | 別一直按 | 連點魔王
+使用者每打一個字就查一次，伺服器會哭。**防抖（debounce）**：停下來一段時間才真的執行，中間又有新的就重新計時。
+
+```run
+let t = setTimeout(() => console.log("不會印出來"), 50);
+clearTimeout(t);
+setTimeout(() => console.log("這個會"), 50);
+```
+
+面試和實務都常出現，核心就是 `setTimeout`、`clearTimeout` 加上閉包。
+--- task
+寫 `debounce(fn, ms)`：回傳新函式，連續呼叫時只在最後一次的 ms 毫秒後執行一次，用最後一次的參數。再寫 `once(fn)`：只會真的執行第一次，之後都回傳第一次的結果。
+--- start
+function debounce(fn, ms) {
+  return fn;
+}
+function once(fn) {
+  return fn;
+}
+--- sol
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+function once(fn) {
+  let done = false, result;
+  return (...args) => {
+    if (!done) {
+      done = true;
+      result = fn(...args);
+    }
+    return result;
+  };
+}
+--- hints
+timer 要宣告在回傳的函式外面，才記得住上一次的計時器。
+(...args) 收下所有參數，fn(...args) 再交出去。
+--- tests
+只執行最後一次 ;; await (async () => { const got = []; const f = debounce((x) => got.push(x), 15); f(1); f(2); f(3); await wait(50); return got; })() ==> [3]
+隔開就各自執行 ;; await (async () => { const got = []; const f = debounce((x) => got.push(x), 5); f(1); await wait(30); f(2); await wait(30); return got; })() ==> [1, 2]
+once 只做一次 ;; (() => { let n = 0; const f = once((x) => { n++; return x; }); return [f(7), f(8), n]; })() ==> [7, 7, 1]
+### 工匠街 | 模組、錯誤、整合
+=== modules | 拆成好幾個檔案 | 毛球蟲
+程式變長就拆檔案。`export` 交出去，`import` 拿進來：
+
+```
+// math.js
+export const PI = 3.14;
+export function area(r) { return PI * r * r; }
+export default function hello() { return "hi"; }
+
+// main.js
+import hello, { area, PI } from "./math.js";
+```
+
+- 自己的檔案要寫 `./` 開頭；套件直接寫名字，例如 `import express from "express"`。
+- 沒有 export 的東西，外面看不到。
+--- task
+完成兩個檔案。`cart.js` 要 export 函式 `add(cart, item)`（回傳加了 item 的**新**陣列）和 `count(cart)`（回傳數量）。`main.js` 匯入它們，並印出加了兩樣東西後的數量。
+--- start
+//// cart.js
+function add(cart, item) {
+}
+
+//// main.js
+let cart = [];
+--- sol
+//// cart.js
+export function add(cart, item) {
+  return [...cart, item];
+}
+export const count = (cart) => cart.length;
+
+//// main.js
+import { add, count } from "./cart.js";
+let cart = [];
+cart = add(cart, "茶");
+cart = add(cart, "蛋糕");
+console.log(count(cart));
+--- hints
+export 直接寫在 function 前面。
+import { add, count } from "./cart.js";
+--- tests
+印出 2 ;; LINES.at(-1) ==> "2"
+add 給新的陣列 ;; (() => { const a = []; const b = add(a, 1); return [a.length, b.length]; })() ==> [0, 1]
+有用 import ;; /import\s*\{/.test(SRC)
+=== errors | 把錯誤說清楚 | 沉默蟲
+```run
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+try {
+  throw new ApiError(404, "找不到");
+} catch (e) {
+  if (e instanceof ApiError) console.log(e.name, e.status, e.message);
+  else throw e;            // 不認識的錯，繼續往外丟
+}
+```
+
+`JSON.parse` 遇到壞掉的內容會丟 `SyntaxError`。
+--- task
+寫 `class ConfigError extends Error`（`name` 是 `"ConfigError"`）。寫 `loadConfig(text)`：不是合法 JSON，丟 `ConfigError("格式錯誤")`；沒有 `port` 或 `port` 不是數字，丟 `ConfigError("缺少 port")`；成功回傳物件，`host` 沒給就補上 `"localhost"`。
+--- start
+function loadConfig(text) {
+  return JSON.parse(text);
+}
+--- sol
+class ConfigError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
+function loadConfig(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ConfigError("格式錯誤");
+  }
+  if (typeof data.port !== "number") throw new ConfigError("缺少 port");
+  return { host: "localhost", ...data };
+}
+--- hints
+let data 要宣告在 try 外面，後面才用得到。
+{ host: "localhost", ...data }：data 有 host 就會蓋掉預設值。
+--- tests
+補預設值 ;; loadConfig('{"port": 80}') ==> { host: "localhost", port: 80 }
+保留原本的 host ;; loadConfig('{"port": 80, "host": "a.io"}').host ==> "a.io"
+壞掉的 JSON ;; [await throws(() => loadConfig("{")), await message(() => loadConfig("{"))] ==> ["ConfigError", "格式錯誤"]
+缺少 port ;; await message(() => loadConfig("{}")) ==> "缺少 port"
+=== final | 打造一個小商店 | 商店魔王
+React、Redux、Vue 的核心想法都一樣：**狀態放在一個地方，改了就通知大家**。最後一關，用你學到的東西自己做一個。
+--- task
+寫 `createStore(reducer, initial)`，回傳：
+`getState()` 拿目前狀態；
+`dispatch(action)` 用 `reducer(state, action)` 算出新狀態，狀態真的有變才通知；
+`subscribe(fn)` 登記通知，回傳取消登記的函式。
+再寫 `cart` 這個 reducer，狀態是 `{ items: [] }`：`{type: "add", name}` 加一件（同名就 `qty` 加一）、`{type: "remove", name}` 移除、其他 type 回傳原本的狀態。不可以改到舊狀態。
+--- start
+function createStore(reducer, initial) {
+}
+
+function cart(state, action) {
+  return state;
+}
+--- sol
+function createStore(reducer, initial) {
+  let state = initial;
+  const listeners = new Set();
+  return {
+    getState: () => state,
+    dispatch(action) {
+      const next = reducer(state, action);
+      if (next === state) return;
+      state = next;
+      listeners.forEach((fn) => fn(state));
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+function cart(state, action) {
+  const { items } = state;
+  switch (action.type) {
+    case "add":
+      return items.some((i) => i.name === action.name)
+        ? { items: items.map((i) => (i.name === action.name ? { ...i, qty: i.qty + 1 } : i)) }
+        : { items: [...items, { name: action.name, qty: 1 }] };
+    case "remove":
+      return { items: items.filter((i) => i.name !== action.name) };
+    default:
+      return state;
+  }
+}
+--- hints
+用 Set 存登記的函式，subscribe 回傳 () => listeners.delete(fn)。
+reducer 回傳同一個物件代表沒變：if (next === state) return;
+加同名商品用 map 做新陣列，不要直接 i.qty++。
+--- tests
+加入與累加 ;; (() => { const s = createStore(cart, { items: [] }); s.dispatch({ type: "add", name: "茶" }); s.dispatch({ type: "add", name: "茶" }); s.dispatch({ type: "add", name: "糖" }); return s.getState().items; })() ==> [{ name: "茶", qty: 2 }, { name: "糖", qty: 1 }]
+移除 ;; cart({ items: [{ name: "a", qty: 1 }, { name: "b", qty: 1 }] }, { type: "remove", name: "a" }) ==> { items: [{ name: "b", qty: 1 }] }
+會通知、可取消 ;; (() => { const s = createStore(cart, { items: [] }); let n = 0; const off = s.subscribe(() => n++); s.dispatch({ type: "add", name: "a" }); off(); s.dispatch({ type: "add", name: "b" }); return n; })() ==> 1
+沒變就不通知 ;; (() => { const s = createStore(cart, { items: [] }); let n = 0; s.subscribe(() => n++); s.dispatch({ type: "??" }); return n; })() ==> 0
+沒改到舊狀態 ;; (() => { const old = { items: [{ name: "a", qty: 1 }] }; cart(old, { type: "add", name: "a" }); return old.items[0].qty; })() ==> 1

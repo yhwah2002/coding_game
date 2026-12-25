@@ -1,0 +1,748 @@
+### 廚房 | 伺服器在做什麼
+=== http | 點餐與出菜 | 沉默蟲
+前端像餐廳外場，**後端**是廚房：收到請求、準備資料、送出回應。
+
+每個請求有**方法**和**路徑**：`GET /menu` 拿資料、`POST /orders` 建立、`PATCH /orders/3` 修改、`DELETE /orders/3` 刪除。
+
+```run
+import express from "express";
+const app = express();
+
+app.get("/hello", (req, res) => {
+  res.json({ msg: "嗨" });
+});
+
+const r = await fetch("http://localhost:3000/hello");
+console.log(r.status, await r.json());
+```
+
+最後兩行是遊戲幫你準備的測試方式。真的專案會寫 `app.listen(3000)`，再用瀏覽器打開。
+--- task
+做兩個路由：`GET /health` 回傳 `{ ok: true }`；`GET /menu` 回傳陣列 `["茶", "咖啡"]`。
+--- start
+import express from "express";
+const app = express();
+--- sol
+import express from "express";
+const app = express();
+
+app.get("/health", (req, res) => res.json({ ok: true }));
+app.get("/menu", (req, res) => res.json(["茶", "咖啡"]));
+app.listen(3000);
+--- hints
+app.get("/路徑", (req, res) => res.json(資料))
+--- tests
+健康檢查 ;; (await call("GET", "/health")).body ==> { ok: true }
+菜單 ;; (await call("GET", "/menu")).body ==> ["茶", "咖啡"]
+其他路徑是 404 ;; (await call("GET", "/nope")).status ==> 404
+=== params | 請求帶了什麼 | 糊塗蟲
+資料會從三個地方來，**全部都是文字**（除了 JSON 的 body）：
+
+```run
+import express from "express";
+const app = express();
+app.get("/users/:id", (req, res) => {
+  res.json({ id: req.params.id, sort: req.query.sort ?? "new" });
+});
+console.log(await (await fetch("http://localhost:3000/users/7?sort=old")).json());
+```
+
+- `req.params`：路徑裡的 `:id`
+- `req.query`：問號後面的
+- `req.body`：請求內容（下一關）
+--- task
+`products` 有 5 樣商品。`GET /products/:id` 回傳那一樣，沒有就 404 和 `{ error: "找不到商品" }`；`GET /products` 支援 `?max=價格上限` 和 `?page=頁數`，每頁 2 筆，回傳 `{ total: 符合的總數, items: 這一頁 }`。
+--- start
+import express from "express";
+const app = express();
+const products = [
+  { id: 1, name: "鍵盤", price: 1200 }, { id: 2, name: "滑鼠", price: 600 }, { id: 3, name: "筆電", price: 32000 },
+  { id: 4, name: "貼紙", price: 30 }, { id: 5, name: "筆記本", price: 80 },
+];
+--- sol
+import express from "express";
+const app = express();
+const products = [
+  { id: 1, name: "鍵盤", price: 1200 }, { id: 2, name: "滑鼠", price: 600 }, { id: 3, name: "筆電", price: 32000 },
+  { id: 4, name: "貼紙", price: 30 }, { id: 5, name: "筆記本", price: 80 },
+];
+
+app.get("/products/:id", (req, res) => {
+  const p = products.find((p) => p.id === Number(req.params.id));
+  if (!p) return res.status(404).json({ error: "找不到商品" });
+  res.json(p);
+});
+
+app.get("/products", (req, res) => {
+  const max = Number(req.query.max ?? Infinity);
+  const page = Number(req.query.page ?? 1);
+  const list = products.filter((p) => p.price <= max);
+  res.json({ total: list.length, items: list.slice((page - 1) * 2, page * 2) });
+});
+--- hints
+req.params.id 是文字 "1"，要用 Number() 轉成數字再比。
+第 page 頁：slice((page - 1) * 2, page * 2)
+送出 404 之後要 return，不然會繼續往下跑。
+--- tests
+拿一樣 ;; (await call("GET", "/products/2")).body.name ==> "滑鼠"
+找不到 ;; await call("GET", "/products/99").then(r => [r.status, r.body]) ==> [404, { error: "找不到商品" }]
+第一頁 ;; (await call("GET", "/products")).body ==> { total: 5, items: [{ id: 1, name: "鍵盤", price: 1200 }, { id: 2, name: "滑鼠", price: 600 }] }
+價格上限加第二頁 ;; (await call("GET", "/products?max=1000&page=2")).body ==> { total: 3, items: [{ id: 5, name: "筆記本", price: 80 }] }
+=== crud | 新增、修改、刪除 | 四腳蟲
+要讀請求裡的 JSON，先加上 `app.use(express.json())`。
+
+| 動作 | 方法 | 成功的狀態碼 |
+|---|---|---|
+| 列出、查詢 | GET | 200 |
+| 新增 | POST | 201 |
+| 改一部分 | PATCH | 200 |
+| 刪除 | DELETE | 204，沒有內容 |
+
+```run
+import express from "express";
+const app = express();
+app.use(express.json());
+app.post("/echo", (req, res) => res.status(201).json(req.body));
+const r = await fetch("http://localhost:3000/echo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ a: 1 }) });
+console.log(r.status, await r.json());
+```
+--- task
+做待辦清單 API，每筆是 `{ id, title, done }`，id 從 1 開始：`GET /todos`、`POST /todos`（收 `title`，回 201 和新的那筆）、`PATCH /todos/:id`（只改有給的 `title` 或 `done`）、`DELETE /todos/:id`（204）。找不到都回 404。
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+
+let todos = [];
+let nextId = 1;
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+
+let todos = [];
+let nextId = 1;
+const find = (req) => todos.find((t) => t.id === Number(req.params.id));
+
+app.get("/todos", (req, res) => res.json(todos));
+
+app.post("/todos", (req, res) => {
+  const todo = { id: nextId++, title: req.body.title, done: false };
+  todos.push(todo);
+  res.status(201).json(todo);
+});
+
+app.patch("/todos/:id", (req, res) => {
+  const todo = find(req);
+  if (!todo) return res.status(404).json({ error: "找不到" });
+  const { title = todo.title, done = todo.done } = req.body;
+  Object.assign(todo, { title, done });
+  res.json(todo);
+});
+
+app.delete("/todos/:id", (req, res) => {
+  const todo = find(req);
+  if (!todo) return res.status(404).json({ error: "找不到" });
+  todos = todos.filter((t) => t !== todo);
+  res.sendStatus(204);
+});
+--- hints
+只改有給的欄位：const { title = todo.title, done = todo.done } = req.body;
+只有 204 沒有內容：res.sendStatus(204)。
+--- tests
+新增 ;; await call("POST", "/todos", { body: { title: "寫簡報" } }).then(r => [r.status, r.body]) ==> [201, { id: 1, title: "寫簡報", done: false }]
+只改 done ;; (await call("PATCH", "/todos/1", { body: { done: true } })).body ==> { id: 1, title: "寫簡報", done: true }
+不能偷改 id ;; (await call("PATCH", "/todos/1", { body: { id: 99 } })).body.id ==> 1
+刪除 ;; (await call("DELETE", "/todos/1")).status ==> 204
+真的刪掉了 ;; (await call("GET", "/todos")).body ==> []
+找不到 ;; [(await call("PATCH", "/todos/9", { body: {} })).status, (await call("DELETE", "/todos/9")).status] ==> [404, 404]
+=== validate | 門口的保全 | 亂塞魔王
+**永遠不要相信使用者送來的東西。**前端檢查是為了好用，後端檢查才是為了安全。
+
+`zod` 是最常用的檢查工具：先描述形狀，再拿資料去比對。
+
+```run
+import { z } from "zod";
+const User = z.object({
+  name: z.string().trim().min(1, "名字必填"),
+  age: z.number().int().min(0).optional(),
+});
+const r = User.safeParse({ name: "  ", age: 3 });
+console.log(r.success, r.error?.issues);
+console.log(User.parse({ name: " Amy ", hack: 1 }));   // 多的欄位會被拿掉
+```
+--- task
+`POST /signup` 收報名資料：`name` 必填且去頭尾空白、`email` 要是信箱格式、`size` 只能是 `S`、`M`、`L`，沒給就是 `M`。不合格回 400 和 `{ errors: [訊息...] }`；合格回 201 和整理過的資料。body 完全沒給也不能當掉。
+--- start
+import express from "express";
+import { z } from "zod";
+const app = express();
+app.use(express.json());
+
+app.post("/signup", (req, res) => {
+  res.status(201).json(req.body);
+});
+--- sol
+import express from "express";
+import { z } from "zod";
+const app = express();
+app.use(express.json());
+
+const Signup = z.object({
+  name: z.string().trim().min(1, "名字必填"),
+  email: z.string().email("信箱格式不對"),
+  size: z.enum(["S", "M", "L"]).default("M"),
+});
+
+app.post("/signup", (req, res) => {
+  const r = Signup.safeParse(req.body);
+  if (!r.success) return res.status(400).json({ errors: r.error.issues.map((i) => i.message) });
+  res.status(201).json(r.data);
+});
+--- hints
+選項用 z.enum(["S", "M", "L"])，預設值接 .default("M")。
+用 safeParse 不會丟錯，看 r.success；整理過的資料在 r.data。
+--- tests
+合格會補預設值 ;; await call("POST", "/signup", { body: { name: " Amy ", email: "a@b.co" } }).then(r => [r.status, r.body]) ==> [201, { name: "Amy", email: "a@b.co", size: "M" }]
+空白名字 ;; (await call("POST", "/signup", { body: { name: "  ", email: "a@b.co" } })).status ==> 400
+兩個錯都要列出 ;; (await call("POST", "/signup", { body: { name: "", email: "x" } })).body.errors.length ==> 2
+奇怪的尺寸 ;; (await call("POST", "/signup", { body: { name: "A", email: "a@b.co", size: "XXL" } })).status ==> 400
+什麼都沒給 ;; (await call("POST", "/signup")).status ==> 400
+多餘欄位拿掉 ;; "admin" in (await call("POST", "/signup", { body: { name: "A", email: "a@b.co", admin: true } })).body ==> false
+### 走廊 | 中介軟體與架構
+=== middleware | 流水線 | 插隊蟲
+**中介軟體（middleware）**是請求經過的關卡，做完自己的事就呼叫 `next()` 交給下一個。
+
+```run
+import express from "express";
+const app = express();
+app.use((req, res, next) => {
+  console.log(req.method, req.path);
+  next();
+});
+app.get("/", (req, res) => res.send("ok"));
+await fetch("http://localhost:3000/");
+```
+
+- 順序就是你寫的順序，放在路由後面就輪不到它。
+- 忘記 `next()` 又沒回應，瀏覽器會一直轉圈圈。
+- 可以只放在某條路由：`app.get("/admin", requireAdmin, handler)`。
+--- task
+寫 `requireKey`：檢查標頭 `x-api-key`，不是 `"dojo"` 就回 401 和 `{ error: "需要金鑰" }`，是就放行。再寫一個全域的中介軟體，把每個請求以 `"GET /path"` 的格式加進 `logs`。`GET /public` 誰都能看，回傳 `{ ok: true }`；`GET /secret` 要金鑰，回傳 `{ gold: 100 }`。
+--- start
+import express from "express";
+const app = express();
+const logs = [];
+--- sol
+import express from "express";
+const app = express();
+const logs = [];
+
+app.use((req, res, next) => {
+  logs.push(`${req.method} ${req.path}`);
+  next();
+});
+
+function requireKey(req, res, next) {
+  if (req.get("x-api-key") !== "dojo") return res.status(401).json({ error: "需要金鑰" });
+  next();
+}
+
+app.get("/public", (req, res) => res.json({ ok: true }));
+app.get("/secret", requireKey, (req, res) => res.json({ gold: 100 }));
+--- hints
+用 req.get("x-api-key") 讀標頭。
+app.get("/secret", requireKey, (req, res) => ...)
+--- tests
+公開的 ;; (await call("GET", "/public")).body ==> { ok: true }
+沒有金鑰 ;; await call("GET", "/secret").then(r => [r.status, r.body]) ==> [401, { error: "需要金鑰" }]
+有金鑰 ;; (await call("GET", "/secret", { headers: { "X-API-Key": "dojo" } })).body ==> { gold: 100 }
+都有記錄 ;; logs ==> ["GET /public", "GET /secret", "GET /secret"]
+=== errors | 出事了別慌 | 連環爆蟲
+錯誤處理也是中介軟體，**特徵是有四個參數**，放在所有路由最後面：
+
+```run
+import express from "express";
+const app = express();
+app.get("/boom", async () => { throw new Error("壞掉了"); });
+app.use((err, req, res, next) => {
+  console.log("記錄起來：", err.message);
+  res.status(500).json({ error: "伺服器出錯了" });
+});
+console.log((await fetch("http://localhost:3000/boom")).status);
+```
+
+- 詳細原因寫在自己的紀錄，**不要送給使用者**，那會洩漏內部資訊。
+- Express 5 的 async 路由丟錯會自動送到這裡，舊版要自己 `catch(next)`。
+--- task
+寫 `class HttpError extends Error`，建構子收 `(status, message)`。`GET /orders/:id`：id 不是正整數丟 400「編號不正確」；不在 `orders` 裡丟 404「找不到訂單」；id 是 13 會讓資料庫爆炸（已寫好）。錯誤統一在最後處理：HttpError 用它的狀態碼和訊息；其他一律 500 和「伺服器忙碌中」。格式都是 `{ error: 訊息 }`。
+--- start
+import express from "express";
+const app = express();
+const orders = { 1: { id: 1, item: "茶" } };
+async function findOrder(id) {
+  if (id === 13) throw new Error("連不到 db-prod-3.internal");
+  return orders[id];
+}
+
+app.get("/orders/:id", async (req, res) => {
+  res.json(await findOrder(Number(req.params.id)));
+});
+--- sol
+import express from "express";
+const app = express();
+const orders = { 1: { id: 1, item: "茶" } };
+async function findOrder(id) {
+  if (id === 13) throw new Error("連不到 db-prod-3.internal");
+  return orders[id];
+}
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+app.get("/orders/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "編號不正確");
+  const order = await findOrder(id);
+  if (!order) throw new HttpError(404, "找不到訂單");
+  res.json(order);
+});
+
+app.use((err, req, res, next) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  console.error(err);
+  res.status(500).json({ error: "伺服器忙碌中" });
+});
+--- hints
+錯誤處理一定要寫四個參數 (err, req, res, next)，少一個就不算。
+用 err instanceof HttpError 分辨是預期中的錯，還是意外。
+--- tests
+正常 ;; (await call("GET", "/orders/1")).body ==> { id: 1, item: "茶" }
+編號不對 ;; await call("GET", "/orders/abc").then(r => [r.status, r.body]) ==> [400, { error: "編號不正確" }]
+找不到 ;; await call("GET", "/orders/5").then(r => [r.status, r.body]) ==> [404, { error: "找不到訂單" }]
+內部錯誤不外洩 ;; await call("GET", "/orders/13").then(r => [r.status, r.body]) ==> [500, { error: "伺服器忙碌中" }]
+=== layers | 各司其職 | 大泥球魔王
+全部塞在路由裡，很快就變成沒人敢動的泥球。常見的分法：
+
+- **router**：讀請求、送回應，不做決定
+- **service**：真正的規則（能不能報名、要多少錢）
+- **repo**：只管存取資料
+
+這樣規則不用開伺服器就能測，資料庫也能換掉。
+
+`express.Router()` 可以把一組路由放到別的檔案，再用 `app.use("/events", router)` 掛上去。
+--- task
+活動報名分三個檔案。`repo.js` 已經寫好。完成 `service.js` 的 `join(repo, eventId, name)`：活動不存在丟 `Error("NOT_FOUND")`；同名已報名丟 `Error("DUPLICATE")`；滿了丟 `Error("FULL")`；成功就加入，回傳剩餘名額。完成 `main.js`：`POST /events/:id/join` 收 `{ name }`，成功回 201 和 `{ left }`，三種錯誤分別回 404、409、409，內容 `{ error: 代碼 }`。
+--- start
+//// repo.js
+const events = new Map([[1, { cap: 2, names: [] }]]);
+export const get = (id) => events.get(id);
+export const addName = (id, name) => { events.get(id).names.push(name); };
+
+//// service.js
+export function join(repo, eventId, name) {
+}
+
+//// main.js
+import express from "express";
+import * as repo from "./repo.js";
+import { join } from "./service.js";
+const app = express();
+app.use(express.json());
+--- sol
+//// repo.js
+const events = new Map([[1, { cap: 2, names: [] }]]);
+export const get = (id) => events.get(id);
+export const addName = (id, name) => { events.get(id).names.push(name); };
+
+//// service.js
+export function join(repo, eventId, name) {
+  const event = repo.get(eventId);
+  if (!event) throw new Error("NOT_FOUND");
+  if (event.names.includes(name)) throw new Error("DUPLICATE");
+  if (event.names.length >= event.cap) throw new Error("FULL");
+  repo.addName(eventId, name);
+  return event.cap - event.names.length;
+}
+
+//// main.js
+import express from "express";
+import * as repo from "./repo.js";
+import { join } from "./service.js";
+const app = express();
+app.use(express.json());
+
+const STATUS = { NOT_FOUND: 404, DUPLICATE: 409, FULL: 409 };
+
+app.post("/events/:id/join", (req, res) => {
+  try {
+    const left = join(repo, Number(req.params.id), req.body.name);
+    res.status(201).json({ left });
+  } catch (e) {
+    if (!STATUS[e.message]) throw e;
+    res.status(STATUS[e.message]).json({ error: e.message });
+  }
+});
+--- hints
+service 只丟錯，不要碰 req 和 res。
+在 main.js 用一張對照表把錯誤代碼換成狀態碼。
+先檢查重複再檢查額滿，不然已報名的人會看到「滿了」。
+--- tests
+第一位 ;; await call("POST", "/events/1/join", { body: { name: "A" } }).then(r => [r.status, r.body]) ==> [201, { left: 1 }]
+重複 ;; await call("POST", "/events/1/join", { body: { name: "A" } }).then(r => [r.status, r.body]) ==> [409, { error: "DUPLICATE" }]
+第二位 ;; (await call("POST", "/events/1/join", { body: { name: "B" } })).body ==> { left: 0 }
+滿了 ;; (await call("POST", "/events/1/join", { body: { name: "C" } })).body ==> { error: "FULL" }
+活動不存在 ;; (await call("POST", "/events/7/join", { body: { name: "A" } })).status ==> 404
+service 可以單獨測 ;; (() => { const { join } = require("./service.js"); const e = { cap: 1, names: [] }; return join({ get: () => e, addName: (_, n) => e.names.push(n) }, 1, "x"); })() ==> 0
+### 金庫 | 資料庫與登入
+=== database | 把資料存好 | 蒸發蟲
+存在變數裡，伺服器一重開就沒了。這裡用 `better-sqlite3`，一個檔案就是一個資料庫：
+
+```run
+import Database from "better-sqlite3";
+const db = new Database(":memory:");
+db.exec("CREATE TABLE notes(id INTEGER PRIMARY KEY, text TEXT NOT NULL)");
+const info = db.prepare("INSERT INTO notes(text) VALUES (?)").run("嗨");
+console.log(info.lastInsertRowid);
+console.log(db.prepare("SELECT * FROM notes WHERE id = ?").get(1));
+console.log(db.prepare("SELECT * FROM notes").all());
+```
+
+`run` 用來寫、`get` 拿一筆（沒有就 undefined）、`all` 拿全部。值一律用 `?` 帶入。大型專案常換成 PostgreSQL，搭配 Prisma 或 Drizzle，想法一樣。
+--- task
+做留言板：表 `posts(id, author, text, created_at)`，`created_at` 用 `DEFAULT CURRENT_TIMESTAMP`。`POST /posts` 新增並回傳 201 和整筆資料；`GET /posts?author=名字` 最新的在前（用 id 排），沒給 author 就全部。
+--- start
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database(":memory:");
+--- sol
+import express from "express";
+import Database from "better-sqlite3";
+const app = express();
+app.use(express.json());
+const db = new Database(":memory:");
+db.exec(`CREATE TABLE posts(
+  id INTEGER PRIMARY KEY,
+  author TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)`);
+
+app.post("/posts", (req, res) => {
+  const { author, text } = req.body;
+  const { lastInsertRowid } = db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run(author, text);
+  res.status(201).json(db.prepare("SELECT * FROM posts WHERE id = ?").get(lastInsertRowid));
+});
+
+app.get("/posts", (req, res) => {
+  const { author } = req.query;
+  const rows = author
+    ? db.prepare("SELECT * FROM posts WHERE author = ? ORDER BY id DESC").all(author)
+    : db.prepare("SELECT * FROM posts ORDER BY id DESC").all();
+  res.json(rows);
+});
+--- hints
+新增後用 lastInsertRowid 再查一次，就有完整的一筆（包含時間）。
+有沒有 author 用兩句不同的 SQL，最清楚。
+--- tests
+新增 ;; await call("POST", "/posts", { body: { author: "Amy", text: "嗨" } }).then(r => [r.status, r.body.id, r.body.text, !!r.body.created_at]) ==> [201, 1, "嗨", true]
+危險文字也安全 ;; (await call("POST", "/posts", { body: { author: "Bob", text: "'); DROP TABLE posts;--" } })).body.id ==> 2
+最新在前 ;; (await call("GET", "/posts")).body.map(p => p.id) ==> [2, 1]
+篩選作者 ;; (await call("GET", "/posts?author=Amy")).body.length ==> 1
+注入無效 ;; (await call("GET", "/posts?author=" + encodeURIComponent("x' OR '1'='1"))).body ==> []
+=== auth | 你是誰 | 冒牌蟲
+登入分兩步：**驗證密碼**，然後發一張**通行證**給他，之後每次請求都帶著。
+
+```run
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+const hash = await bcrypt.hash("secret", 10);     // 只存這個，不存密碼
+console.log(hash.slice(0, 12), await bcrypt.compare("secret", hash));
+
+const token = jwt.sign({ id: 1 }, "伺服器的秘密", { expiresIn: "1h" });
+console.log(jwt.verify(token, "伺服器的秘密").id);  // 被改過或過期會丟錯
+```
+
+通行證放在標頭：`Authorization: Bearer <token>`。JWT 的內容**任何人都看得到**，只是改不了，所以不要放密碼。
+--- task
+`POST /register`（`email`、`password`）回 201 和 `{ id }`，信箱重複回 409。`POST /login` 成功回 `{ token }`，失敗回 401 `{ error: "帳號或密碼錯誤" }`（不要說是哪一個錯）。`GET /me` 要帶通行證，回傳 `{ id, email }`，沒帶或無效回 401。金鑰用 `SECRET`。
+--- start
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = process.env.JWT_SECRET ?? "dev-only";
+const users = [];
+--- sol
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+const app = express();
+app.use(express.json());
+const SECRET = process.env.JWT_SECRET ?? "dev-only";
+const users = [];
+
+app.post("/register", async (req, res) => {
+  const { email, password } = req.body;
+  if (users.some((u) => u.email === email)) return res.status(409).json({ error: "信箱已註冊" });
+  const user = { id: users.length + 1, email, hash: await bcrypt.hash(password, 10) };
+  users.push(user);
+  res.status(201).json({ id: user.id });
+});
+
+app.post("/login", async (req, res) => {
+  const user = users.find((u) => u.email === req.body.email);
+  if (!user || !(await bcrypt.compare(req.body.password, user.hash))) {
+    return res.status(401).json({ error: "帳號或密碼錯誤" });
+  }
+  res.json({ token: jwt.sign({ id: user.id }, SECRET, { expiresIn: "1h" }) });
+});
+
+function requireAuth(req, res, next) {
+  const token = (req.get("authorization") ?? "").replace("Bearer ", "");
+  try {
+    req.userId = jwt.verify(token, SECRET).id;
+  } catch {
+    return res.status(401).json({ error: "請先登入" });
+  }
+  next();
+}
+
+app.get("/me", requireAuth, (req, res) => {
+  const { id, email } = users.find((u) => u.id === req.userId);
+  res.json({ id, email });
+});
+--- hints
+使用者裡存 hash，千萬不要存 password。
+requireAuth 用 try 包住 jwt.verify，失敗就 401，成功把 id 放到 req.userId。
+/me 只回傳 id 和 email，不要把 hash 也送出去。
+--- tests
+註冊 ;; (await call("POST", "/register", { body: { email: "a@b.c", password: "pw123" } })).status ==> 201
+信箱重複 ;; (await call("POST", "/register", { body: { email: "a@b.c", password: "x" } })).status ==> 409
+沒有存明碼 ;; JSON.stringify(users).includes("pw123") ==> false
+密碼錯和沒這個人，回應一樣 ;; [(await call("POST", "/login", { body: { email: "a@b.c", password: "no" } })).body, (await call("POST", "/login", { body: { email: "z", password: "no" } })).body] ==> [{ error: "帳號或密碼錯誤" }, { error: "帳號或密碼錯誤" }]
+登入後看得到自己 ;; await (async () => { const { token } = (await call("POST", "/login", { body: { email: "a@b.c", password: "pw123" } })).body; return (await call("GET", "/me", { headers: { Authorization: "Bearer " + token } })).body; })() ==> { id: 1, email: "a@b.c" }
+沒帶通行證 ;; (await call("GET", "/me")).status ==> 401
+假的通行證 ;; (await call("GET", "/me", { headers: { Authorization: "Bearer " + jwt.sign({ id: 1 }, "駭客") } })).status ==> 401
+=== env | 秘密不能寫在程式裡 | 大嘴魔王
+金鑰寫在程式裡、推上 GitHub，幾分鐘內就會被機器人撿走。做法：
+
+- 放在 `.env` 檔，用 `dotenv` 讀進 `process.env`
+- `.env` 加進 `.gitignore`，另外放一份沒有真值的 `.env.example`
+- **啟動時就檢查**，少了就立刻停下來，不要等到有人用才壞
+
+```run
+import dotenv from "dotenv";
+dotenv.config();
+console.log(process.env.PORT, typeof process.env.PORT);
+```
+
+讀到的一定是文字，數字要自己轉。
+--- files
+@@ .env
+PORT=8080
+API_KEY="sk-test-123"
+DEBUG=false
+--- task
+寫 `loadConfig(env)`，回傳 `{ port, apiKey, debug }`：`port` 是數字，沒給是 3000，不是 1 到 65535 的整數就丟錯；`apiKey` 必填，沒有就丟 `Error("缺少 API_KEY")`；`debug` 是布林值，只有 `"true"` 才是 true。最後 `export const config = loadConfig(process.env)`。
+--- start
+import dotenv from "dotenv";
+dotenv.config();
+
+export const config = process.env;
+--- sol
+import dotenv from "dotenv";
+dotenv.config();
+
+export function loadConfig(env) {
+  const port = Number(env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT 不正確");
+  if (!env.API_KEY) throw new Error("缺少 API_KEY");
+  return { port, apiKey: env.API_KEY, debug: env.DEBUG === "true" };
+}
+export const config = loadConfig(process.env);
+--- hints
+"false" 是有內容的文字，當條件會變成 true，所以要用 === "true"。
+Number.isInteger(port) 可以同時擋掉 NaN。
+--- tests
+讀到 .env ;; config ==> { port: 8080, apiKey: "sk-test-123", debug: false }
+預設值 ;; loadConfig({ API_KEY: "k" }).port ==> 3000
+開啟除錯 ;; loadConfig({ API_KEY: "k", DEBUG: "true" }).debug ==> true
+缺金鑰 ;; await message(() => loadConfig({})) ==> "缺少 API_KEY"
+壞掉的 port ;; [await throws(() => loadConfig({ API_KEY: "k", PORT: "abc" })), await throws(() => loadConfig({ API_KEY: "k", PORT: "99999" }))] ==> ["Error", "Error"]
+### 前線 | 撐得住真實世界
+=== cache | 別每次都重算 | 健忘蟲
+有些資料很慢但不常變（天氣、排行榜），第一次拿到就先記著，一段時間內直接給。這叫**快取**，過期時間叫 **TTL**。
+
+兩個難題：什麼時候該丟掉舊的？同時來 100 個人，會不會同時去問 100 次？
+--- task
+寫 `cached(fn, ttl)`：回傳 async 函式，參數是一個鍵。ttl 毫秒內同一個鍵直接給記住的結果；過期就重新呼叫 `fn(key)`。**同時**來很多個同樣的鍵，只呼叫一次。`fn` 失敗的話不能記住失敗。時間用 `now()`（已給，方便測試）。
+--- start
+let clock = 0;
+const now = () => clock;
+
+function cached(fn, ttl) {
+  return fn;
+}
+--- sol
+let clock = 0;
+const now = () => clock;
+
+function cached(fn, ttl) {
+  const store = new Map();
+  return async (key) => {
+    const hit = store.get(key);
+    if (hit && now() - hit.at < ttl) return hit.promise;
+    const promise = fn(key);
+    store.set(key, { at: now(), promise });
+    try {
+      return await promise;
+    } catch (e) {
+      store.delete(key);
+      throw e;
+    }
+  };
+}
+--- hints
+存 Promise 本身，而不是結果，同時來的人就會等同一個。
+失敗時要 store.delete(key)，再把錯誤丟出去。
+--- tests
+記得住 ;; await (async () => { let n = 0; const f = cached(async (k) => { n++; return k + "!"; }, 100); return [await f("a"), await f("a"), await f("b"), n]; })() ==> ["a!", "a!", "b!", 2]
+過期重拿 ;; await (async () => { let n = 0; const f = cached(async () => ++n, 100); await f("a"); clock += 150; return f("a"); })() ==> 2
+同時只問一次 ;; await (async () => { let n = 0; const f = cached(async () => { n++; await wait(5); return 1; }, 100); await Promise.all([f("a"), f("a"), f("a")]); return n; })() ==> 1
+不記住失敗 ;; await (async () => { let n = 0; const f = cached(async () => { if (++n === 1) throw new Error("x"); return "ok"; }, 100); await f("a").catch(() => {}); return f("a"); })() ==> "ok"
+=== limit | 一人只能拿五顆 | 蝗蟲
+沒有限制的話，一個人就能用迴圈把你的 AI 額度燒光。**限流**：每個人在一段時間內只能呼叫幾次，超過回 429。
+
+最簡單的是**滑動視窗**：記住每個人最近的呼叫時間，把太舊的丟掉，數剩下幾個。
+--- task
+寫中介軟體產生器 `limit(max, ms)`：同一個 `req.ip` 在 ms 毫秒內最多 max 次，超過回 429 `{ error: "慢一點" }`，並加上標頭 `Retry-After`（還要等幾秒，無條件進位）。時間用 `now()`。`GET /ai` 限制每 10 秒 2 次，回傳 `{ ok: true }`。
+--- start
+import express from "express";
+const app = express();
+let clock = 1000;
+const now = () => clock;
+
+function limit(max, ms) {
+  return (req, res, next) => next();
+}
+
+app.get("/ai", limit(2, 10000), (req, res) => res.json({ ok: true }));
+--- sol
+import express from "express";
+const app = express();
+let clock = 1000;
+const now = () => clock;
+
+function limit(max, ms) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const recent = (hits.get(req.ip) ?? []).filter((t) => now() - t < ms);
+    hits.set(req.ip, recent);
+    if (recent.length >= max) {
+      res.set("Retry-After", Math.ceil((recent[0] + ms - now()) / 1000));
+      return res.status(429).json({ error: "慢一點" });
+    }
+    recent.push(now());
+    next();
+  };
+}
+
+app.get("/ai", limit(2, 10000), (req, res) => res.json({ ok: true }));
+--- hints
+用 Map 記 ip → 時間陣列，每次先 filter 掉超過 ms 的。
+最早那次 + ms 就是可以再呼叫的時間。
+--- tests
+前兩次可以、第三次不行 ;; [(await call("GET", "/ai")).status, (await call("GET", "/ai")).status, (await call("GET", "/ai")).status] ==> [200, 200, 429]
+別人不受影響 ;; (await call("GET", "/ai", { ip: "9.9.9.9" })).status ==> 200
+告訴他要等多久 ;; (clock += 4000, (await call("GET", "/ai")).headers["retry-after"]) ==> "6"
+時間到就能再用 ;; (clock += 6001, (await call("GET", "/ai")).status) ==> 200
+=== jobs | 先收單，慢慢做 | 塞車魔王
+產生圖片、呼叫 AI、寄一萬封信，都要很久，不能讓使用者一直等。做法是**工作佇列**：
+
+1. `POST /jobs` 馬上回 **202**，給一個工作編號
+2. 背景慢慢做
+3. 前端用 `GET /jobs/:id` 問進度（或用 WebSocket、SSE 主動通知）
+
+失敗要能重試，但不能無限重試。
+--- task
+`work(text)`（已給）是很慢、有時會失敗的工作。`POST /jobs` 收 `{ text }`，馬上回 202 `{ id }`。背景**一次只做一個**，照順序。失敗最多試 3 次。`GET /jobs/:id` 回傳 `{ status }`，狀態有 `queued`、`running`、`done`（多一個 `result`）、`failed`；沒有這個工作回 404。
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+let calls = 0, active = 0, peak = 0;
+async function work(text) {
+  calls++; peak = Math.max(peak, ++active);
+  await new Promise((r) => setTimeout(r, 10));
+  active--;
+  if (text === "壞" || (text === "偶爾" && calls % 2)) throw new Error("失敗");
+  return text.toUpperCase();
+}
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+let calls = 0, active = 0, peak = 0;
+async function work(text) {
+  calls++; peak = Math.max(peak, ++active);
+  await new Promise((r) => setTimeout(r, 10));
+  active--;
+  if (text === "壞" || (text === "偶爾" && calls % 2)) throw new Error("失敗");
+  return text.toUpperCase();
+}
+
+const jobs = new Map();
+const queue = [];
+let busy = false;
+
+async function drain() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    const job = queue.shift();
+    job.view = { status: "running" };
+    for (let i = 1; i <= 3; i++) {
+      try {
+        job.view = { status: "done", result: await work(job.text) };
+        break;
+      } catch {
+        if (i === 3) job.view = { status: "failed" };
+      }
+    }
+  }
+  busy = false;
+}
+
+app.post("/jobs", (req, res) => {
+  const id = jobs.size + 1;
+  const job = { text: req.body.text, view: { status: "queued" } };
+  jobs.set(id, job);
+  queue.push(job);
+  drain();
+  res.status(202).json({ id });
+});
+
+app.get("/jobs/:id", (req, res) => {
+  const job = jobs.get(Number(req.params.id));
+  if (!job) return res.status(404).json({ error: "找不到" });
+  res.json(job.view);
+});
+--- hints
+寫一個 async 函式 drain()，用 busy 確保同時只有一個在跑。
+呼叫 drain() 時不要加 await，才能馬上回應。
+重試：for 迴圈跑 3 次，成功就 break，第 3 次還失敗才標成 failed。
+--- tests
+馬上收單 ;; await call("POST", "/jobs", { body: { text: "a" } }).then(r => [r.status, r.body]) ==> [202, { id: 1 }]
+第二個先排隊 ;; (await call("POST", "/jobs", { body: { text: "b" } }), (await call("GET", "/jobs/2")).body) ==> { status: "queued" }
+做完有結果 ;; (await wait(80), (await call("GET", "/jobs/1")).body) ==> { status: "done", result: "A" }
+一次只做一個 ;; peak ==> 1
+試三次才放棄 ;; await (async () => { const n = calls; await call("POST", "/jobs", { body: { text: "壞" } }); await wait(120); return [(await call("GET", "/jobs/3")).body.status, calls - n]; })() ==> ["failed", 3]
+沒有這個工作 ;; (await call("GET", "/jobs/99")).status ==> 404

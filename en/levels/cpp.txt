@@ -1,0 +1,771 @@
+### The Workshop | Handier than C
+=== start | C with a toolbox | Screw Bug
+**C++** is used in game engines, browsers, robots and programming contests: it is fast and has a rich standard library.
+
+```run
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string name = "Slink";
+    int level = 1;
+    auto hp = 72.5;                 // auto: the compiler works out the type
+    level += 1;
+    std::cout << name << " reached level " << level << ", " << hp << " HP left\n";
+}
+```
+
+- `std::cout <<` writes, `std::cin >>` reads input.
+- `std::` is the namespace of the standard library. Exercises often use `using namespace std;` to save typing, but big projects avoid it.
+- Join `string`s with `+` and compare with `==`. Much less work than in C.
+--- task
+Read a name and two whole numbers from the input (with `cin >> name >> a >> b`), print `name: sum`, and on the next line the average with decimals, for example `Amy: 15` and `7.5`.
+--- stdin
+Amy 7 8
+--- start
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string name;
+    int a, b;
+
+}
+--- sol
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string name;
+    int a, b;
+    cin >> name >> a >> b;
+    cout << name << ": " << a + b << "\n";
+    cout << (a + b) / 2.0 << "\n";
+}
+--- hints
+Divide by 2.0 (not 2) to keep the decimals.
+--- tests
+Sum ;; js: LINES[0] ==> "Amy: 15"
+Average ;; js: LINES[1] ==> "7.5"
+With another input ;; js: await rerun("Bob 1 2") ==> ["Bob: 3", "1.5"]
+=== refs | References and const | Stand-in Bug
+C needs pointers to change an outside variable. C++ has the cleaner **reference**: `&` means "the very same one, under another name".
+
+```run
+#include <iostream>
+#include <string>
+using namespace std;
+
+void heal(int& hp, int n = 5) { hp += n; }           // changes the original; n has a default
+int count(const string& s) { return s.size(); }      // reads only, no copying
+
+int main() {
+    int hp = 10;
+    heal(hp);
+    cout << hp << " " << count("snake") << "\n";
+}
+```
+
+How to pass parameters: small things by value; big read-only things as `const T&`; `T&` only when it must change.
+
+Functions with the same name but different parameters can live together. This is **overloading**.
+--- task
+Write `void swapInts(int& a, int& b)`; `string repeat(const string& s, int n = 2)`, which repeats n times; and two overloads `int area(int side)` and `int area(int w, int h)`.
+--- start
+#include <iostream>
+#include <string>
+using namespace std;
+
+void swapInts(int a, int b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <string>
+using namespace std;
+
+void swapInts(int& a, int& b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+string repeat(const string& s, int n = 2) {
+    string out;
+    for (int i = 0; i < n; i++) out += s;
+    return out;
+}
+int area(int side) { return side * side; }
+int area(int w, int h) { return w * h; }
+
+int main() {
+    int x = 1, y = 2;
+    swapInts(x, y);
+    cout << x << y << repeat("hey") << area(3) << "\n";
+}
+--- hints
+Without & you only swap copies.
+--- tests
+Swap ;; js: await printed('int x = 5, y = 8; swapInts(x, y); cout << x << " " << y;') ==> ["8 5"]
+Repeat ;; repeat("ab", 3) ==> "ababab"
+Twice by default ;; repeat("hey") ==> "heyhey"
+Overloads ;; js: await printed('cout << area(3) << " " << area(2, 5);') ==> ["9 10"]
+Parameter is a const reference ;; js: /const\s+string\s*&/.test(SRC)
+=== vector | An array that grows | Brick Bug
+A `vector` is the growing array you built by hand in C, with the memory handled for you:
+
+```run
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    vector<int> v = {3, 1, 2};
+    v.push_back(9);
+    sort(v.begin(), v.end());
+    for (int x : v) cout << x << " ";      // one at a time
+    for (int& x : v) x *= 10;              // add & to change them
+    cout << v.size() << " " << v.back() << "\n";
+}
+```
+
+`v[i]` does not check the range. `v.at(i)` does, and throws.
+--- task
+Write `vector<int> evens(const vector<int>& v)`, which keeps only even numbers. Write `double average(const vector<int>& v)`, 0 when empty. Write `int secondMax(vector<int> v)`: the second largest **different** number, or -1 if there is none (`sort` and walking backwards is enough).
+--- start
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+vector<int> evens(const vector<int>& v) {
+    vector<int> out;
+    for (int x : v) {
+        if (x % 2 == 0) out.push_back(x);
+    }
+    return out;
+}
+double average(const vector<int>& v) {
+    if (v.empty()) return 0;
+    double sum = 0;
+    for (int x : v) sum += x;
+    return sum / v.size();
+}
+int secondMax(vector<int> v) {
+    sort(v.begin(), v.end());
+    for (int i = (int)v.size() - 1; i > 0; i--) {
+        if (v[i - 1] != v[i]) return v[i - 1];
+    }
+    return -1;
+}
+
+int main() {
+    cout << average({1, 2}) << "\n";
+}
+--- hints
+Make sum a double so the division keeps decimals.
+After sorting, go from the back. The first one that differs from the largest is the answer.
+v.size() is unsigned. Convert to int before subtracting 1, or an empty vector gives a huge number.
+--- tests
+Even numbers ;; js: await printed('for (int x : evens({1, 2, 3, 4})) cout << x << ",";') ==> ["2,4,"]
+Average ;; js: await printed('cout << average({1, 2}) << " " << average({});') ==> ["1.5 0"]
+Second largest ;; js: await printed('cout << secondMax({5, 9, 9, 1}) << " " << secondMax({4, 4}) << " " << secondMax({});') ==> ["5 -1 -1"]
+=== map | Lightning lookups | Dictionary Bug
+| Container | Use | Lookup |
+|---|---|---|
+| `map` | key → value, sorted | O(log n) |
+| `unordered_map` | key → value, no order | about O(1) |
+| `set` | no repeats, sorted | O(log n) |
+
+```run
+#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+int main() {
+    map<string, int> stock = {{"tea", 3}};
+    stock["cake"] += 2;                       // starts at 0 if missing
+    if (stock.count("tea")) cout << "There is tea\n";
+    for (const auto& [name, n] : stock) cout << name << "=" << n << " ";
+    cout << "\n";
+}
+```
+
+Careful: just reading `m[key]` also **adds** a missing key. To look something up, use `count` or `find`.
+--- task
+Read all words (`while (cin >> w)`) and print each word with its count, most frequent first and alphabetical when tied, one `word count` per line. Hint: put the map in a `vector<pair<string, int>>` and `sort` it with a lambda: `[](const auto& a, const auto& b) { return ...; }`.
+--- stdin
+go rust go cpp cpp go java
+--- start
+#include <iostream>
+#include <map>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    map<string, int> counts;
+    string w;
+}
+--- sol
+#include <iostream>
+#include <map>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    map<string, int> counts;
+    string w;
+    while (cin >> w) counts[w]++;
+    vector<pair<string, int>> v(counts.begin(), counts.end());
+    sort(v.begin(), v.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    for (const auto& [word, n] : v) cout << word << " " << n << "\n";
+}
+--- hints
+vector<pair<string, int>> v(counts.begin(), counts.end()); pours the map straight in.
+A pair gives its two values as .first and .second.
+--- tests
+Order is right ;; js: LINES ==> ["go 3", "cpp 2", "java 1", "rust 1"]
+Another input ;; js: await rerun("b a b") ==> ["b 2", "a 1"]
+### The Foundry | Classes and resources
+=== classes | Protecting itself | Shell Bug
+```run
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Hero {
+public:
+    Hero(string name, int hp) : name(name), hp(hp) {}     // initialiser list
+    void hurt(int n) { hp = max(0, hp - n); }
+    int getHp() const { return hp; }                      // const: promises not to change itself
+private:
+    string name;
+    int hp;
+};
+int main() {
+    Hero h("Slink", 10);
+    h.hurt(3);
+    cout << h.getHp() << "\n";
+    try { throw invalid_argument("not allowed"); }
+    catch (const exception& e) { cout << e.what() << "\n"; }
+}
+```
+
+`private` things cannot be touched from outside, so the data only changes by your rules. `struct` and `class` are almost the same, except that a struct is public by default.
+--- task
+Write a class `Account`: the constructor takes the owner's name, and the balance starts at 0 and is `private`. `deposit(int)` and `withdraw(int)`: for an amount of 0 or less throw `invalid_argument("bad amount")`, and for too little money throw `runtime_error("not enough money")`. Also `int balance() const` and `string owner() const`.
+--- start
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Account {
+public:
+    int money = 0;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Account {
+public:
+    Account(string owner) : name(owner), money(0) {}
+
+    void deposit(int n) {
+        check(n);
+        money += n;
+    }
+    void withdraw(int n) {
+        check(n);
+        if (n > money) throw runtime_error("not enough money");
+        money -= n;
+    }
+    int balance() const { return money; }
+    string owner() const { return name; }
+
+private:
+    string name;
+    int money;
+
+    void check(int n) const {
+        if (n <= 0) throw invalid_argument("bad amount");
+    }
+};
+
+int main() {
+    Account a("Amy");
+    a.deposit(100);
+    cout << a.owner() << " " << a.balance() << "\n";
+}
+--- hints
+Both places check the amount, so pull it out into a small private function.
+--- tests
+Deposit and withdraw ;; js: await printed('Account a("Amy"); a.deposit(100); a.withdraw(30); cout << a.owner() << a.balance();') ==> ["Amy70"]
+Not enough money ;; js: await printed('Account a("A"); try { a.withdraw(1); } catch (const exception& e) { cout << e.what() << a.balance(); }') ==> ["not enough money0"]
+Bad amount ;; js: await printed('Account a("A"); try { a.deposit(-5); } catch (const invalid_argument& e) { cout << e.what(); }') ==> ["bad amount"]
+Balance cannot be touched from outside ;; js: /private/.test(cc('void hack() { } int zz = []{ Account a("A"); return a.money; }();')) ==> true
+=== raii | Cleans up after itself | Lights Left On Boss
+The most important idea in C++ is **RAII**: get something in the **constructor** and return it in the **destructor**. As soon as an object leaves its braces it is cleaned up, even when an exception is thrown.
+
+```run
+#include <iostream>
+#include <memory>
+#include <string>
+using namespace std;
+
+struct Door {
+    string name;
+    Door(string n) : name(n) { cout << "open " << name << "\n"; }
+    ~Door() { cout << "close " << name << "\n"; }
+};
+int main() {
+    Door a("A");
+    auto b = make_unique<Door>("B");     // smart pointer: deletes by itself
+    cout << b->name << "\n";
+}
+```
+
+- `unique_ptr`: only one owner. Hand it over with `move`.
+- `shared_ptr`: shared by many, cleaned up when the last one leaves.
+- In modern C++ you almost **never write `new` and `delete`**.
+--- task
+Write `class Timer`: the constructor takes `vector<string>& log` and a name, and adds `"start NAME"`. The destructor adds `"end NAME"`. Write `unique_ptr<Item> makeItem(string name, int price)`, where `Item` has those two fields. Write `int total(const vector<unique_ptr<Item>>& items)`. `new` and `delete` must not appear at all.
+--- start
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Item {
+    string name;
+    int price;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Item {
+    string name;
+    int price;
+    Item(string n, int p) : name(n), price(p) {}
+};
+
+class Timer {
+public:
+    Timer(vector<string>& log, string name) : log(log), name(name) {
+        log.push_back("start " + name);
+    }
+    ~Timer() { log.push_back("end " + name); }
+
+private:
+    vector<string>& log;
+    string name;
+};
+
+unique_ptr<Item> makeItem(string name, int price) {
+    return make_unique<Item>(name, price);
+}
+int total(const vector<unique_ptr<Item>>& items) {
+    int sum = 0;
+    for (const auto& it : items) sum += it->price;
+    return sum;
+}
+
+int main() {
+    vector<string> log;
+    {
+        Timer t(log, "download");
+        log.push_back("working");
+    }
+    for (const auto& s : log) cout << s << "\n";
+}
+--- hints
+When a member is a reference (vector<string>& log), it must be set in the initialiser list.
+The destructor is called ~Timer(). You never call it yourself.
+--- tests
+Ends when leaving the scope ;; js: await printed('vector<string> log; { Timer t(log, "A"); log.push_back("work"); } for (const auto& s : log) cout << s << ",";') ==> ["start A,work,end A,"]
+Ends after an exception too ;; js: await printed('vector<string> log; try { Timer t(log, "B"); throw 1; } catch (int) {} cout << log.back();') ==> ["end B"]
+Smart pointers ;; js: await printed('vector<unique_ptr<Item>> v; v.push_back(makeItem("tea", 30)); v.push_back(makeItem("cake", 90)); cout << total(v) << v[1]->name;') ==> ["120cake"]
+No new or delete ;; js: !/\bnew\b|\bdelete\b/.test(SRC) && /make_unique/.test(SRC)
+=== poly | Same words, different reaction | Shape-Shifting Bug
+A **virtual function** lets the same call do different things depending on the object's real type:
+
+```run
+#include <iostream>
+#include <memory>
+#include <vector>
+using namespace std;
+
+struct Animal {
+    virtual ~Animal() = default;          // virtual functions need a virtual destructor
+    virtual string sound() const = 0;     // = 0: children must write their own
+};
+struct Dog : Animal { string sound() const override { return "woof"; } };
+struct Cat : Animal { string sound() const override { return "meow"; } };
+
+int main() {
+    vector<unique_ptr<Animal>> zoo;
+    zoo.push_back(make_unique<Dog>());
+    zoo.push_back(make_unique<Cat>());
+    for (const auto& a : zoo) cout << a->sound();
+    cout << "\n";
+}
+```
+
+`override` checks that you did not mistype the name. Always write it.
+--- task
+Write the abstract class `Shape`: `virtual double area() const = 0` and `virtual string name() const = 0`. Make `Rect(double w, double h)` (named "rectangle") and `Circle(double r)` (named "circle", using 3.14 for pi). Write `string biggest(const vector<unique_ptr<Shape>>& shapes)`, which returns the name of the one with the largest area, or `"none"` when empty.
+--- start
+#include <iostream>
+#include <memory>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <memory>
+#include <vector>
+#include <string>
+using namespace std;
+
+class Shape {
+public:
+    virtual ~Shape() = default;
+    virtual double area() const = 0;
+    virtual string name() const = 0;
+};
+class Rect : public Shape {
+public:
+    Rect(double w, double h) : w(w), h(h) {}
+    double area() const override { return w * h; }
+    string name() const override { return "rectangle"; }
+
+private:
+    double w, h;
+};
+class Circle : public Shape {
+public:
+    Circle(double r) : r(r) {}
+    double area() const override { return 3.14 * r * r; }
+    string name() const override { return "circle"; }
+
+private:
+    double r;
+};
+string biggest(const vector<unique_ptr<Shape>>& shapes) {
+    string best = "none";
+    double top = 0;
+    for (const auto& s : shapes) {
+        if (s->area() > top) {
+            top = s->area();
+            best = s->name();
+        }
+    }
+    return best;
+}
+
+int main() {
+    vector<unique_ptr<Shape>> v;
+    v.push_back(make_unique<Rect>(2, 3));
+    v.push_back(make_unique<Circle>(2));
+    cout << biggest(v) << "\n";
+}
+--- hints
+class Rect : public Shape. Do not forget public, or outsiders will not know it is a Shape.
+--- tests
+Circle is larger ;; js: await printed('vector<unique_ptr<Shape>> v; v.push_back(make_unique<Rect>(2, 3)); v.push_back(make_unique<Circle>(2)); cout << biggest(v);') ==> ["circle"]
+Rectangle is larger ;; js: await printed('vector<unique_ptr<Shape>> v; v.push_back(make_unique<Rect>(20, 3)); v.push_back(make_unique<Circle>(2)); cout << biggest(v);') ==> ["rectangle"]
+Empty ;; js: await printed('vector<unique_ptr<Shape>> v; cout << biggest(v);') ==> ["none"]
+Uses override ;; js: (SRC.match(/\boverride\b/g) || []).length >= 4
+### The Arena | Fast and elegant
+=== templates | One mould, many materials | Mould Bug
+A **template** lets you write once for every type:
+
+```run
+#include <iostream>
+#include <string>
+using namespace std;
+
+template <typename T>
+T biggest(T a, T b) { return a > b ? a : b; }
+
+int main() {
+    cout << biggest(3, 7) << " " << biggest<string>("a", "b") << "\n";
+}
+```
+
+The compiler makes a separate copy for each type used, so there is no extra cost when running. `vector<T>` is made this way.
+--- task
+Write the template class `Stack<T>`: `void push(const T& x)`, `T pop()` (throws `out_of_range("empty")` when empty), `bool empty() const`, `int size() const`, with a `vector<T>` inside. Then write the template function `template <typename T> bool contains(const vector<T>& v, const T& x)`.
+--- start
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+template <typename T>
+class Stack {
+public:
+    void push(const T& x) { data.push_back(x); }
+    T pop() {
+        if (data.empty()) throw out_of_range("empty");
+        T x = data.back();
+        data.pop_back();
+        return x;
+    }
+    bool empty() const { return data.empty(); }
+    int size() const { return data.size(); }
+
+private:
+    vector<T> data;
+};
+
+template <typename T>
+bool contains(const vector<T>& v, const T& x) {
+    for (const T& y : v) {
+        if (y == x) return true;
+    }
+    return false;
+}
+
+int main() {
+    Stack<int> s;
+    s.push(1);
+    cout << s.pop() << "\n";
+}
+--- hints
+vector's pop_back returns nothing. Take the value with back() first.
+--- tests
+Whole numbers ;; js: await printed('Stack<int> s; s.push(1); s.push(2); cout << s.pop() << s.size() << s.empty();') ==> ["210"]
+Strings ;; js: await printed('Stack<string> s; s.push("a"); s.push("b"); cout << s.pop() << s.pop() << s.empty();') ==> ["ba1"]
+Empty ;; js: await printed('Stack<int> s; try { s.pop(); } catch (const out_of_range& e) { cout << e.what(); }') ==> ["empty"]
+Finds things ;; js: await printed('vector<int> v = {1, 2}; cout << contains(v, 2) << contains(v, 5);') ==> ["10"]
+=== lambda | A function on the spot | Dart Bug
+A **lambda** is a small function with no name. `[ ]` lists the outside variables it takes along:
+
+```run
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <numeric>
+using namespace std;
+
+int main() {
+    vector<int> v = {5, 2, 8, 1};
+    int limit = 3;
+    cout << count_if(v.begin(), v.end(), [limit](int x) { return x > limit; }) << "\n";
+    cout << accumulate(v.begin(), v.end(), 0) << "\n";
+    sort(v.begin(), v.end(), [](int a, int b) { return a > b; });
+    cout << v[0] << "\n";
+}
+```
+
+- `[limit]` copies it in, `[&limit]` uses a reference (changes the original), `[&]` references everything.
+- Common algorithms: `sort`, `find_if`, `count_if`, `any_of`, `all_of`, `accumulate`, `max_element`.
+--- task
+`struct Player { string name; int score; bool active; }`. Write:
+`vector<Player> ranking(vector<Player> ps)`: keep only the active ones, highest score first, by name when tied;
+`int totalScore(const vector<Player>& ps)`, using `accumulate`;
+`function<int()> counter(int step)`: return a function that adds step on every call and returns the result (use `mutable`: `[n = 0, step]() mutable { ... }`).
+--- start
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <numeric>
+#include <functional>
+using namespace std;
+
+struct Player {
+    string name;
+    int score;
+    bool active;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <numeric>
+#include <functional>
+using namespace std;
+
+struct Player {
+    string name;
+    int score;
+    bool active;
+};
+
+vector<Player> ranking(vector<Player> ps) {
+    vector<Player> out;
+    for (const auto& p : ps) {
+        if (p.active) out.push_back(p);
+    }
+    sort(out.begin(), out.end(), [](const Player& a, const Player& b) {
+        return a.score != b.score ? a.score > b.score : a.name < b.name;
+    });
+    return out;
+}
+int totalScore(const vector<Player>& ps) {
+    return accumulate(ps.begin(), ps.end(), 0, [](int sum, const Player& p) { return sum + p.score; });
+}
+function<int()> counter(int step) {
+    return [n = 0, step]() mutable {
+        n += step;
+        return n;
+    };
+}
+
+int main() {
+    auto next = counter(5);
+    next();
+    cout << next() << "\n";
+}
+--- hints
+accumulate can take a fourth argument: how to add the next item to the result so far.
+Compare function: if the scores differ compare scores, otherwise compare names.
+--- tests
+Ranking ;; js: await printed('vector<Player> ps = {{"b", 5, true}, {"a", 5, true}, {"c", 9, false}, {"d", 7, true}}; for (const auto& p : ranking(ps)) cout << p.name;') ==> ["dab"]
+Total score ;; js: await printed('vector<Player> ps = {{"b", 5, true}, {"c", 9, false}}; cout << totalScore(ps);') ==> ["14"]
+Counters are independent ;; js: await printed('auto a = counter(5); auto b = counter(1); a(); a(); cout << a() << " " << b();') ==> ["15 1"]
+=== final | Dungeon algorithms | Steel Grand Boss
+The standard form of a contest problem: read the input, work out the answer, print it. Use `queue`, `vector` and `priority_queue`.
+
+```run
+#include <iostream>
+#include <queue>
+using namespace std;
+int main() {
+    queue<pair<int, int>> q;
+    q.push({0, 3});
+    auto [r, c] = q.front();
+    q.pop();
+    cout << r << c << q.empty() << "\n";
+}
+```
+--- task
+The first line has the number of rows and columns, followed by the map: `S` start, `E` exit, `#` wall, `.` path, `*` treasure. Print two lines:
+First line: the fewest steps from S to E (up, down, left, right), or `-1` if it cannot be reached.
+Second line: how many treasures **can be reached** from S.
+--- stdin
+4 5
+S.#.*
+..#.#
+*...E
+###.*
+--- start
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int rows, cols;
+    cin >> rows >> cols;
+    vector<string> grid(rows);
+    for (auto& line : grid) cin >> line;
+
+}
+--- sol
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int rows, cols;
+    cin >> rows >> cols;
+    vector<string> grid(rows);
+    for (auto& line : grid) cin >> line;
+
+    vector<vector<int>> dist(rows, vector<int>(cols, -1));
+    queue<pair<int, int>> q;
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (grid[r][c] == 'S') {
+                q.push({r, c});
+                dist[r][c] = 0;
+            }
+        }
+    }
+    int steps = -1, treasure = 0;
+    int dr[] = {1, -1, 0, 0};
+    int dc[] = {0, 0, 1, -1};
+    while (!q.empty()) {
+        auto [r, c] = q.front();
+        q.pop();
+        if (grid[r][c] == 'E') steps = dist[r][c];
+        if (grid[r][c] == '*') treasure++;
+        for (int i = 0; i < 4; i++) {
+            int nr = r + dr[i], nc = c + dc[i];
+            if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+            if (grid[nr][nc] == '#' || dist[nr][nc] != -1) continue;
+            dist[nr][nc] = dist[r][c] + 1;
+            q.push({nr, nc});
+        }
+    }
+    cout << steps << "\n" << treasure << "\n";
+}
+--- hints
+Fill dist with -1 first. It marks "not visited" and also holds the number of steps.
+Keep the four directions in two arrays dr and dc and loop over them.
+First check whether you are still on the map, then whether it is a wall.
+--- tests
+Example ;; js: LINES ==> ["6", "3"]
+No way through ;; js: await rerun("2 3", "S#E", "*#*") ==> ["-1", "1"]
+Straight line ;; js: await rerun("1 4", "S*.E") ==> ["3", "1"]

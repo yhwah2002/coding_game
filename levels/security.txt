@@ -1,0 +1,559 @@
+### 城門 | 使用者輸入都不可信
+=== mindset | 像守城的人一樣想 | 天真蟲
+資安的第一課：**所有從外面來的東西都可能是壞的**，包括網址、表單、標頭、Cookie、上傳的檔案，甚至別人的 API 回應。
+
+三個原則：
+- **最小權限**：只給剛好需要的權限
+- **縱深防禦**：一道防線會破，所以要有好幾道
+- **預設安全**：忘記設定時，結果應該是拒絕，不是放行
+
+這個遊戲教的都是**保護自己的程式**。沒有得到同意就去試別人的網站，是違法的。
+--- quiz
+? 前端已經檢查過年齡是數字，後端還要檢查嗎？
+- 不用，重複了
+* 要，任何人都能跳過你的網頁直接呼叫 API
+- 只有手機版要
+> 前端檢查是為了好用，後端檢查才是為了安全。
+? 資料庫帳號要給網站什麼權限？
+- 管理員，省得麻煩
+* 只給它需要的讀寫，不能刪表、不能改權限
+- 不用帳號
+> 這是最小權限：就算被攻破，損失也有限。
+? 收到一封「你的帳號異常，請點這裡登入」的信，最好的做法？
+- 點進去看看
+- 回信問清楚
+* 不點連結，自己打開官方網站查看
+> 釣魚是最常見的入侵方式，工程師也常中招。
+? 找到同學網站的漏洞，應該？
+- 先進去看看有什麼資料
+- 公開在社群上
+* 停手，私下告訴同學，等他修好
+> 沒有授權的測試可能違法。很多公司有公開的漏洞回報管道。
+=== sqli | 一句話搬空資料庫 | 注射蟲
+把使用者的文字直接接進 SQL，他就能改變你的指令：
+
+```
+"SELECT * FROM users WHERE name = '" + name + "'"
+name 輸入  x' OR '1'='1
+變成  ... WHERE name = 'x' OR '1'='1'    ← 全部的人都出來了
+```
+
+解法是**參數化查詢**：指令和資料分開送，資料永遠只是資料。
+
+```
+db.prepare("SELECT * FROM users WHERE name = ?").all(name)
+```
+
+欄位名和排序方向不能用 `?`，要用**允許清單**。
+--- task
+修好 `search(name, sort)`：名稱用參數帶入；`sort` 只允許 `name` 和 `age`，其他一律當作 `name`。回傳列的陣列。
+--- start
+import Database from "better-sqlite3";
+const db = new Database(":memory:");
+db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, age INTEGER, password TEXT);
+INSERT INTO users VALUES (1, '小蛇', 30, 'secret-1'), (2, '小蛇', 20, 'secret-2'), (3, '阿貓', 25, 'secret-3')`);
+
+function search(name, sort) {
+  return db.prepare(`SELECT id, name, age FROM users WHERE name = '${name}' ORDER BY ${sort}`).all();
+}
+--- sol
+import Database from "better-sqlite3";
+const db = new Database(":memory:");
+db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, age INTEGER, password TEXT);
+INSERT INTO users VALUES (1, '小蛇', 30, 'secret-1'), (2, '小蛇', 20, 'secret-2'), (3, '阿貓', 25, 'secret-3')`);
+
+function search(name, sort) {
+  const column = ["name", "age"].includes(sort) ? sort : "name";
+  return db.prepare(`SELECT id, name, age FROM users WHERE name = ? ORDER BY ${column}`).all(name);
+}
+--- hints
+值用 ?，再從 .all(name) 帶進去。
+["name", "age"].includes(sort) ? sort : "name"
+--- tests
+正常搜尋 ;; search("小蛇", "age").map(u => u.id) ==> [2, 1]
+撈不出全部的人 ;; search("x' OR '1'='1", "name") ==> []
+偷不到密碼 ;; search("x' UNION SELECT id, password, age FROM users --", "name") ==> []
+排序不能亂塞 ;; search("小蛇", "(CASE WHEN password LIKE 's%' THEN id END) DESC").length ==> 2
+名字有引號也正常 ;; search("O'Brien", "name") ==> []
+=== xss | 留言變成程式 | 寄生蟲
+有人留言寫 `<img src=x onerror="偷走你的登入資料">`，如果你把它當 HTML 顯示，**每個看到的人都會執行它**。這叫 **XSS**。
+
+防法：
+- 顯示時做**跳脫**：`<` 變成 `&lt;`，瀏覽器就只把它當文字
+- 用 `textContent`、React 的 `{}`，它們會自動處理
+- 小心例外：`innerHTML`、`dangerouslySetInnerHTML`、`href="javascript:..."`
+--- task
+寫 `escapeHtml(s)`：把 `&`、`<`、`>`、`"`、`'` 換成 `&amp;`、`&lt;`、`&gt;`、`&quot;`、`&#39;`。寫 `safeUrl(u)`：只允許 `http:`、`https:`、`mailto:`，其他或無法解析的回傳 `"#"`（用 `new URL(u)`）。寫 `comment({ name, text, url })`，回傳 `<p><a href="網址">名字</a>：內容</p>`，全部處理好。
+--- start
+function comment({ name, text, url }) {
+  return `<p><a href="${url}">${name}</a>：${text}</p>`;
+}
+--- sol
+const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
+
+function safeUrl(u) {
+  try {
+    return ["http:", "https:", "mailto:"].includes(new URL(u).protocol) ? u : "#";
+  } catch {
+    return "#";
+  }
+}
+function comment({ name, text, url }) {
+  return `<p><a href="${escapeHtml(safeUrl(url))}">${escapeHtml(name)}</a>：${escapeHtml(text)}</p>`;
+}
+--- hints
+用一次 replace 加對照表，就不會把 &lt; 的 & 又換一次。
+網址先檢查協定，再跳脫引號，兩個都要做。
+--- tests
+跳脫 ;; escapeHtml(`<b a="1">'&'</b>`) ==> "&lt;b a=&quot;1&quot;&gt;&#39;&amp;&#39;&lt;/b&gt;"
+正常網址 ;; safeUrl("https://a.com/?q=1") ==> "https://a.com/?q=1"
+危險的網址 ;; [safeUrl("javascript:alert(1)"), safeUrl(" JaVaScRiPt:alert(1)"), safeUrl("data:text/html,x"), safeUrl("亂打")] ==> ["#", "#", "#", "#"]
+留言變不成程式 ;; comment({ name: "<script>", text: "<img onerror=x>", url: "javascript:x" }) ==> "<p><a href=\"#\">&lt;script&gt;</a>：&lt;img onerror=x&gt;</p>"
+引號逃不出屬性 ;; comment({ name: "a", text: "b", url: 'https://a.com/"onclick="x' }).includes('"onclick') ==> false
+=== path | 走到不該去的地方 | 越界魔王
+`GET /files?name=../../.env`，`..` 是回上一層，你的金鑰就被下載走了。這叫**路徑穿越**。
+
+同一家族還有：上傳檔案時用使用者給的檔名、解壓縮時檔名帶 `../`。
+
+最可靠的做法：先算出**最後真正的位置**，再確認還在允許的資料夾裡。
+--- task
+寫 `resolve(base, name)`：回傳正規化後的完整路徑；跑出 `base`、是絕對路徑（`/` 開頭）、含有空字元 `\0`，都丟 `Error("不允許的路徑")`。`.` 和空的片段忽略，`..` 回上一層。例如 `resolve("/data", "a/./b/../c.txt")` 是 `/data/a/c.txt`。
+--- start
+function resolve(base, name) {
+  return base + "/" + name.replaceAll("../", "");
+}
+--- sol
+function resolve(base, name) {
+  const bad = () => { throw new Error("不允許的路徑"); };
+  if (name.startsWith("/") || name.includes("\0")) bad();
+  const out = [];
+  for (const part of name.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!out.length) bad();
+      out.pop();
+    } else {
+      out.push(part);
+    }
+  }
+  return [base, ...out].join("/");
+}
+--- hints
+直接刪掉 "../" 沒有用："....//" 刪掉中間之後又變回 "../"。
+用陣列一段一段走，遇到 .. 就 pop，陣列空了還要 pop 就是跑出去了。
+--- tests
+正常 ;; resolve("/data", "a/./b/../c.txt") ==> "/data/a/c.txt"
+往上跑 ;; await message(() => resolve("/data", "../.env")) ==> "不允許的路徑"
+先進去再跑出來 ;; await throws(() => resolve("/data", "a/../../etc/passwd")) ==> "Error"
+絕對路徑和空字元 ;; [await throws(() => resolve("/data", "/etc/passwd")), await throws(() => resolve("/data", "a.txt\0.png"))] ==> ["Error", "Error"]
+奇怪的寫法只是普通檔名 ;; resolve("/data", "....//a") ==> "/data/..../a"
+### 金庫 | 密碼與身分
+=== password | 密碼不能存 | 明碼蟲
+資料庫總有一天會外洩。到時候外面看到的應該是一堆無用的亂碼。
+
+- **雜湊**：單向，不能還原。加密：可以還原。密碼要用雜湊。
+- 加**鹽**：每個人加一段不同的亂數，一樣的密碼看起來也不一樣，對照表就沒用了。
+- 用**故意很慢**的演算法：bcrypt、argon2。SHA-256 太快，一秒能猜幾十億次。
+- 好的密碼規則：**長度最重要**，擋掉常見密碼，不要逼人每月換。
+--- task
+用 `crypto` 自己做一次，了解原理（實際專案請用 bcrypt 或 argon2）。`hash(password, salt)`：salt 沒給就用 `crypto.randomBytes(8).toString("hex")`，把 `salt + password` 做 SHA-256，再對「salt + 上次結果」重複 1000 次，回傳 `salt$結果`。`verify(password, stored)` 回傳對不對，用 `crypto.timingSafeEqual` 比較。
+--- start
+import crypto from "crypto";
+const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+function hash(password) {
+  return sha(password);
+}
+function verify(password, stored) {
+  return hash(password) === stored;
+}
+--- sol
+import crypto from "crypto";
+const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+function hash(password, salt = crypto.randomBytes(8).toString("hex")) {
+  let h = sha(salt + password);
+  for (let i = 0; i < 1000; i++) h = sha(salt + h);
+  return `${salt}$${h}`;
+}
+function verify(password, stored) {
+  const [salt] = stored.split("$");
+  return crypto.timingSafeEqual(Buffer.from(hash(password, salt)), Buffer.from(stored));
+}
+--- hints
+驗證時從存的字串拿出 salt，用同樣的 salt 再算一次。
+timingSafeEqual 要給兩個一樣長的 Buffer：Buffer.from(字串)。
+--- tests
+看不到密碼 ;; hash("hunter2").includes("hunter2") ==> false
+同樣密碼、不同結果 ;; hash("abc") !== hash("abc")
+格式正確 ;; /^[0-9a-f]{16}\$[0-9a-f]{64}$/.test(hash("abc"))
+驗證 ;; (() => { const s = hash("abc"); return [verify("abc", s), verify("abd", s)]; })() ==> [true, false]
+有重複很多次 ;; hash("abc", "00").split("$")[1] !== sha("00abc")
+=== token | 偽造的通行證 | 冒牌蟲
+JWT 分成三段：`標頭.內容.簽章`。前兩段只是 base64，**任何人都讀得到**；簽章用只有伺服器知道的金鑰算出來，改了內容簽章就對不上。
+
+常見的錯：
+- 只解碼、沒驗證簽章
+- 沒有檢查過期時間
+- 金鑰太短，或寫死在程式裡
+--- task
+自己寫簽章式通行證。`sign(data, secret, ttl)`：內容是 `{ ...data, exp: now() + ttl }` 的 JSON 做 base64url，簽章是對內容那段做 HMAC-SHA256（base64url），回傳 `內容.簽章`。`verify(token, secret)`：簽章不對、過期（`exp <= now()`）、格式壞掉都回傳 `null`，正確回傳內容物件。
+--- start
+import crypto from "crypto";
+let clock = 1000;
+const now = () => clock;
+
+function sign(data, secret, ttl) {
+  return Buffer.from(JSON.stringify(data)).toString("base64url");
+}
+function verify(token, secret) {
+  return JSON.parse(Buffer.from(token, "base64url").toString());
+}
+--- sol
+import crypto from "crypto";
+let clock = 1000;
+const now = () => clock;
+
+const mac = (body, secret) => crypto.createHmac("sha256", secret).update(body).digest("base64url");
+
+function sign(data, secret, ttl) {
+  const body = Buffer.from(JSON.stringify({ ...data, exp: now() + ttl })).toString("base64url");
+  return `${body}.${mac(body, secret)}`;
+}
+function verify(token, secret) {
+  const [body, sig] = String(token).split(".");
+  if (!sig || sig !== mac(body, secret)) return null;
+  const data = JSON.parse(Buffer.from(body, "base64url").toString());
+  return data.exp > now() ? data : null;
+}
+--- hints
+crypto.createHmac("sha256", secret).update(body).digest("base64url")
+先驗簽章，通過了才去解析內容。
+--- tests
+可以用 ;; verify(sign({ id: 1 }, "k", 60), "k") ==> { id: 1, exp: 1060 }
+金鑰不同 ;; verify(sign({ id: 1 }, "k", 60), "other") ==> null
+改內容會被發現 ;; (() => { const [, s] = sign({ id: 1 }, "k", 60).split("."); const b = Buffer.from(JSON.stringify({ id: 1, admin: true, exp: 9999 })).toString("base64url"); return verify(b + "." + s, "k"); })() ==> null
+過期 ;; (() => { const t = sign({ id: 1 }, "k", 60); clock += 60; const r = verify(t, "k"); clock -= 60; return r; })() ==> null
+亂七八糟 ;; [verify("abc", "k"), verify("", "k"), verify("a.b.c", "k")] ==> [null, null, null]
+=== access | 改個數字就看到別人的 | 偷窺蟲
+登入後打開 `/orders/1001`，把網址改成 `1002`，看到別人的訂單。這叫 **IDOR**，是真實世界最常見的漏洞之一。
+
+每次用 id 拿東西，都要問：**這個人可以看這一筆嗎？**
+
+另一個常見的是**大量指派**：把 `req.body` 整包存進去，有人就多送一個 `role: "admin"`。只拿你允許的欄位。
+--- task
+修好三條路由（`req.user` 已經有了，沒登入是 `undefined`）：`GET /orders/:id` 沒登入 401；不存在**或不是自己的**都回 404（不洩漏存在與否），admin 可以看全部。`PATCH /me` 只能改 `name` 和 `city`，沒登入 401。`GET /admin/users` 只有 admin，其他人 403、沒登入 401，而且不能回傳 `hash`。
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+const users = [{ id: 1, name: "Amy", city: "台北", role: "user", hash: "x1" }, { id: 2, name: "Bob", city: "台中", role: "user", hash: "x2" }, { id: 3, name: "Root", city: "雲端", role: "admin", hash: "x3" }];
+const orders = [{ id: 1, userId: 1, item: "茶" }, { id: 2, userId: 2, item: "書" }];
+app.use((req, res, next) => { req.user = users.find((u) => u.id === Number(req.get("x-user"))); next(); });
+
+app.get("/orders/:id", (req, res) => res.json(orders.find((o) => o.id === Number(req.params.id))));
+app.patch("/me", (req, res) => res.json(Object.assign(req.user, req.body)));
+app.get("/admin/users", (req, res) => res.json(users));
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+const users = [{ id: 1, name: "Amy", city: "台北", role: "user", hash: "x1" }, { id: 2, name: "Bob", city: "台中", role: "user", hash: "x2" }, { id: 3, name: "Root", city: "雲端", role: "admin", hash: "x3" }];
+const orders = [{ id: 1, userId: 1, item: "茶" }, { id: 2, userId: 2, item: "書" }];
+app.use((req, res, next) => { req.user = users.find((u) => u.id === Number(req.get("x-user"))); next(); });
+
+const view = ({ hash, ...rest }) => rest;
+const login = (req, res, next) => (req.user ? next() : res.status(401).json({ error: "請先登入" }));
+const admin = (req, res, next) => (req.user.role === "admin" ? next() : res.status(403).json({ error: "沒有權限" }));
+
+app.get("/orders/:id", login, (req, res) => {
+  const order = orders.find((o) => o.id === Number(req.params.id));
+  if (!order || (order.userId !== req.user.id && req.user.role !== "admin")) {
+    return res.status(404).json({ error: "找不到" });
+  }
+  res.json(order);
+});
+app.patch("/me", login, (req, res) => {
+  const { name = req.user.name, city = req.user.city } = req.body;
+  Object.assign(req.user, { name, city });
+  res.json(view(req.user));
+});
+app.get("/admin/users", login, admin, (req, res) => res.json(users.map(view)));
+--- hints
+把 login 和 admin 寫成中介軟體，路由就能一眼看出誰能用。
+只拿允許的欄位：const { name = ..., city = ... } = req.body;
+--- tests
+看自己的 ;; (await call("GET", "/orders/1", { headers: { "x-user": "1" } })).body.item ==> "茶"
+看別人的 ;; (await call("GET", "/orders/2", { headers: { "x-user": "1" } })).status ==> 404
+沒登入 ;; [(await call("GET", "/orders/1")).status, (await call("PATCH", "/me", { body: {} })).status, (await call("GET", "/admin/users")).status] ==> [401, 401, 401]
+管理員可以看 ;; (await call("GET", "/orders/2", { headers: { "x-user": "3" } })).status ==> 200
+不能幫自己升級 ;; (await call("PATCH", "/me", { headers: { "x-user": "1" }, body: { name: "A", role: "admin" } }), [users[0].name, users[0].role]) ==> ["A", "user"]
+管理頁 ;; [(await call("GET", "/admin/users", { headers: { "x-user": "1" } })).status, (await call("GET", "/admin/users", { headers: { "x-user": "3" } })).body.some(u => u.hash)] ==> [403, false]
+=== csrf | 借刀殺人 | 附身魔王
+你登入了銀行，又打開一個壞網站。壞網站偷偷送出「轉帳」表單到銀行，瀏覽器會**自動帶上你的 Cookie**，銀行以為是你。這叫 **CSRF**。
+
+防法：
+- Cookie 加 `SameSite=Lax` 或 `Strict`：從別的網站來就不帶
+- `HttpOnly`：JavaScript 讀不到，XSS 偷不走
+- `Secure`：只走 HTTPS
+- 檢查 `Origin` 標頭是不是自己
+--- task
+寫 `sessionCookie(id)`：回傳 `sid=編號; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`。寫中介軟體 `checkOrigin(allowed)`：`GET`、`HEAD`、`OPTIONS` 放行；其他方法的 `Origin` 標頭不在 allowed 裡（包含沒給），回 403 `{ error: "來源不允許" }`。用在 `POST /transfer`（回 `{ ok: true }`），允許 `https://bank.test`。
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+
+function sessionCookie(id) {
+  return `sid=${id}`;
+}
+app.get("/", (req, res) => res.json({ home: true }));
+app.post("/transfer", (req, res) => res.json({ ok: true }));
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+
+function sessionCookie(id) {
+  return `sid=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`;
+}
+function checkOrigin(allowed) {
+  return (req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    if (!allowed.includes(req.get("origin"))) return res.status(403).json({ error: "來源不允許" });
+    next();
+  };
+}
+app.use(checkOrigin(["https://bank.test"]));
+
+app.get("/", (req, res) => res.json({ home: true }));
+app.post("/transfer", (req, res) => res.json({ ok: true }));
+--- hints
+用完整比對 includes 在陣列裡找，不要用 startsWith，不然 https://bank.test.evil.com 會過關。
+app.use(checkOrigin([...])) 要放在路由前面。
+--- tests
+Cookie 設定 ;; sessionCookie("abc") ==> "sid=abc; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400"
+自己的網站 ;; (await call("POST", "/transfer", { headers: { origin: "https://bank.test" } })).body ==> { ok: true }
+壞網站 ;; (await call("POST", "/transfer", { headers: { origin: "https://evil.test" } })).status ==> 403
+長得很像的網站 ;; (await call("POST", "/transfer", { headers: { origin: "https://bank.test.evil.com" } })).status ==> 403
+沒有來源 ;; (await call("POST", "/transfer")).status ==> 403
+讀取不受影響 ;; (await call("GET", "/")).status ==> 200
+### 戰情室 | 長期防守
+=== ssrf | 幫壞人跑腿 | 內鬼蟲
+你做了「輸入網址，產生預覽圖」的功能。有人輸入 `http://169.254.169.254/`，你的伺服器就乖乖去拿雲端內部的金鑰。這叫 **SSRF**，AI 代理會自己抓網頁之後更常見。
+
+要擋：
+- 只允許 `https:`
+- 擋掉內部位址：`localhost`、`127.x`、`10.x`、`172.16` 到 `172.31`、`192.168.x`、`169.254.x`
+- 最好是允許清單
+- 真實系統還要檢查 DNS 解析後的位址，也不要自動跟著轉址
+--- task
+寫 `isSafeUrl(text)`：是 https、沒有帳號密碼（`url.username`、`url.password`）、主機不是 `localhost` 或 `.localhost`、`.internal`、`.local` 結尾、不是上面列的內部 IPv4、也不是 IPv6 位址（`[` 開頭），才回傳 true。解析失敗是 false。`new URL()` 會把 `https://2130706433` 這種怪寫法自動轉成 `127.0.0.1`。
+--- start
+function isSafeUrl(text) {
+  return text.startsWith("https://");
+}
+--- sol
+function isSafeUrl(text) {
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return false;
+  }
+  const host = url.hostname;
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  if (host.startsWith("[") || /(^|\.)localhost$|\.internal$|\.local$/.test(host)) return false;
+  const ip = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  if (ip) {
+    const [a, b] = [Number(ip[1]), Number(ip[2])];
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if ((a === 192 && b === 168) || (a === 169 && b === 254)) return false;
+  }
+  return true;
+}
+--- hints
+一定要用 url.hostname 檢查，不要用原本的文字，寫法太多種了。
+先判斷是不是 IPv4，再拿前兩個數字比。
+--- tests
+正常的 ;; [isSafeUrl("https://example.com/a.png"), isSafeUrl("https://8.8.8.8/"), isSafeUrl("https://172.32.0.1/")] ==> [true, true, true]
+不是 https ;; [isSafeUrl("http://example.com"), isSafeUrl("file:///etc/passwd"), isSafeUrl("亂打")] ==> [false, false, false]
+內部位址 ;; ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "localhost", "db.internal"].map(h => isSafeUrl("https://" + h + "/")) ==> [false, false, false, false, false, false, false]
+偽裝的寫法 ;; [isSafeUrl("https://2130706433/"), isSafeUrl("https://0x7f.1/"), isSafeUrl("https://[::1]/")] ==> [false, false, false]
+用 @ 騙人 ;; isSafeUrl("https://example.com@evil.test/") ==> false
+=== secrets | 金鑰外洩現場 | 漏水蟲
+金鑰一旦推上公開的 GitHub，**幾分鐘內就會被機器人用掉**。就算馬上刪除，歷史紀錄裡還在。
+
+正確順序：**先換掉金鑰**，再查有沒有被用過，最後才清歷史。
+
+預防：金鑰放環境變數、`.env` 加進 `.gitignore`、提交前自動掃描、紀錄檔不要印出個資。
+--- task
+寫 `findSecrets(files)`：`files` 是 `{檔名: 內容}`，回傳 `[{ file, line, type }]`（行號從 1），規則：`AKIA` 加 16 個大寫英數是 `aws`；`sk-` 加至少 20 個英數、`_` 或 `-` 是 `api`；`-----BEGIN` 且含 `PRIVATE KEY-----` 是 `key`。檔名以 `.example` 結尾的跳過。寫 `redact(text)`：把信箱變成 `[信箱]`、手機 `09xxxxxxxx`（可以有 `-` 分成 4-3-3）變成 `[電話]`、`sk-...` 變成 `[金鑰]`。
+--- start
+function findSecrets(files) {
+  return [];
+}
+function redact(text) {
+  return text;
+}
+--- sol
+const RULES = [
+  ["aws", /\bAKIA[A-Z0-9]{16}\b/],
+  ["api", /\bsk-[\w-]{20,}/],
+  ["key", /-----BEGIN .*PRIVATE KEY-----/],
+];
+
+function findSecrets(files) {
+  const found = [];
+  for (const [file, text] of Object.entries(files)) {
+    if (file.endsWith(".example")) continue;
+    text.split("\n").forEach((l, i) => {
+      for (const [type, re] of RULES) if (re.test(l)) found.push({ file, line: i + 1, type });
+    });
+  }
+  return found;
+}
+function redact(text) {
+  return text
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[信箱]")
+    .replace(/\bsk-[\w-]{20,}/g, "[金鑰]")
+    .replace(/\b09\d{2}-?\d{3}-?\d{3}\b/g, "[電話]");
+}
+--- hints
+把規則做成陣列 [類型, 正規表示式]，之後要加很方便。
+可有可無的減號寫成 -?。
+--- tests
+找到金鑰和行號 ;; findSecrets({ "a.js": "ok\nconst k = 'sk-" + "a1b2c3d4e5f6g7h8i9j0'" }) ==> [{ file: "a.js", line: 2, type: "api" }]
+AWS 和私鑰 ;; findSecrets({ "x": "AKIA" + "ABCDEFGHIJKLMNOP", "y": "-----BEGIN RSA " + "PRIVATE KEY-----" }).map(f => f.type) ==> ["aws", "key"]
+範例檔跳過 ;; findSecrets({ ".env.example": "sk-" + "x".repeat(30) }) ==> []
+普通文字不誤報 ;; findSecrets({ "a": "sk-short AKIA123" }) ==> []
+遮掉個資 ;; redact("amy@x.com 電話 0912-345-678 或 0987654321") ==> "[信箱] 電話 [電話] 或 [電話]"
+=== final | 滲透測試報告 | 駭客大魔王
+最後一關：這個小網站剛被檢查過，報告列了八個問題。全部修好才能上線。
+
+順序建議：先修會讓陌生人拿到資料的，再修其他的。
+--- task
+修好這個留言網站，功能不能壞：
+1. 搜尋有 SQL 注入。
+2. 顯示留言有 XSS（跳脫 `& < > " '`）。
+3. `/login` 帳號不存在和密碼錯的訊息要一樣：401 `{ error: "帳號或密碼錯誤" }`。
+4. 同一個 IP 登入**失敗** 5 次後，回 429（不論密碼對不對）。
+5. 刪除要檢查是不是作者：沒登入 401、不是作者 403、沒有這則 404、成功 204。
+6. 新增留言要登入，作者用登入的人；內容去空白後 1 到 200 字，否則 400。
+7. 錯誤不能洩漏內部訊息：一律 500 `{ error: "伺服器錯誤" }`。
+8. `SECRET` 從 `process.env.SECRET` 讀，沒有就在啟動時丟錯。
+--- files
+@@ .env
+SECRET=from-env-please
+--- start
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import Database from "better-sqlite3";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+const SECRET = "123456";
+const db = new Database(":memory:");
+db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, hash TEXT); CREATE TABLE posts(id INTEGER PRIMARY KEY, author TEXT, text TEXT)");
+db.prepare("INSERT INTO users(name, hash) VALUES (?, ?)").run("amy", bcrypt.hashSync("tea-time", 4));
+db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run("amy", "嗨 <3");
+
+app.post("/login", (req, res) => {
+  const user = db.prepare("SELECT * FROM users WHERE name = ?").get(req.body.name);
+  if (!user) return res.status(404).json({ error: "沒有這個帳號" });
+  if (!bcrypt.compareSync(req.body.password, user.hash)) return res.status(401).json({ error: "密碼錯誤" });
+  res.json({ token: jwt.sign({ name: user.name }, SECRET) });
+});
+app.get("/posts", (req, res) => {
+  const rows = db.prepare(`SELECT * FROM posts WHERE text LIKE '%${req.query.q ?? ""}%'`).all();
+  res.send(rows.map((p) => `<li>${p.author}：${p.text}</li>`).join(""));
+});
+app.post("/posts", (req, res) => {
+  db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run(req.body.author, req.body.text);
+  res.sendStatus(201);
+});
+app.delete("/posts/:id", (req, res) => {
+  db.prepare("DELETE FROM posts WHERE id = ?").run(req.params.id);
+  res.sendStatus(204);
+});
+app.get("/crash", () => { throw new Error("連不到 10.0.0.5"); });
+app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+--- sol
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import Database from "better-sqlite3";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+const SECRET = process.env.SECRET;
+if (!SECRET) throw new Error("缺少 SECRET");
+const db = new Database(":memory:");
+db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, hash TEXT); CREATE TABLE posts(id INTEGER PRIMARY KEY, author TEXT, text TEXT)");
+db.prepare("INSERT INTO users(name, hash) VALUES (?, ?)").run("amy", bcrypt.hashSync("tea-time", 4));
+db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run("amy", "嗨 <3");
+
+const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
+const fails = new Map();
+
+function login(req, res, next) {
+  try {
+    req.user = jwt.verify((req.get("authorization") ?? "").replace("Bearer ", ""), SECRET);
+  } catch {
+    return res.status(401).json({ error: "請先登入" });
+  }
+  next();
+}
+
+app.post("/login", (req, res) => {
+  const count = fails.get(req.ip) ?? 0;
+  if (count >= 5) return res.status(429).json({ error: "試太多次了，請稍後再來" });
+  const user = db.prepare("SELECT * FROM users WHERE name = ?").get(String(req.body?.name ?? ""));
+  if (!user || !bcrypt.compareSync(String(req.body?.password ?? ""), user.hash)) {
+    fails.set(req.ip, count + 1);
+    return res.status(401).json({ error: "帳號或密碼錯誤" });
+  }
+  fails.delete(req.ip);
+  res.json({ token: jwt.sign({ name: user.name }, SECRET, { expiresIn: "1h" }) });
+});
+app.get("/posts", (req, res) => {
+  const rows = db.prepare("SELECT * FROM posts WHERE text LIKE ?").all(`%${req.query.q ?? ""}%`);
+  res.send(rows.map((p) => `<li>${esc(p.author)}：${esc(p.text)}</li>`).join(""));
+});
+app.post("/posts", login, (req, res) => {
+  const text = String(req.body?.text ?? "").trim();
+  if (!text || text.length > 200) return res.status(400).json({ error: "內容要 1 到 200 字" });
+  db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run(req.user.name, text);
+  res.sendStatus(201);
+});
+app.delete("/posts/:id", login, (req, res) => {
+  const post = db.prepare("SELECT * FROM posts WHERE id = ?").get(Number(req.params.id));
+  if (!post) return res.status(404).json({ error: "找不到" });
+  if (post.author !== req.user.name) return res.status(403).json({ error: "這不是你的留言" });
+  db.prepare("DELETE FROM posts WHERE id = ?").run(post.id);
+  res.sendStatus(204);
+});
+app.get("/crash", () => { throw new Error("連不到 10.0.0.5"); });
+app.use((err, req, res, next) => {
+  console.error(err.message);
+  res.status(500).json({ error: "伺服器錯誤" });
+});
+--- hints
+前面關卡寫過的 login 中介軟體、esc 函式都能拿來用。
+LIKE 也能用參數：WHERE text LIKE ?，帶入 `%${q}%`。
+失敗次數用 Map 記 ip → 次數，登入成功就清掉。
+--- tests
+金鑰來自環境變數 ;; SECRET ==> "from-env-please"
+搜尋不能注入 ;; (await call("GET", "/posts?q=" + encodeURIComponent("%' UNION SELECT id, name, hash FROM users --"))).body.includes("$2") ==> false
+搜尋還能用、內容有跳脫 ;; (await call("GET", "/posts?q=" + encodeURIComponent("嗨"))).body ==> "<li>amy：嗨 &lt;3</li>"
+登入訊息一樣 ;; [await call("POST", "/login", { body: { name: "zz", password: "x" } }), await call("POST", "/login", { body: { name: "amy", password: "x" } })].map(r => [r.status, r.body.error]) ==> [[401, "帳號或密碼錯誤"], [401, "帳號或密碼錯誤"]]
+新增留言 ;; await (async () => { globalThis.T = (await call("POST", "/login", { ip: "7.7.7.7", body: { name: "amy", password: "tea-time" } })).body.token; const h = { headers: { authorization: "Bearer " + T } }; return [(await call("POST", "/posts", { body: { text: "x" } })).status, (await call("POST", "/posts", { ...h, body: { text: " " } })).status, (await call("POST", "/posts", { ...h, body: { author: "老闆", text: "第二則" } })).status, db.prepare("SELECT author FROM posts WHERE id = 2").get().author]; })() ==> [401, 400, 201, "amy"]
+刪除檢查身分 ;; await (async () => { const bob = "Bearer " + jwt.sign({ name: "bob" }, "from-env-please"), amy = "Bearer " + T; const d = async (id, a) => (await call("DELETE", "/posts/" + id, a ? { headers: { authorization: a } } : {})).status; return [await d(1), await d(1, bob), await d(99, amy), await d(1, amy)]; })() ==> [401, 403, 404, 204]
+失敗五次鎖住 ;; await (async () => { const go = (p) => call("POST", "/login", { ip: "6.6.6.6", body: { name: "amy", password: p } }); for (let i = 0; i < 5; i++) await go("bad"); return [(await go("tea-time")).status, (await call("POST", "/login", { ip: "5.5.5.5", body: { name: "amy", password: "tea-time" } })).status]; })() ==> [429, 200]
+錯誤不洩漏 ;; await call("GET", "/crash").then(r => [r.status, r.body]) ==> [500, { error: "伺服器錯誤" }]

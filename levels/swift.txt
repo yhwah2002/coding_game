@@ -1,0 +1,607 @@
+### 海岸 | Swift 的基本動作
+=== start | 第一次飛行 | 雛鳥蟲
+**Swift** 是 Apple 用來做 iPhone、iPad、Mac App 的語言。特色是寫起來簡潔，又會在執行前抓出很多錯誤。
+
+```run
+let name = "小蛇"          // 常數，不能再改
+var level = 1             // 變數，可以改
+level += 1
+print("\(name) 升到 \(level) 級")
+```
+
+- **預設用 `let`**，真的會改才用 `var`。
+- 字串裡用 `\( )` 放變數。
+- 型別會自動推斷，也可以寫明：`var price: Double = 30`。
+- 整數和小數不能直接混算，要轉：`Double(level) * 1.5`。
+--- task
+宣告常數 `slices` 是 8、`people` 是 3。算出 `each`（每人幾片，整數）、`left`（剩幾片）、`average`（Double，平均值）。最後印出 `每人 2 片，剩 2 片`，數字要用變數。
+--- start
+let slices = 8
+let people = 3
+--- sol
+let slices = 8
+let people = 3
+let each = slices / people
+let left = slices % people
+let average = Double(slices) / Double(people)
+print("每人 \(each) 片，剩 \(left) 片")
+--- hints
+整數除整數會去掉小數，% 是餘數。
+兩個都要轉：Double(slices) / Double(people)
+--- tests
+每人幾片 ;; each ==> 2
+剩幾片 ;; left ==> 2
+平均是小數 ;; average > 2.66 && average < 2.67
+印出正確 ;; js: LINES[0] ==> "每人 2 片，剩 2 片"
+有用變數 ;; js: /\\\(each\)/.test(SRC)
+=== control | 分岔與盤旋 | 迷航蟲
+```run
+let score = 85
+if score >= 60 {
+    print("過關")
+}
+switch score {
+case 90...: print("優")
+case 60..<90: print("可以")
+default: print("再加油")
+}
+for i in 1...3 { print(i) }
+for name in ["A", "B"] { print(name) }
+```
+
+- `1...3` 包含 3，`1..<3` 不包含。
+- `switch` 要把所有可能都處理到，不用寫 `break`。
+--- task
+寫 `func fizz(_ n: Int) -> [String]`，回傳 1 到 n 的字串陣列：3 的倍數是 `"Fizz"`、5 的倍數是 `"Buzz"`、都是就是 `"FizzBuzz"`，其他是數字的文字 `String(i)`。用 `result.append(...)` 加入。
+--- start
+func fizz(_ n: Int) -> [String] {
+    var result: [String] = []
+
+    return result
+}
+--- sol
+func fizz(_ n: Int) -> [String] {
+    var result: [String] = []
+    for i in 1...n {
+        if i % 15 == 0 {
+            result.append("FizzBuzz")
+        } else if i % 3 == 0 {
+            result.append("Fizz")
+        } else if i % 5 == 0 {
+            result.append("Buzz")
+        } else {
+            result.append(String(i))
+        }
+    }
+    return result
+}
+--- hints
+同時是 3 和 5 的倍數要最先檢查。
+--- tests
+前五個 ;; fizz(5) ==> ["1", "2", "Fizz", "4", "Buzz"]
+第十五個 ;; fizz(15)[14] ==> "FizzBuzz"
+數量 ;; fizz(30).count ==> 30
+=== functions | 讀起來像句子 | 無名氏蟲
+Swift 的函式呼叫時要寫參數名稱，讀起來像一句話：
+
+```run
+func greet(_ name: String, times: Int = 1) -> String {
+    String(repeating: "嗨，\(name)！", count: times)
+}
+print(greet("小蛇"))
+print(greet("小蛇", times: 2))
+
+func move(from start: Int, to end: Int) -> Int { end - start }
+print(move(from: 3, to: 10))
+```
+
+- `_` 代表呼叫時不用寫名稱。
+- `from start`：外面叫 `from`，裡面叫 `start`。
+- 只有一行時可以省略 `return`。
+--- task
+寫 `price`：呼叫方式是 `price(of: 100, quantity: 3)`，都是 `Int`，`quantity` 預設 1，還有 `discount: Double` 預設 0（0.1 是九折）。回傳 `Int`，用 `Int((...).rounded())` 四捨五入。
+--- start
+func price() -> Int {
+    0
+}
+--- sol
+func price(of base: Int, quantity: Int = 1, discount: Double = 0) -> Int {
+    Int((Double(base * quantity) * (1 - discount)).rounded())
+}
+--- hints
+外面叫 of、裡面叫 base：of base: Int。
+先轉成 Double 再乘：Double(base * quantity) * (1 - discount)
+--- tests
+只給價格 ;; price(of: 100) ==> 100
+數量 ;; price(of: 100, quantity: 3) ==> 300
+打折 ;; price(of: 100, quantity: 3, discount: 0.1) ==> 270
+四捨五入 ;; price(of: 33, discount: 0.5) ==> 17
+=== optional | 可能沒有 | 虛無魔王
+在別的語言，忘記檢查空值是當機的頭號原因。Swift 用型別解決：`String?` 代表「可能有文字，也可能是 `nil`」，**不拆開就不能用**。
+
+```run
+let ages = ["Amy": 20]
+let a = ages["Bob"]            // Int?，可能沒有
+if let a { print("有", a) } else { print("沒有") }
+print(ages["Amy"] ?? 0)        // 沒有就用 0
+
+func half(_ text: String) -> Int? {
+    guard let n = Int(text) else { return nil }   // 不符合就提早離開
+    return n / 2
+}
+print(half("10") ?? -1, half("x") ?? -1)
+```
+
+`!` 是「我保證有」，猜錯就當機，少用。
+--- task
+`users` 是 `[String: [String: String]]`（名稱 → 資料）。寫 `func cityLength(_ name: String) -> Int?`：沒有這個人、或他沒有 `"city"`，回傳 nil；有就回傳城市的字數。寫 `func add(_ a: String, _ b: String) -> String`：兩個都是整數就回傳相加的文字，否則回傳 `"不是數字"`。不可以用 `!` 拆開。
+--- start
+let users = ["Amy": ["city": "台北"], "Bob": [:]]
+
+func cityLength(_ name: String) -> Int? {
+    return nil
+}
+func add(_ a: String, _ b: String) -> String {
+    return ""
+}
+--- sol
+let users = ["Amy": ["city": "台北"], "Bob": [:]]
+
+func cityLength(_ name: String) -> Int? {
+    guard let user = users[name], let city = user["city"] else { return nil }
+    return city.count
+}
+func add(_ a: String, _ b: String) -> String {
+    guard let x = Int(a), let y = Int(b) else { return "不是數字" }
+    return String(x + y)
+}
+--- hints
+一個 guard 可以拆好幾個，用逗號隔開。
+也可以寫 users[name]?["city"]?.count。
+--- tests
+有城市 ;; cityLength("Amy") ?? -1 ==> 2
+沒有這個人 ;; cityLength("Zed") == nil
+沒有城市 ;; cityLength("Bob") == nil
+相加 ;; add("3", "4") ==> "7"
+不是數字 ;; add("3", "x") ==> "不是數字"
+沒有硬拆 ;; js: !/[\w\])]!(?!=)/.test(SRC)
+### 雲層 | 設計自己的型別
+=== collections | 一群一群處理 | 鳥群蟲
+```run
+let nums = [3, 1, 2]
+print(nums.map { $0 * 10 })
+print(nums.filter { $0 > 1 })
+print(nums.reduce(0, +))
+print(nums.sorted(by: >))
+print(["1", "x", "3"].compactMap { Int($0) })   // 轉不了的丟掉
+
+var counts: [String: Int] = [:]
+for w in ["a", "b", "a"] { counts[w, default: 0] += 1 }
+print(counts["a"]!)
+```
+
+`{ $0 * 10 }` 是**閉包**：一小段可以傳來傳去的程式，`$0` 是第一個參數。
+--- task
+寫 `func topWords(_ text: String, _ n: Int) -> [String]`：用空白切開（`text.split(separator: " ")`），全部小寫，回傳次數最多的 n 個字，一樣多照字母順序。
+--- start
+func topWords(_ text: String, _ n: Int) -> [String] {
+    return []
+}
+--- sol
+func topWords(_ text: String, _ n: Int) -> [String] {
+    var counts: [String: Int] = [:]
+    for w in text.lowercased().split(separator: " ") {
+        counts[String(w), default: 0] += 1
+    }
+    let sorted = counts.sorted { a, b in
+        a.value != b.value ? a.value > b.value : a.key < b.key
+    }
+    return Array(sorted.prefix(n)).map { $0.key }
+}
+--- hints
+字典排序後每一項有 .key 和 .value。
+排序：次數不一樣比次數，一樣就比 key。
+取前 n 個：prefix(n)。
+--- tests
+次數最多 ;; topWords("go swift Go rust go swift", 2) ==> ["go", "swift"]
+平手看字母 ;; topWords("b a c", 3) ==> ["a", "b", "c"]
+空字串 ;; topWords("", 3) ==> []
+=== structs | 複製，不共用 | 影分身蟲
+**struct** 是**值型別**：指定給別人時會複製一份，互不影響。**class** 是**參考型別**：大家拿到的是同一個。
+
+```run
+struct Point { var x = 0 }
+var a = Point()
+var b = a
+b.x = 9
+print(a.x, b.x)          // 0 9
+
+class Box { var x = 0 }
+let c = Box()
+let d = c
+d.x = 9
+print(c.x, d.x)          // 9 9
+```
+
+- **預設用 struct**，需要共用狀態才用 class。
+- struct 裡會改到自己的方法要標 `mutating`。
+- **計算屬性**不存值，每次用到才算。
+--- task
+寫 `struct Cart`：`var items: [(name: String, price: Int, qty: Int)] = []`；`mutating func add(_ name: String, price: Int, qty: Int = 1)`；計算屬性 `total`（總金額）和 `isFree`（總金額滿 500 免運）。
+--- start
+struct Cart {
+    var items: [(name: String, price: Int, qty: Int)] = []
+}
+--- sol
+struct Cart {
+    var items: [(name: String, price: Int, qty: Int)] = []
+
+    var total: Int {
+        items.reduce(0) { $0 + $1.price * $1.qty }
+    }
+    var isFree: Bool { total >= 500 }
+
+    mutating func add(_ name: String, price: Int, qty: Int = 1) {
+        items.append((name: name, price: price, qty: qty))
+    }
+}
+var demo = Cart()
+demo.add("茶", price: 30, qty: 2)
+print(demo.total)
+--- hints
+計算屬性：var total: Int { ... }，不用等號。
+reduce(0) { $0 + $1.price * $1.qty }
+--- setup
+var _c = Cart(); _c.add("茶", price: 30, qty: 2); _c.add("蛋糕", price: 90)
+var _d = _c; _d.add("筆電", price: 1000)
+--- tests
+總金額 ;; _c.total ==> 150
+還沒免運 ;; _c.isFree ==> false
+複製後互不影響 ;; [_c.total, _d.total] ==> [150, 1150]
+滿額免運 ;; _d.isFree ==> true
+空的 ;; Cart().total ==> 0
+=== enums | 只有這幾種可能 | 選擇魔王
+Swift 的 **enum** 每一種情況還能帶資料，用來表示「狀態」最適合：
+
+```run
+enum LoadState {
+    case loading
+    case failed(String)
+    case loaded([String])
+}
+func title(_ s: LoadState) -> String {
+    switch s {
+    case .loading: return "載入中"
+    case .failed(let why): return "失敗：\(why)"
+    case .loaded(let items): return "共 \(items.count) 筆"
+    }
+}
+print(title(.failed("沒網路")))
+```
+
+`throws` 的函式會丟錯，呼叫時寫 `try`，用 `do / catch` 接。
+--- task
+定義 `enum OrderError: Error { case empty, tooMany(Int) }` 和 `enum Payment { case cash, card(last4: String) }`。
+寫 `func order(_ qty: Int) throws -> Int`：0 以下丟 `.empty`，超過 10 丟 `.tooMany(qty)`，否則回傳 `qty * 30`。
+寫 `func receipt(_ qty: Int, _ pay: Payment) -> String`：成功是 `"90 元，付現"` 或 `"90 元，卡片 1234"`；`.empty` 是 `"沒有點東西"`；`.tooMany` 是 `"12 份太多了"`。
+--- start
+enum Payment { case cash, card(last4: String) }
+--- sol
+enum Payment { case cash, card(last4: String) }
+enum OrderError: Error { case empty, tooMany(Int) }
+
+func order(_ qty: Int) throws -> Int {
+    if qty <= 0 { throw OrderError.empty }
+    if qty > 10 { throw OrderError.tooMany(qty) }
+    return qty * 30
+}
+func receipt(_ qty: Int, _ pay: Payment) -> String {
+    do {
+        let total = try order(qty)
+        switch pay {
+        case .cash: return "\(total) 元，付現"
+        case .card(let last4): return "\(total) 元，卡片 \(last4)"
+        }
+    } catch OrderError.empty {
+        return "沒有點東西"
+    } catch OrderError.tooMany(let n) {
+        return "\(n) 份太多了"
+    } catch {
+        return "其他錯誤"
+    }
+}
+--- hints
+catch 可以分開接：catch OrderError.tooMany(let n) { ... }
+最後要有一個沒有條件的 catch，處理其他可能的錯誤。
+--- tests
+付現 ;; receipt(3, .cash) ==> "90 元，付現"
+刷卡 ;; receipt(3, .card(last4: "1234")) ==> "90 元，卡片 1234"
+沒點東西 ;; receipt(0, .cash) ==> "沒有點東西"
+太多 ;; receipt(12, .cash) ==> "12 份太多了"
+可以用 try? ;; (try? order(99)) == nil
+=== protocols | 說好要會什麼 | 變裝蟲
+**protocol** 是一份約定：遵守它的型別都要有這些東西。Swift 喜歡用它組合功能，而不是一直繼承。
+
+```run
+protocol Shape { var area: Double { get } }
+extension Shape {
+    var label: String { "面積 \(area)" }      // 遵守的人都免費得到
+}
+struct Square: Shape {
+    let side: Double
+    var area: Double { side * side }
+}
+print(Square(side: 3).label)
+```
+
+常見的內建協定：`Equatable`（可以用 ==）、`Comparable`、`Hashable`、`Codable`（轉 JSON）、`Identifiable`（SwiftUI 清單會用到）。
+--- task
+定義 `protocol Playable`：有 `var title: String { get }` 和 `var seconds: Int { get }`。用 extension 給它 `duration`，格式是 `分:秒`，秒補兩位，例如 `3:05`（用 `String(format: "%d:%02d", a, b)`）。做 `struct Song` 和 `struct Podcast`（多一個 `host: String`，title 要顯示成 `host：name`，用計算屬性，儲存的名稱叫 `name`）。寫泛型函式 `longest<T: Playable>(_ items: [T]) -> T?`。
+--- start
+protocol Playable {
+    var title: String { get }
+}
+--- sol
+import Foundation
+
+protocol Playable {
+    var title: String { get }
+    var seconds: Int { get }
+}
+extension Playable {
+    var duration: String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
+}
+struct Song: Playable {
+    let title: String
+    let seconds: Int
+}
+struct Podcast: Playable {
+    let host: String
+    let name: String
+    let seconds: Int
+    var title: String { "\(host)：\(name)" }
+}
+func longest<T: Playable>(_ items: [T]) -> T? {
+    items.max { $0.seconds < $1.seconds }
+}
+--- hints
+max(by:) 用尾隨閉包：items.max { $0.seconds < $1.seconds }，空陣列會得到 nil。
+--- tests
+歌曲時間 ;; Song(title: "a", seconds: 185).duration ==> "3:05"
+節目名稱 ;; Podcast(host: "Amy", name: "聊程式", seconds: 60).title ==> "Amy：聊程式"
+節目也有時間 ;; Podcast(host: "A", name: "b", seconds: 3600).duration ==> "60:00"
+最長的 ;; longest([Song(title: "a", seconds: 5), Song(title: "b", seconds: 9)])?.title ?? "" ==> "b"
+空的 ;; longest([] as [Song]) == nil
+### 天空城 | 用 SwiftUI 做 App
+=== view | 第一個畫面 | 白畫面蟲
+**SwiftUI** 跟 React 很像：畫面是資料的函式。右邊的手機會顯示結果。
+
+```run
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("嗨，小蛇").font(.title)
+            Text("今天也要寫程式").foregroundStyle(.secondary)
+        }
+        .padding()
+    }
+}
+```
+
+- `VStack` 直的排、`HStack` 橫的排、`ZStack` 疊起來。
+- 後面接的 `.font()`、`.padding()` 叫 **modifier**，**順序有差**：先 padding 再 background，背景會包含內距。
+--- task
+做一張名片：`VStack` 裡面有 `Image(systemName: "person.fill")`、名字「小蛇」用 `.font(.title)`、「Python 工程師」，最後一個 `HStack` 放兩個 `Text`：「台北」和「可接案」。
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        Text("")
+    }
+}
+--- sol
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "person.fill")
+            Text("小蛇").font(.title)
+            Text("Python 工程師").foregroundStyle(.secondary)
+            HStack {
+                Text("台北")
+                Text("可接案")
+            }
+        }
+        .padding()
+    }
+}
+--- hints
+HStack 放在 VStack 裡面最後的位置。
+--- tests
+文字順序 ;; js: ui.texts().filter(t => t !== 'person.fill') ==> ["小蛇", "Python 工程師", "台北", "可接案"]
+名字是標題字 ;; js: ui.mods("小蛇").includes("font")
+有圖示 ;; js: ui.find("Image").length ==> 1
+用了兩種排法 ;; js: [ui.find("VStack").length, ui.find("HStack").length] ==> [1, 1]
+=== state | 會動的畫面 | 當機蟲
+`@State` 標記的變數一改，畫面就自動更新：
+
+```run
+import SwiftUI
+
+struct ContentView: View {
+    @State private var count = 0
+    @State private var name = ""
+
+    var body: some View {
+        VStack {
+            Text("按了 \(count) 次")
+            Button("按我") { count += 1 }
+            TextField("名字", text: $name)
+            if !name.isEmpty { Text("嗨，\(name)") }
+        }
+    }
+}
+```
+
+`$name` 是**綁定**：把讀和寫的權利都交給輸入框。傳給小孩的畫面時，小孩用 `@Binding` 接。
+--- task
+做小費計算機：`TextField("金額", text: $amount)`；顯示 `小費 N%`，一開始是 10；按鈕「加」每次加 5，按鈕「減」每次減 5，範圍 0 到 30；最後顯示 `總共 N 元`（四捨五入），金額不是數字時顯示「請輸入金額」。
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    @State private var amount = ""
+    @State private var tip = 10
+
+    var body: some View {
+        VStack {
+            TextField("金額", text: $amount)
+        }
+    }
+}
+--- sol
+import SwiftUI
+
+struct ContentView: View {
+    @State private var amount = ""
+    @State private var tip = 10
+
+    var total: String {
+        guard let n = Double(amount) else { return "請輸入金額" }
+        return "總共 \(Int((n * Double(100 + tip) / 100).rounded())) 元"
+    }
+
+    var body: some View {
+        VStack {
+            TextField("金額", text: $amount)
+            Text("小費 \(tip)%")
+            HStack {
+                Button("減") { tip = max(tip - 5, 0) }
+                Button("加") { tip = min(tip + 5, 30) }
+            }
+            Text(total)
+        }
+        .padding()
+    }
+}
+--- hints
+用計算屬性 total 決定要顯示哪句話，body 就很乾淨。
+限制範圍：min(tip + 5, 30)、max(tip - 5, 0)。
+--- tests
+一開始 ;; js: [ui.texts().includes("小費 10%"), ui.texts().includes("請輸入金額")] ==> [true, true]
+輸入金額 ;; js: (ui.input(0, "250"), ui.texts().includes("總共 275 元")) ==> true
+加小費 ;; js: (ui.tap("加"), [ui.texts().includes("小費 15%"), ui.texts().includes("總共 288 元")]) ==> [true, true]
+最多 30 ;; js: (ui.tap("加"), ui.tap("加"), ui.tap("加"), ui.tap("加"), ui.texts().includes("小費 30%")) ==> true
+最少 0 ;; js: (Array.from({ length: 8 }, () => ui.tap("減")), ui.texts().includes("小費 0%")) ==> true
+=== final | 待辦 App | 鳳凰大魔王
+把模型、狀態、清單、拆開的元件都放在一起，這就是一個真的 App 的樣子。
+
+```run
+import SwiftUI
+
+struct Fruit: Identifiable { let id: Int; let name: String }
+struct ContentView: View {
+    let fruits = [Fruit(id: 1, name: "蘋果"), Fruit(id: 2, name: "香蕉")]
+    var body: some View {
+        List {
+            ForEach(fruits) { f in Text(f.name) }
+        }
+    }
+}
+```
+
+這個遊戲用練習版的 Swift 直譯器執行。過關後可以在 Mac 用 Xcode、在 iPad 用 Swift Playgrounds 貼上同樣的程式碼。
+--- task
+做待辦 App：
+1. `struct Todo: Identifiable`，有 `id: Int`、`title: String`、`done: Bool`（預設 false）。
+2. `TextField("新增待辦", text:)` 和按鈕「新增」：去頭尾空白（`.trimmingCharacters(in: .whitespaces)`）後不是空的才加入，加完清空。
+3. `List` 列出每一項，用獨立的 `struct TodoRow: View` 顯示標題，和一顆按鈕：未完成顯示「完成」，已完成顯示「復原」，按下切換。
+4. 顯示 `剩 N 項`，只算未完成。
+5. 按鈕「清除已完成」，有已完成的時候才出現。
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            Text("剩 0 項")
+        }
+    }
+}
+--- sol
+import SwiftUI
+
+struct Todo: Identifiable {
+    let id: Int
+    var title: String
+    var done = false
+}
+
+struct TodoRow: View {
+    let todo: Todo
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(todo.title)
+            Spacer()
+            Button(todo.done ? "復原" : "完成") { toggle() }
+        }
+    }
+}
+
+struct ContentView: View {
+    @State private var todos: [Todo] = []
+    @State private var text = ""
+    @State private var nextId = 1
+
+    var left: Int { todos.filter { !$0.done }.count }
+
+    func add() {
+        let title = text.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { return }
+        todos.append(Todo(id: nextId, title: title))
+        nextId += 1
+        text = ""
+    }
+    func toggle(_ id: Int) {
+        if let i = todos.firstIndex(where: { $0.id == id }) {
+            todos[i].done.toggle()
+        }
+    }
+
+    var body: some View {
+        VStack {
+            HStack {
+                TextField("新增待辦", text: $text)
+                Button("新增") { add() }
+            }
+            Text("剩 \(left) 項")
+            List {
+                ForEach(todos) { todo in
+                    TodoRow(todo: todo, toggle: { toggle(todo.id) })
+                }
+            }
+            if left < todos.count {
+                Button("清除已完成") { todos.removeAll { $0.done } }
+            }
+        }
+        .padding()
+    }
+}
+--- hints
+TodoRow 收一個 todo 和一個閉包 let toggle: () -> Void，由外面決定按下要做什麼。
+找到位置再改：todos.firstIndex(where: { $0.id == id })
+清除：todos.removeAll { $0.done }
+--- tests
+一開始 ;; js: ui.texts().includes("剩 0 項")
+新增兩項 ;; js: (ui.input(0, " 報名 "), ui.tap("新增"), ui.input(0, "組隊"), ui.tap("新增"), [ui.texts().includes("剩 2 項"), ui.texts().includes("報名"), ui.texts().includes("組隊")]) ==> [true, true, true]
+空白不加入 ;; js: (ui.input(0, "   "), ui.tap("新增"), ui.texts().includes("剩 2 項")) ==> true
+沒完成時沒有清除鈕 ;; js: ui.find("Button").length ==> 3
+完成一項 ;; js: (ui.tap("完成"), ui.texts().includes("剩 1 項")) ==> true
+清除已完成 ;; js: (ui.tap("清除已完成"), [ui.texts().includes("報名"), ui.texts().includes("組隊"), ui.texts().includes("剩 1 項")]) ==> [false, true, true]
+有拆出 TodoRow ;; js: /struct\s+TodoRow\s*:\s*View/.test(SRC) && ui.find("List").length ==> 1

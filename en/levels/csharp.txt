@@ -1,0 +1,577 @@
+### The Game Studio | The basics of C#
+=== start | The language of games | Pixel Bug
+**C#** is used for Unity games, Windows programs and backends (ASP.NET). It is like Java but more concise.
+
+```run
+string name = "Slink";
+int level = 1;
+var hp = 72.5;                       // var: works out the type
+level++;
+Console.WriteLine($"{name} reached level {level}, {hp:F1} HP left");
+```
+
+- `$"..."` can hold variables directly. `{hp:F1}` is one decimal, `{n:N0}` adds thousands separators.
+- Small programs can be written directly, with no `Main`.
+- Unlike Java, strings can be compared with `==`.
+--- task
+With `int slices = 50, people = 8;`, print `6 each, 2 left`, then `Average 6.25` (two decimals, with `:F2`), and on the third line `Budget $12,000`, using the variable `budget = 12000` and `:N0`.
+--- start
+int slices = 50, people = 8;
+int budget = 12000;
+--- sol
+int slices = 50, people = 8;
+int budget = 12000;
+Console.WriteLine($"{slices / people} each, {slices % people} left");
+Console.WriteLine($"Average {(double)slices / people:F2}");
+Console.WriteLine($"Budget ${budget:N0}");
+--- hints
+Convert before dividing: (double)slices / people
+--- tests
+First line ;; js: LINES[0] ==> "6 each, 2 left"
+Second line ;; js: LINES[1] ==> "Average 6.25"
+Third line ;; js: LINES[2] ==> "Budget $12,000"
+Answers are not typed in ;; js: !/6\.25|12,000|6 each/.test(SRC)
+=== methods | Methods and pattern matching | Block Bug
+```run
+int Area(int w, int h = 1) => w * h;          // fits on one line
+
+string Grade(int score) => score switch
+{
+    >= 90 => "Great",
+    >= 60 => "Pass",
+    _ => "Try again"
+};
+Console.WriteLine(Area(3, 4) + Grade(75));
+Console.WriteLine(Area(h: 2, w: 5));          // arguments can be named
+
+bool TryHalf(int n, out int half)             // out: returns one more value
+{
+    half = n / 2;
+    return n % 2 == 0;
+}
+if (TryHalf(10, out int h)) Console.WriteLine(h);
+```
+
+C# method names **start with a capital letter**.
+--- task
+Write `string Size(int cm)` with a switch expression: under 160 is `"S"`, under 170 `"M"`, under 180 `"L"`, otherwise `"XL"`. Write `int Clamp(int value, int min = 0, int max = 100)`. Write `bool TryDivide(int a, int b, out int result)`: when b is 0, set result to 0 and return false.
+--- start
+string Size(int cm)
+{
+    return "";
+}
+--- sol
+string Size(int cm) => cm switch
+{
+    < 160 => "S",
+    < 170 => "M",
+    < 180 => "L",
+    _ => "XL"
+};
+int Clamp(int value, int min = 0, int max = 100) => Math.Max(min, Math.Min(max, value));
+
+bool TryDivide(int a, int b, out int result)
+{
+    if (b == 0)
+    {
+        result = 0;
+        return false;
+    }
+    result = a / b;
+    return true;
+}
+Console.WriteLine(Size(165));
+--- hints
+A switch compares from top to bottom, and the first match wins.
+An out parameter must be given a value before the method ends.
+--- tests
+Sizes ;; Size(159) + Size(160) + Size(175) + Size(180) ==> "SMLXL"
+Keeps in range ;; js: await printed('Console.WriteLine($"{Clamp(150)} {Clamp(-3)} {Clamp(7, 10, 20)}");') ==> ["100 0 10"]
+Divides ;; js: await printed('bool a = TryDivide(9, 2, out int x); bool b = TryDivide(1, 0, out int y); Console.WriteLine($"{a} {x} {b} {y}");') ==> ["True 4 False 0"]
+Uses a switch expression ;; js: /switch\s*\{/.test(SRC)
+=== collections | Inventory system | Backpack Bug
+```run
+var items = new List<string> { "sword", "shield" };
+items.Add("potion");
+Console.WriteLine($"{items.Count} {items[0]} {items.Contains("shield")}");
+
+var stock = new Dictionary<string, int> { ["potion"] = 3 };
+stock["potion"] += 2;
+if (stock.TryGetValue("sword", out int n)) Console.WriteLine(n);
+else Console.WriteLine("No sword");
+
+foreach (var (name, count) in stock) Console.WriteLine($"{name} x{count}");
+```
+
+Reading a missing key with `dict[key]` throws. If you are not sure, use `TryGetValue`.
+--- task
+Write a class `Inventory`: `void Add(string name, int count = 1)`; `bool Use(string name)`: if there is one, take 1 away and return true, removing it when it reaches 0; `int Count(string name)`, 0 if missing; `string Show()`, sorted by name in the form `bow x1, potion x2`, or `Empty` when empty (use `string.Join(", ", ...)`).
+--- start
+class Inventory
+{
+}
+--- sol
+class Inventory
+{
+    private readonly SortedDictionary<string, int> items = new();
+
+    public int Count(string name) => items.TryGetValue(name, out int n) ? n : 0;
+
+    public void Add(string name, int count = 1)
+    {
+        items[name] = Count(name) + count;
+    }
+    public bool Use(string name)
+    {
+        int n = Count(name);
+        if (n == 0) return false;
+        if (n == 1) items.Remove(name);
+        else items[name] = n - 1;
+        return true;
+    }
+    public string Show()
+    {
+        if (items.Count == 0) return "Empty";
+        var parts = new List<string>();
+        foreach (var (name, n) in items) parts.Add($"{name}x{n}");
+        return string.Join(", ", parts);
+    }
+}
+--- hints
+SortedDictionary sorts by key for you.
+Write Count first. The other methods can use it.
+--- tests
+Add and show ;; js: await printed('var v = new Inventory(); v.Add("b"); v.Add("a", 2); v.Add("b"); Console.WriteLine(v.Show());') ==> ["ax2, bx2"]
+Use ;; js: await printed('var v = new Inventory(); v.Add("a", 2); Console.WriteLine($"{v.Use("a")} {v.Count("a")} {v.Use("a")} {v.Use("a")} {v.Show()}");') ==> ["True 1 True False Empty"]
+=== classes | Characters and properties | Clone Boss
+A C# **property** looks like a field but can have rules:
+
+```run
+var h = new Hero("Slink", 10);
+h.Hp -= 30;
+Console.WriteLine($"{h.Name} {h.Hp} {h.IsAlive}");
+
+class Hero
+{
+    private int hp;
+    public string Name { get; }                       // read only
+    public int Hp
+    {
+        get => hp;
+        set => hp = Math.Max(0, value);               // never goes negative
+    }
+    public bool IsAlive => Hp > 0;                    // calculated
+
+    public Hero(string name, int hp)
+    {
+        Name = name;
+        Hp = hp;
+    }
+}
+```
+
+Inherit with `:`. Mark the parent's method `virtual` and use `override` in the child.
+--- task
+Write `class Enemy`: the constructor takes `(string name, int hp)`; the property `Name` is read only, and `Hp` is read only from outside (`private set`); `virtual int Attack() => 5`; `virtual void TakeDamage(int n)`, never below 0; `IsDead`.
+`class Boss : Enemy`: the constructor takes `(string name, int hp, int armor)`. Armour is subtracted from damage (at least 1 gets through). When health is **below half**, `Attack()` is 20, otherwise 10.
+--- start
+class Enemy
+{
+    public string Name;
+    public int Hp;
+}
+--- sol
+class Enemy
+{
+    public string Name { get; }
+    public int Hp { get; private set; }
+    public bool IsDead => Hp <= 0;
+
+    public Enemy(string name, int hp)
+    {
+        Name = name;
+        Hp = hp;
+    }
+    public virtual int Attack() => 5;
+    public virtual void TakeDamage(int n) => Hp = Math.Max(0, Hp - n);
+}
+class Boss : Enemy
+{
+    private readonly int armor;
+    private readonly int maxHp;
+
+    public Boss(string name, int hp, int armor) : base(name, hp)
+    {
+        this.armor = armor;
+        maxHp = hp;
+    }
+    public override int Attack() => Hp * 2 < maxHp ? 20 : 10;
+    public override void TakeDamage(int n) => base.TakeDamage(Math.Max(1, n - armor));
+}
+--- hints
+Calling the parent's constructor: public Boss(...) : base(name, hp)
+Calling the parent's method: base.TakeDamage(...)
+--- tests
+Small enemy ;; js: await printed('var e = new Enemy("Bug", 10); e.TakeDamage(3); Console.Write($"{e.Name}{e.Hp} "); e.TakeDamage(99); Console.WriteLine($"{e.Hp} {e.IsDead} {e.Attack()}");') ==> ["Bug7 0 True 5"]
+The boss's armour ;; js: await printed('Enemy b = new Boss("King", 100, 5); b.TakeDamage(15); b.TakeDamage(2); Console.WriteLine($"{b.Hp} {b.Attack()}");') ==> ["89 10"]
+Fierce at low health ;; js: await printed('Enemy b = new Boss("King", 100, 0); b.TakeDamage(51); Console.WriteLine(b.Attack());') ==> ["20"]
+Health cannot be changed from outside ;; js: cc('void Hack() { var e = new Enemy("a", 1); e.Hp = 99; } Hack();') !== "ok"
+### The Engine Room | Modern C#
+=== interfaces | Skill system | Interface Bug
+```run
+var skills = new List<ISkill> { new Fire(), new Heal() };
+foreach (var s in skills) Console.WriteLine($"{s.Name}: {s.Use(10)}");
+
+interface ISkill
+{
+    string Name { get; }
+    int Use(int power);
+}
+class Fire : ISkill
+{
+    public string Name => "Fireball";
+    public int Use(int power) => power * 2;
+}
+class Heal : ISkill
+{
+    public string Name => "Heal";
+    public int Use(int power) => -power;
+}
+```
+
+Interface names usually start with `I`. For data only, use a `record`: it compares content, and `with` makes a copy with a few changes:
+
+`var b = a with { X = 5 };`
+--- task
+`record Stats(int Hp, int Atk);`. `interface IEffect { Stats Apply(Stats s); }`, with the implementations `Damage(int n)` (health minus n, never below 0), `Buff(int n)` (attack plus n) and `Combo(params IEffect[] effects)` (applies each one inside in order, and is itself an effect).
+--- start
+record Stats(int Hp, int Atk);
+--- sol
+record Stats(int Hp, int Atk);
+
+interface IEffect
+{
+    Stats Apply(Stats s);
+}
+class Damage : IEffect
+{
+    private readonly int n;
+    public Damage(int n) => this.n = n;
+    public Stats Apply(Stats s) => s with { Hp = Math.Max(0, s.Hp - n) };
+}
+class Buff : IEffect
+{
+    private readonly int n;
+    public Buff(int n) => this.n = n;
+    public Stats Apply(Stats s) => s with { Atk = s.Atk + n };
+}
+class Combo : IEffect
+{
+    private readonly IEffect[] effects;
+    public Combo(params IEffect[] effects) => this.effects = effects;
+    public Stats Apply(Stats s)
+    {
+        foreach (var e in effects) s = e.Apply(s);
+        return s;
+    }
+}
+--- hints
+s with { Hp = ... } makes a new record and leaves the original alone.
+Combo uses a loop: s = e.Apply(s);
+--- tests
+Damage ;; js: await printed('var s = new Stats(10, 3); var t = new Damage(99).Apply(s); Console.WriteLine($"{t.Hp} {s.Hp}");') ==> ["0 10"]
+Combo ;; js: await printed('Console.WriteLine(new Combo(new Damage(3), new Buff(2)).Apply(new Stats(10, 3)) == new Stats(7, 5));') ==> ["True"]
+A combo inside a combo ;; js: await printed('var t = new Combo(new Combo(new Buff(1), new Buff(1)), new Buff(1)).Apply(new Stats(1, 0)); Console.WriteLine(t.Atk);') ==> ["3"]
+=== linq | One sentence to find data | Query Bug
+**LINQ** lets you query any collection like a database:
+
+```run
+var nums = new List<int> { 5, 2, 8, 1 };
+Console.WriteLine(string.Join(",", nums.Where(n => n > 1).OrderBy(n => n).Select(n => n * 10)));
+Console.WriteLine($"{nums.Sum()} {nums.Max()} {nums.Any(n => n > 7)} {nums.First()}");
+
+foreach (var g in nums.GroupBy(n => n % 2 == 0 ? "even" : "odd"))
+    Console.WriteLine($"{g.Key}: {g.Count()}");
+```
+
+`Where` filters, `Select` transforms, `OrderByDescending(...).ThenBy(...)` sorts, `Take(n)` takes the first few, `ToList()` turns it back into a list.
+--- task
+`record Player(string Name, string Team, int Score);`. Write `List<string> Top(List<Player> ps, int n)`: names of the top n by score, by name when tied; `Dictionary<string, int> TeamScores(List<Player> ps)`: total per team; `string Mvp(List<Player> ps, string team)`: the name of that team's top scorer, or `"none"`.
+--- start
+record Player(string Name, string Team, int Score);
+--- sol
+record Player(string Name, string Team, int Score);
+
+List<string> Top(List<Player> ps, int n) =>
+    ps.OrderByDescending(p => p.Score).ThenBy(p => p.Name).Take(n).Select(p => p.Name).ToList();
+
+Dictionary<string, int> TeamScores(List<Player> ps) =>
+    ps.GroupBy(p => p.Team).ToDictionary(g => g.Key, g => g.Sum(p => p.Score));
+
+string Mvp(List<Player> ps, string team) =>
+    ps.Where(p => p.Team == team).OrderByDescending(p => p.Score).FirstOrDefault()?.Name ?? "none";
+--- hints
+After GroupBy use ToDictionary(g => g.Key, g => ...).
+FirstOrDefault() is null when there is none, so continue with ?.Name ?? "none".
+--- setup
+var _ps = new List<Player> { new("Cat", "red", 5), new("Amy", "blue", 9), new("Bob", "red", 9), new("Dan", "blue", 1) };
+--- tests
+Top three ;; js: await printed('Console.WriteLine(string.Join(",", Top(_ps, 3)));') ==> ["Amy,Bob,Cat"]
+Team totals ;; js: await printed('var t = TeamScores(_ps); Console.WriteLine($"{t["red"]} {t["blue"]}");') ==> ["14 10"]
+Best of the team ;; Mvp(_ps, "red") + Mvp(_ps, "green") ==> "Bobnone"
+=== nullable | null and exceptions | Null Pointer Boss
+The person who invented null called it "the billion-dollar mistake". C# marks what may be null with `?`:
+
+```run
+string? nick = null;
+Console.WriteLine(nick?.Length ?? 0);     // ?. stops at null, ?? gives a default
+nick ??= "nameless";                           // only if it is null
+Console.WriteLine(nick);
+
+int? age = null;                          // numbers can be missing too
+Console.WriteLine(age.HasValue);
+
+try { int.Parse("abc"); }
+catch (FormatException) { Console.WriteLine("not a number"); }
+finally { Console.WriteLine("cleaning up"); }
+```
+
+- `int.TryParse(text, out int n)`: the version that does not throw.
+- `using var file = ...`: closes by itself when leaving the scope.
+--- task
+Write `int? ParseAge(string? text)`: return null for null, for anything not a number, and for anything outside 0 to 150. Write `class SaveException : Exception` (takes a message). Write `string Load(Dictionary<string, string?> saves, string slot)`: if the slot is missing throw `SaveException("no save")`; if the content is null or empty throw `SaveException("save is broken")`; otherwise return the content. Write `string LoadOrNew(...)` (same parameters), which returns `"New game (reason)"` on an error.
+--- start
+int? ParseAge(string? text)
+{
+    return int.Parse(text);
+}
+--- sol
+int? ParseAge(string? text)
+{
+    if (!int.TryParse(text, out int n)) return null;
+    return n is >= 0 and <= 150 ? n : null;
+}
+string Load(Dictionary<string, string?> saves, string slot)
+{
+    if (!saves.TryGetValue(slot, out string? data)) throw new SaveException("no save");
+    if (string.IsNullOrEmpty(data)) throw new SaveException("save is broken");
+    return data;
+}
+string LoadOrNew(Dictionary<string, string?> saves, string slot)
+{
+    try
+    {
+        return Load(saves, slot);
+    }
+    catch (SaveException e)
+    {
+        return $"New game ({e.Message})";
+    }
+}
+
+class SaveException : Exception
+{
+    public SaveException(string message) : base(message) { }
+}
+--- hints
+string.IsNullOrEmpty(data) checks for null and empty at once.
+int.TryParse returns false for null and does not crash.
+--- tests
+Normal ages ;; js: await printed('Console.WriteLine(ParseAge("20") + 1);') ==> ["21"]
+Unlikely ones ;; js: await printed('Console.WriteLine($"{ParseAge(null) == null} {ParseAge("x") == null} {ParseAge("200") == null} {ParseAge("-1") == null}");') ==> ["True True True True"]
+Loading saves ;; js: await printed('var s = new Dictionary<string, string?> { ["A"] = "Level 3", ["B"] = "" }; Console.WriteLine(LoadOrNew(s, "A")); Console.WriteLine(LoadOrNew(s, "B")); Console.WriteLine(LoadOrNew(s, "C"));') ==> ["Level 3", "New game (save is broken)", "New game (no save)"]
+=== events | Telling everyone | Broadcast Bug
+A **delegate** is "a variable that can hold a function". `Func<int, int>` returns a value, `Action<string>` does not. **Events** let others subscribe to what happens to you. UIs and Unity are full of them:
+
+```run
+Func<int, int> twice = x => x * 2;
+Action<string> say = s => Console.WriteLine("Says: " + s);
+say(twice(4).ToString());
+
+var b = new Button();
+b.Clicked += () => Console.WriteLine("Clicked");
+b.Click();
+
+class Button
+{
+    public event Action? Clicked;
+    public void Click() => Clicked?.Invoke();     // null if nobody subscribed
+}
+```
+--- task
+Write `class Health`: the constructor takes the maximum, and `Current` starts full. `event Action<int, int>? Changed` (old value, new value) and `event Action? Died`. `void Change(int delta)`: stay between 0 and the maximum, and trigger `Changed` only when it **really changed**. When it reaches 0 trigger `Died`. After death, further calls do nothing.
+--- start
+class Health
+{
+    public int Current { get; private set; }
+}
+--- sol
+class Health
+{
+    private readonly int max;
+    public int Current { get; private set; }
+    public event Action<int, int>? Changed;
+    public event Action? Died;
+
+    public Health(int max)
+    {
+        this.max = max;
+        Current = max;
+    }
+    public void Change(int delta)
+    {
+        if (Current == 0) return;
+        int old = Current;
+        Current = Math.Clamp(Current + delta, 0, max);
+        if (Current == old) return;
+        Changed?.Invoke(old, Current);
+        if (Current == 0) Died?.Invoke();
+    }
+}
+--- hints
+Math.Clamp(value, min, max) keeps it in range.
+Remember the old value first, and compare after changing.
+--- tests
+Notifies changes ;; js: await printed('var h = new Health(10); h.Changed += (a, b) => Console.Write($"{a}>{b} "); h.Change(-3); h.Change(99); Console.WriteLine(h.Current);') ==> ["10>7 7>10 10"]
+No change, no notice ;; js: await printed('var h = new Health(10); h.Changed += (a, b) => Console.Write("x"); h.Change(5); Console.WriteLine("quiet");') ==> ["quiet"]
+Dies only once ;; js: await printed('var h = new Health(5); int n = 0; h.Died += () => n++; h.Change(-9); h.Change(-1); h.Change(3); Console.WriteLine($"{n} {h.Current}");') ==> ["1 0"]
+Fine with no subscribers ;; js: await printed('var h = new Health(5); h.Change(-5); Console.WriteLine("ok");') ==> ["ok"]
+### Release | Finishing your work
+=== async | Loading while playing | Loading Bug
+Downloading and reading files is slow. With `async / await` the screen does not freeze:
+
+```run
+async Task<string> LoadAsync(string name, int ms)
+{
+    await Task.Delay(ms);
+    return name + " ready";
+}
+Console.WriteLine(await LoadAsync("map", 10));
+
+var both = await Task.WhenAll(LoadAsync("music", 20), LoadAsync("images", 5));
+Console.WriteLine(string.Join(", ", both));
+```
+
+- Mark the method `async`, return `Task<T>`, and end its name with `Async` by custom.
+- Wait for independent work together with `Task.WhenAll`.
+- **Do not use `.Result` or `.Wait()`**. In a UI they freeze everything.
+--- task
+Write `async Task<int> LoadLevelAsync(int id)`: wait for `Task.Delay(5)`, throw `ArgumentException("no such level")` if id is below 1, otherwise return `id * 100`. Write `async Task<int> TotalAsync(List<int> ids)`: load them all at the same time (`Task.WhenAll`) and return the sum. Write `async Task<string> SafeAsync(int id)`: on success `"Score N"`, on failure `"Failed: no such level"`.
+--- start
+async Task<int> LoadLevelAsync(int id)
+{
+    await Task.Delay(5);
+    return 0;
+}
+--- sol
+async Task<int> LoadLevelAsync(int id)
+{
+    await Task.Delay(5);
+    if (id < 1) throw new ArgumentException("no such level");
+    return id * 100;
+}
+async Task<int> TotalAsync(List<int> ids)
+{
+    var scores = await Task.WhenAll(ids.Select(id => LoadLevelAsync(id)));
+    return scores.Sum();
+}
+async Task<string> SafeAsync(int id)
+{
+    try
+    {
+        return $"Score {await LoadLevelAsync(id)}";
+    }
+    catch (ArgumentException e)
+    {
+        return $"Failed: {e.Message}";
+    }
+}
+Console.WriteLine(await SafeAsync(3));
+--- hints
+ids.Select(id => LoadLevelAsync(id)) gives many Tasks. Hand them to Task.WhenAll.
+--- tests
+One level ;; js: await printed('Console.WriteLine(await LoadLevelAsync(3));') ==> ["300"]
+All together ;; js: await printed('Console.WriteLine(await TotalAsync(new List<int> { 1, 2, 3 }));') ==> ["600"]
+Success and failure ;; js: await printed('Console.WriteLine(await SafeAsync(2)); Console.WriteLine(await SafeAsync(0));') ==> ["Score 200", "Failed: no such level"]
+Uses WhenAll ;; js: /Task\.WhenAll/.test(SRC) && !/\.Result\b|\.Wait\(/.test(SRC)
+=== final | Turn-based battle engine | Final Grand Boss
+Build a real battle engine with everything you have learned. Move this structure to Unity and you have the core of a game.
+--- task
+1. `abstract class Fighter`: the constructor takes `(string name, int hp, int atk)`; `Name`, `Hp` (read only from outside), `Atk`, `IsAlive`; `void Hit(int n)`, never below 0; `abstract int Damage(int turn)`.
+2. `Warrior`: the damage per turn is `Atk`, doubled on turns 3, 6, 9…
+3. `Mage`: the damage is `Atk + turn number`. It has `Mana` starting at 3, uses 1 per attack, and without any left the damage is only 1.
+4. `class Battle(Fighter a, Fighter b)`: `event Action<string>? Log`; `Fighter? Run(int maxTurns = 50)`: turns start from 1, a hits b first, and b hits back only if still alive. Log every attack as `T1 A→B 5` (turn, attacker→target, damage). When someone falls return the winner, and after too many turns return null.
+--- start
+abstract class Fighter
+{
+}
+--- sol
+abstract class Fighter
+{
+    public string Name { get; }
+    public int Hp { get; private set; }
+    public int Atk { get; }
+    public bool IsAlive => Hp > 0;
+
+    protected Fighter(string name, int hp, int atk)
+    {
+        Name = name;
+        Hp = hp;
+        Atk = atk;
+    }
+    public void Hit(int n) => Hp = Math.Max(0, Hp - n);
+    public abstract int Damage(int turn);
+}
+class Warrior : Fighter
+{
+    public Warrior(string name, int hp, int atk) : base(name, hp, atk) { }
+    public override int Damage(int turn) => turn % 3 == 0 ? Atk * 2 : Atk;
+}
+class Mage : Fighter
+{
+    public int Mana { get; private set; } = 3;
+    public Mage(string name, int hp, int atk) : base(name, hp, atk) { }
+    public override int Damage(int turn)
+    {
+        if (Mana == 0) return 1;
+        Mana--;
+        return Atk + turn;
+    }
+}
+class Battle
+{
+    private readonly Fighter a, b;
+    public event Action<string>? Log;
+
+    public Battle(Fighter a, Fighter b)
+    {
+        this.a = a;
+        this.b = b;
+    }
+    private bool Attack(int turn, Fighter from, Fighter to)
+    {
+        int n = from.Damage(turn);
+        to.Hit(n);
+        Log?.Invoke($"T{turn} {from.Name}→{to.Name} {n}");
+        return !to.IsAlive;
+    }
+    public Fighter? Run(int maxTurns = 50)
+    {
+        for (int turn = 1; turn <= maxTurns; turn++)
+        {
+            if (Attack(turn, a, b)) return a;
+            if (Attack(turn, b, a)) return b;
+        }
+        return null;
+    }
+}
+--- hints
+Pull "one attack" out into a method Attack(turn, from, to) that returns whether the other one fell.
+Damage is abstract, so Battle does not need to know whether it faces a warrior or a mage.
+Give Mana an initial value as a property: public int Mana { get; private set; } = 3;
+--- tests
+Battle log ;; js: await printed('var b = new Battle(new Warrior("W", 20, 5), new Mage("M", 12, 4)); b.Log += s => Console.WriteLine(s); Console.WriteLine(b.Run()?.Name);') ==> ["T1 W→M 5", "T1 M→W 5", "T2 W→M 5", "T2 M→W 6", "T3 W→M 10", "W"]
+The mage runs out of mana ;; js: await printed('var m = new Mage("M", 1, 4); Console.WriteLine($"{m.Damage(1)} {m.Damage(1)} {m.Damage(1)} {m.Damage(1)} {m.Mana}");') ==> ["5 5 5 1 0"]
+No winner when it never ends ;; js: await printed('var r = new Battle(new Warrior("A", 100, 1), new Warrior("B", 100, 1)).Run(5); Console.WriteLine(r == null);') ==> ["True"]
+New classes can be added ;; js: await printed('var r = new Battle(new Dummy(), new Warrior("B", 5, 1)).Run(); Console.WriteLine(r.Name); class Dummy : Fighter { public Dummy() : base("D", 1, 0) { } public override int Damage(int turn) => 99; }') ==> ["D"]
+Fighter is abstract ;; js: /abstract\s+class\s+Fighter/.test(SRC) && /abstract\s+int\s+Damage/.test(SRC)

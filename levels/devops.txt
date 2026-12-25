@@ -1,0 +1,554 @@
+### 碼頭 | 裝箱出貨
+=== dockerfile | 在我電腦上可以跑 | 搬家蟲 | config:docker
+「在我電腦上明明可以！」**Docker** 的解法：把程式和它需要的整個環境裝進一個箱子（**映像檔**），到哪裡都一樣。
+
+`Dockerfile` 是裝箱說明書：
+
+```
+FROM python:3.12-slim          # 從哪個箱子開始
+WORKDIR /app                   # 之後都在這個資料夾
+COPY requirements.txt .        # 先放套件清單
+RUN pip install -r requirements.txt
+COPY . .                       # 再放程式碼
+CMD ["python", "app.py"]       # 啟動時執行什麼
+```
+
+每一行是一**層**，沒變的層會直接用上次的結果。所以**少變的放前面**：先裝套件，再放程式碼。不然改一個字就要重裝全部套件。
+
+這門課的設定檔會真的被解析檢查，但不會真的建立容器。你自己的電腦上用 `docker build -t 名稱 .` 和 `docker run -p 3000:3000 名稱`。
+--- task
+替 Node 專案寫 Dockerfile：從 `node:22-slim` 開始，工作資料夾 `/app`，先複製 `package.json` 和 `package-lock.json`，用 `npm ci` 安裝，再複製其他程式碼，標明 `3000` 埠，用 `node server.js` 啟動（用陣列寫法）。
+--- start
+FROM node:22-slim
+COPY . .
+RUN npm ci
+--- sol
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EXPOSE 3000
+CMD ["node", "server.js"]
+--- hints
+COPY 可以一次放好幾個檔案，最後一個是目的地。
+CMD 的陣列寫法：["node", "server.js"]
+--- tests
+基底映像 ;; op("FROM") ==> ["node:22-slim"]
+工作資料夾 ;; op("WORKDIR") ==> ["/app"]
+先裝套件再放程式碼 ;; at("COPY", /package/) >= 0 && at("COPY", /package/) < at("RUN", /npm ci/) && at("RUN", /npm ci/) < at("COPY", /^\.\s+\.\/?$/)
+埠號 ;; op("EXPOSE") ==> ["3000"]
+啟動指令 ;; JSON.parse(op("CMD")[0]) ==> ["node", "server.js"]
+=== slim | 箱子越小越好 | 臃腫魔王 | config:docker
+正式環境的映像檔要小、要安全：
+
+- **多階段建置**：第一階段放工具來編譯，第二階段只拿成品
+- **不要用 root 執行**：被攻破時傷害較小
+- **不要寫 `latest`**：明天可能就變了，要寫明版本
+- **金鑰不要放進映像檔**：任何拿到箱子的人都看得到
+- 用 `.dockerignore` 排除 `node_modules`、`.git`、`.env`
+
+```
+FROM golang:1.23 AS build
+WORKDIR /src
+COPY . .
+RUN go build -o /server
+
+FROM debian:12-slim
+COPY --from=build /server /server
+CMD ["/server"]
+```
+--- task
+把這份改成多階段：第一階段叫 `build`，用 `node:22`，安裝（`npm ci`）並 `npm run build`；第二階段用 `node:22-slim`，工作資料夾 `/app`，只從 build 複製 `/app/dist`，設定 `NODE_ENV=production`，切換成使用者 `node`，用 `node dist/server.js` 啟動。不能有金鑰和 latest。
+--- start
+FROM node:latest
+WORKDIR /app
+COPY . .
+ENV API_KEY=abc123
+RUN npm install
+RUN npm run build
+CMD node dist/server.js
+--- sol
+FROM node:22 AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist ./dist
+USER node
+CMD ["node", "dist/server.js"]
+--- hints
+第二個 FROM 之後就是全新的箱子，要什麼都得用 COPY --from=build 拿過來。
+--- tests
+兩個階段 ;; op("FROM").map(x => x.replace(/\s+as\s+/i, " AS ")) ==> ["node:22 AS build", "node:22-slim"]
+只拿成品 ;; op("COPY").some(x => /--from=build\s+\/app\/dist/.test(x))
+不是 root ;; at("USER", /^node$/) > at("FROM", /slim/)
+沒有金鑰和 latest ;; /API_KEY|latest/.test(SRC) ==> false
+正式模式 ;; op("ENV").some(x => /^NODE_ENV[= ]production$/.test(x))
+有建置 ;; at("RUN", /npm ci/) >= 0 && at("RUN", /npm run build/) > at("RUN", /npm ci/)
+=== compose | 一整組一起開 | 章魚蟲 | config:yaml
+網站、資料庫、快取，一個一個開太累。**Docker Compose** 用一份 YAML 描述全部，`docker compose up` 一次啟動。
+
+YAML 用**縮排**表示階層（只能用空白），`- ` 是清單：
+
+```
+services:
+  web:
+    build: .
+    ports:
+      - "8080:3000"        # 外面的:裡面的
+    environment:
+      MODE: dev
+    depends_on:
+      - cache
+  cache:
+    image: redis:7
+```
+
+服務之間用**名稱**互相連線：網站連資料庫的主機名稱就是 `db`，不是 `localhost`。
+
+**volumes** 讓資料留下來，不然容器刪掉資料就沒了。
+--- task
+寫 `services`：
+- `web`：`build: .`，外面 8080 對到裡面 3000，環境變數 `DATABASE_URL` 是 `postgres://app:${DB_PASSWORD}@db:5432/app`，依賴 `db`，並設 `restart: unless-stopped`。
+- `db`：映像 `postgres:17`，環境變數 `POSTGRES_USER: app` 和 `POSTGRES_PASSWORD: ${DB_PASSWORD}`，volume `data:/var/lib/postgresql/data`。資料庫**不要**對外開埠。
+- 最外層宣告 volumes 的 `data`。
+--- start
+services:
+  web:
+    build: .
+--- sol
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgres://app:${DB_PASSWORD}@db:5432/app
+    depends_on:
+      - db
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+volumes:
+  data:
+--- hints
+埠號要加引號，YAML 才不會誤會成別的東西。
+最外層的 volumes: 跟 services: 對齊，裡面寫 data: 就好，不用給值。
+--- tests
+網站 ;; [Y.services.web.build, Y.services.web.ports, Y.services.web.restart] ==> [".", ["8080:3000"], "unless-stopped"]
+用名稱連資料庫 ;; Y.services.web.environment.DATABASE_URL ?? Y.services.web.environment[0].replace(/^DATABASE_URL=/, "") ==> "postgres://app:${DB_PASSWORD}@db:5432/app"
+依賴 ;; JSON.stringify(Y.services.web.depends_on).includes("db")
+資料庫 ;; [Y.services.db.image, JSON.stringify(Y.services.db.environment).includes("${DB_PASSWORD}"), Y.services.db.volumes] ==> ["postgres:17", true, ["data:/var/lib/postgresql/data"]]
+資料庫沒有對外 ;; !!Y.services.db.ports ==> false
+有宣告 volume ;; "data" in Y.volumes
+### 輸送帶 | 自動測試與部署
+=== ci | 每次推送都檢查 | 漏網蟲 | config:yaml
+**CI（持續整合）**：每次推程式碼，機器自動幫你跑測試。壞掉的程式進不了主線。
+
+GitHub Actions 的設定放在 `.github/workflows/ci.yml`：
+
+```
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4      # 抓下程式碼
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest
+```
+
+`uses` 是用別人做好的動作，`run` 是執行指令。
+--- task
+替 Node 專案寫 CI：名稱 `CI`；推到 `main` 和有 pull request 時執行；工作 `test`，在 `ubuntu-latest`；步驟：`actions/checkout@v4`、`actions/setup-node@v4`（`node-version: "22"`，`cache: npm`）、`npm ci`、`npm run lint`、`npm test`。
+--- start
+name: CI
+--- sol
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+--- hints
+steps 是清單，每一步前面都有 - 。
+with 跟它上面的 uses 對齊。
+--- tests
+觸發時機 ;; [Y.on.push.branches, "pull_request" in Y.on] ==> [["main"], true]
+在哪裡跑 ;; Y.jobs.test["runs-on"] ==> "ubuntu-latest"
+先抓程式碼 ;; Y.jobs.test.steps[0].uses ==> "actions/checkout@v4"
+Node 版本 ;; Y.jobs.test.steps[1].with ==> { "node-version": "22", cache: "npm" }
+指令順序 ;; Y.jobs.test.steps.map(s => s.run).filter(Boolean) ==> ["npm ci", "npm run lint", "npm test"]
+=== cd | 測試過了才上線 | 手滑魔王 | config:yaml
+**CD（持續部署）**：測試通過就自動上線。
+
+```
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 測試
+  deploy:
+    needs: test                              # test 成功才跑
+    if: github.ref == 'refs/heads/main'      # 只有 main
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: ./deploy.sh
+        env:
+          TOKEN: ${{ secrets.DEPLOY_TOKEN }} # 金鑰放在 GitHub 的 Secrets
+```
+
+金鑰**絕對不要**直接寫在檔案裡。
+--- task
+推到 `main` 時執行。兩個工作：
+`test`：checkout、`npm ci`、`npm test`。
+`deploy`：等 `test` 成功；只在 main；`environment: production`；步驟是 checkout 和執行 `npx deploy --prod`，環境變數 `DEPLOY_TOKEN` 從 secrets 拿同名的。
+最外層加上 `concurrency`，`group: deploy`，避免兩次部署撞在一起。
+--- start
+name: Deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx deploy --prod
+        env:
+          DEPLOY_TOKEN: tok_12345
+--- sol
+name: Deploy
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: deploy
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx deploy --prod
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+--- hints
+每個工作都是全新的機器，所以 deploy 也要自己 checkout。
+--- tests
+先測試 ;; [String(Y.jobs.deploy.needs), Y.jobs.test.steps.map(s => s.run).filter(Boolean)] ==> ["test", ["npm ci", "npm test"]]
+只在 main ;; /refs\/heads\/main/.test(Y.jobs.deploy.if)
+金鑰來自 secrets ;; Y.jobs.deploy.steps.find(s => /deploy/.test(s.run || "")).env.DEPLOY_TOKEN.replace(/\s/g, "") ==> "${{secrets.DEPLOY_TOKEN}}"
+沒有寫死金鑰 ;; /tok_/.test(SRC) ==> false
+兩邊都有抓程式碼 ;; [Y.jobs.test, Y.jobs.deploy].every(j => j.steps.some(s => /checkout/.test(s.uses || "")))
+環境和排隊 ;; [Y.jobs.deploy.environment.name ?? Y.jobs.deploy.environment, Y.concurrency.group ?? Y.concurrency] ==> ["production", "deploy"]
+=== health | 活著嗎？ | 假死蟲 | js
+部署平台怎麼知道你的程式活著？它會一直問 `/health`。
+
+- **健康檢查**：連資料庫也看一下，不正常就回 503，平台就不會把人導過來。
+- **優雅關閉**：收到關閉通知後，先不接新的請求，做完手上的再結束。
+- **結構化紀錄**：一行一個 JSON，之後才搜尋得到。
+--- task
+用 Express 做：
+1. `state = { db: true, closing: false }`。`GET /health`：正常回 200 `{ status: "ok" }`；`db` 是 false 或正在關閉，回 503 `{ status: "down" }`。
+2. 中介軟體：正在關閉時，除了 `/health` 都回 503 `{ error: "服務重啟中" }`。
+3. 每個請求完成時，用 `console.log` 印一行 JSON：`{ method, path, status }`（用 `res.on("finish", ...)`）。
+4. `GET /` 回 `{ hello: "world" }`。
+--- start
+import express from "express";
+const app = express();
+const state = { db: true, closing: false };
+
+app.get("/", (req, res) => res.json({ hello: "world" }));
+--- sol
+import express from "express";
+const app = express();
+const state = { db: true, closing: false };
+
+app.use((req, res, next) => {
+  res.on("finish", () => {
+    console.log(JSON.stringify({ method: req.method, path: req.path, status: res.statusCode }));
+  });
+  next();
+});
+app.get("/health", (req, res) => {
+  const ok = state.db && !state.closing;
+  res.status(ok ? 200 : 503).json({ status: ok ? "ok" : "down" });
+});
+app.use((req, res, next) => {
+  if (state.closing) return res.status(503).json({ error: "服務重啟中" });
+  next();
+});
+app.get("/", (req, res) => res.json({ hello: "world" }));
+--- hints
+順序就是邏輯：紀錄 → /health → 關閉檢查 → 其他路由。
+--- tests
+健康 ;; await call("GET", "/health").then(r => [r.status, r.body]) ==> [200, { status: "ok" }]
+資料庫斷線 ;; await (async () => { state.db = false; const r = await call("GET", "/health"); state.db = true; return [r.status, r.body.status]; })() ==> [503, "down"]
+關閉中 ;; await (async () => { state.closing = true; const a = await call("GET", "/"), b = await call("GET", "/health"); state.closing = false; return [a.status, a.body.error, b.status]; })() ==> [503, "服務重啟中", 503]
+有紀錄 ;; JSON.parse((await printed(() => call("GET", "/")))[0]) ==> { method: "GET", path: "/", status: 200 }
+### 控制塔 | 讓服務活下去
+=== k8s | 一大群箱子的指揮官 | 艦隊蟲 | config:yaml
+容器多到管不動時，用 **Kubernetes（K8s）**：你描述「想要的樣子」，它負責一直維持。掛了一個就補一個。
+
+- **Pod**：一個或幾個容器
+- **Deployment**：要幾份、用哪個版本
+- **Service**：固定的入口，把流量分給各份
+
+```
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api          # 找有這個標籤的 Pod
+  ports:
+    - port: 80
+      targetPort: 3000
+```
+
+**黑客松用不到它**，直接用平台部署就好。但工作上會遇到，看得懂很有用。
+--- task
+寫一個 `Deployment`（`apiVersion: apps/v1`）：名稱 `web`，`replicas: 3`，selector 的 `matchLabels` 和 template 的 `labels` 都是 `app: web`。容器名稱 `web`，映像 `shop:1.4.0`，`containerPort: 3000`；`readinessProbe` 用 `httpGet` 檢查 `/health` 的 3000 埠；`resources.limits` 是 `memory: 256Mi`、`cpu: 500m`。
+--- start
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+--- sol
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: shop:1.4.0
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+          resources:
+            limits:
+              memory: 256Mi
+              cpu: 500m
+--- hints
+template 裡面就是一個 Pod：有自己的 metadata 和 spec。
+containers 是清單，前面要有 - 。
+--- tests
+種類與份數 ;; [Y.kind, Y.metadata.name, Y.spec.replicas] ==> ["Deployment", "web", 3]
+標籤要對得上 ;; [Y.spec.selector.matchLabels, Y.spec.template.metadata.labels] ==> [{ app: "web" }, { app: "web" }]
+容器 ;; (c => [c.name, c.image, c.ports[0].containerPort])(Y.spec.template.spec.containers[0]) ==> ["web", "shop:1.4.0", 3000]
+健康檢查 ;; Y.spec.template.spec.containers[0].readinessProbe.httpGet ==> { path: "/health", port: 3000 }
+資源上限 ;; Y.spec.template.spec.containers[0].resources.limits ==> { memory: "256Mi", cpu: "500m" }
+=== monitor | 半夜誰叫醒你 | 沉默蟲 | py
+上線之後要看三種東西：**紀錄**（發生什麼事）、**指標**（數字趨勢）、**追蹤**（一個請求經過哪裡）。
+
+平均值會騙人：99 個人 0.1 秒、1 個人 60 秒，平均才 0.7 秒。所以看 **p95**：95% 的人都比這個快。
+
+好的警報：真的影響使用者才叫，不然大家會習慣忽略。
+--- task
+`logs` 是字典串列 `{"path", "status", "ms"}`。寫：
+`percentile(values, p)`：由小到大排序，取第 `ceil(p / 100 * 數量)` 個（從 1 數）；空的回傳 0。
+`summary(logs)`：回傳 `{"count", "error_rate", "p95"}`，錯誤是 status 500 以上，錯誤率四捨五入到 3 位；沒有紀錄時全部是 0。
+`alerts(logs)`：錯誤率超過 0.05 加 `"錯誤率太高：X%"`（四捨五入到整數）；p95 超過 1000 加 `"太慢了：N ms"`；請求**少於 20 筆**時一律不叫。
+--- start
+import math
+
+def percentile(values, p):
+    return sum(values) / len(values)
+--- sol
+import math
+
+def percentile(values, p):
+    if not values:
+        return 0
+    s = sorted(values)
+    return s[max(math.ceil(p / 100 * len(s)), 1) - 1]
+
+def summary(logs):
+    if not logs:
+        return {"count": 0, "error_rate": 0, "p95": 0}
+    errors = sum(1 for x in logs if x["status"] >= 500)
+    return {
+        "count": len(logs),
+        "error_rate": round(errors / len(logs), 3),
+        "p95": percentile([x["ms"] for x in logs], 95),
+    }
+
+def alerts(logs):
+    s, out = summary(logs), []
+    if s["count"] < 20:
+        return out
+    if s["error_rate"] > 0.05:
+        out.append(f"錯誤率太高：{round(s['error_rate'] * 100)}%")
+    if s["p95"] > 1000:
+        out.append(f"太慢了：{s['p95']} ms")
+    return out
+--- hints
+第 n 個的索引是 n - 1。
+--- setup
+_ok = [{"path": "/", "status": 200, "ms": 100 + i} for i in range(18)]
+_bad = [{"path": "/", "status": 500, "ms": 3000}] * 2
+--- tests
+百分位 ;; [percentile([5, 1, 3, 2, 4], 50), percentile(list(range(1, 101)), 95), percentile([], 95)] ==> [3, 95, 0]
+統計 ;; summary(_ok + _bad) ==> {"count": 20, "error_rate": 0.1, "p95": 3000}
+沒有紀錄 ;; summary([]) ==> {"count": 0, "error_rate": 0, "p95": 0}
+該叫的時候叫 ;; alerts(_ok + _bad) ==> ["錯誤率太高：10%", "太慢了：3000 ms"]
+正常不吵人、太少不吵人 ;; [alerts(_ok * 2), alerts(_bad)] ==> [[], []]
+=== quiz | 事故會議 | 甩鍋蟲
+技術之外，維運還有一半是做判斷。
+--- quiz
+? 新版本上線後錯誤率飆高，第一件事是？
+- 找出是誰寫的
+* 先退回上一個版本，讓使用者恢復
+- 在正式環境慢慢除錯
+> 先止血，再找原因。所以退版一定要又快又簡單。
+? 事故報告的目的是？
+- 決定誰要負責
+* 弄清楚系統為什麼讓這件事發生，並改善
+- 給老闆交代
+> 對事不對人，大家才敢說實話。
+? 黑客松的作品，最適合怎麼部署？
+- 自己架 Kubernetes
+* 用 Vercel、Render、Cloudflare 之類的平台，推上去就上線
+- 展示時用自己電腦的 localhost
+> 時間很寶貴。而且第一天就先部署一個空的，不要等到最後一小時。
+? 資料庫備份什麼時候才算數？
+- 設定好每天自動備份就算
+* 真的還原成功過一次才算
+- 放在同一台機器上就算
+> 沒有測試過還原的備份，等於沒有備份。
+? 新功能想先給 5% 的人用，這叫？
+* 金絲雀發佈
+- 藍綠部署
+- 熱修復
+> 出問題只影響一小部分人，確認沒事再慢慢放大。
+=== final | 從零到上線 | 大當機魔王 | shell
+一個人把整條路走完：寫好設定、存檔、推上去。真實的專案就是這幾個檔案。
+--- task
+在 `app` 資料夾裡完成（已經是 git 專案，遠端是 `origin`）：
+1. `.dockerignore`：有 `node_modules`、`.git`、`.env` 三行。`.gitignore`：有 `node_modules/` 和 `.env`。
+2. `Dockerfile`：`node:22-slim`、先裝套件再放程式碼、用使用者 `node`、`CMD` 啟動 `server.js`。
+3. `.github/workflows/ci.yml`：有 `npm ci` 和 `npm test`，在 push 時執行。
+4. `deploy.sh`：可以執行；環境變數 `DEPLOY_TOKEN` 沒設定就印 `缺少 DEPLOY_TOKEN` 並以 1 結束；有的話印 `部署完成`。
+5. 全部存檔（不含 `.env`），推到 `origin main`。
+--- setup
+mkdir app
+cd app
+git init
+echo "server()" > server.js
+echo "{}" > package.json
+git add .
+git commit -m "開始"
+git remote add origin https://git.test/me/app.git
+git push -u origin main
+echo "SECRET=1" > .env
+cd ..
+--- start
+cd app
+printf "node_modules\n.git\n.env\n" > .dockerignore
+
+cat > Dockerfile << 'EOF'
+FROM node:latest
+EOF
+--- sol
+cd app
+printf "node_modules\n.git\n.env\n" > .dockerignore
+printf "node_modules/\n.env\n" > .gitignore
+
+cat > Dockerfile << 'EOF'
+FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+USER node
+CMD ["node", "server.js"]
+EOF
+
+mkdir -p .github/workflows
+cat > .github/workflows/ci.yml << 'EOF'
+name: CI
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+EOF
+
+cat > deploy.sh << 'EOF'
+#!/bin/bash
+if [ -z "$DEPLOY_TOKEN" ]; then
+  echo "缺少 DEPLOY_TOKEN"
+  exit 1
+fi
+echo "部署完成"
+EOF
+chmod +x deploy.sh
+
+git add .
+git commit -m "加入部署設定"
+git push
+--- hints
+多行檔案用 cat > 檔名 << 'EOF' ... EOF。
+資料夾 .github/workflows 要先用 mkdir -p 建好。
+[ -z "$DEPLOY_TOKEN" ] 檢查是不是空的。
+--- tests
+忽略清單 ;; [file("/home/dev/app/.dockerignore").trim().split("\n").sort().join(), /^\.env$/m.test(file("/home/dev/app/.gitignore"))] ==> [".env,.git,node_modules", true]
+Dockerfile ;; (d => [/^FROM node:22-slim/m.test(d), d.indexOf("npm ci") > d.search(/COPY package/) && d.search(/COPY \. \./) > d.indexOf("npm ci"), /^USER node/m.test(d), /^CMD .*server\.js/m.test(d)])(file("/home/dev/app/Dockerfile")) ==> [true, true, true, true]
+自動測試 ;; (y => /npm ci/.test(y) && /npm test/.test(y) && /push/.test(y))(file("/home/dev/app/.github/workflows/ci.yml"))
+部署腳本 ;; [sh("cd /home/dev/app; ./deploy.sh").trim(), sh("DEPLOY_TOKEN=x ./deploy.sh").trim()] ==> ["缺少 DEPLOY_TOKEN", "部署完成"]
+推上去了、沒有密碼 ;; (t => ["Dockerfile" in t, "deploy.sh" in t, ".env" in t])(git.remote("main").tree) ==> [true, true, false]

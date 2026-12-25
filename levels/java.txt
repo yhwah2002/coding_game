@@ -1,0 +1,704 @@
+### 咖啡館 | Java 的基本功
+=== start | 什麼都在類別裡 | 咖啡豆蟲
+**Java** 用在大型企業系統、銀行、Android。寫一次，有 Java 虛擬機的地方都能跑。
+
+```run
+public class Main {
+    public static void main(String[] args) {
+        String name = "小蛇";
+        int level = 1;
+        double hp = 72.5;
+        level += 1;
+        System.out.println(name + " 升到 " + level + " 級");
+        System.out.printf("剩 %.1f 血%n", hp);
+    }
+}
+```
+
+- 程式從 `main` 開始，所有東西都寫在類別裡。
+- 變數要寫型別，區域變數也可以用 `var` 讓它自己判斷。
+- **字串比較用 `.equals()`**，`==` 比的是「是不是同一個物件」，這是新手最常踩的坑。
+--- task
+宣告 `int slices = 50, people = 8`，印出 `每人 6 片，剩 2 片`，下一行印平均到兩位小數 `平均 6.25 片`。數字要用算的。
+--- start
+public class Main {
+    public static void main(String[] args) {
+        int slices = 50, people = 8;
+
+    }
+}
+--- sol
+public class Main {
+    public static void main(String[] args) {
+        int slices = 50, people = 8;
+        System.out.println("每人 " + slices / people + " 片，剩 " + slices % people + " 片");
+        System.out.printf("平均 %.2f 片%n", (double) slices / people);
+    }
+}
+--- hints
+先轉型再除：(double) slices / people
+--- tests
+第一行 ;; js: LINES[0] ==> "每人 6 片，剩 2 片"
+第二行 ;; js: LINES[1] ==> "平均 6.25 片"
+不是直接打答案 ;; js: !/6\.25|每人 6/.test(SRC)
+=== methods | 會做事的方法 | 奶泡蟲
+```run
+public class Main {
+    static String grade(int score) {
+        if (score >= 90) return "優";
+        return score >= 60 ? "過" : "再試";
+    }
+    static int sum(int[] nums) {
+        int total = 0;
+        for (int n : nums) total += n;
+        return total;
+    }
+    public static void main(String[] args) {
+        System.out.println(grade(95) + sum(new int[]{1, 2, 3}));
+        String day = "sat";
+        String kind = switch (day) {
+            case "sat", "sun" -> "假日";
+            default -> "平日";
+        };
+        System.out.println(kind);
+    }
+}
+```
+
+`static` 的方法不需要先建立物件，直接用 `Main.sum(...)` 就能呼叫。
+--- task
+寫三個 static 方法：`int max(int[] a)`（可能全是負的）；`boolean isPalindrome(String s)`，忽略大小寫和空白（用 `toLowerCase()`、`replace(" ", "")`、`charAt(i)`、`length()`）；`int days(int month)`，用 switch 運算式回傳平年天數，不合理的月份回傳 0。
+--- start
+public class Main {
+    static int max(int[] a) {
+        return 0;
+    }
+
+    public static void main(String[] args) {
+    }
+}
+--- sol
+public class Main {
+    static int max(int[] a) {
+        int best = a[0];
+        for (int x : a) {
+            if (x > best) best = x;
+        }
+        return best;
+    }
+    static boolean isPalindrome(String s) {
+        String t = s.toLowerCase().replace(" ", "");
+        for (int i = 0; i < t.length() / 2; i++) {
+            if (t.charAt(i) != t.charAt(t.length() - 1 - i)) return false;
+        }
+        return true;
+    }
+    static int days(int month) {
+        return switch (month) {
+            case 2 -> 28;
+            case 4, 6, 9, 11 -> 30;
+            case 1, 3, 5, 7, 8, 10, 12 -> 31;
+            default -> 0;
+        };
+    }
+
+    public static void main(String[] args) {
+        System.out.println(isPalindrome("Never odd or even"));
+    }
+}
+--- hints
+第 i 個和倒數第 i 個比：t.length() - 1 - i。
+--- tests
+最大值 ;; Main.max(new int[]{-5, -2, -9}) ==> -2
+是回文 ;; Main.isPalindrome("Never odd or even") ==> true
+不是回文 ;; Main.isPalindrome("hello") ==> false
+每月天數 ;; Main.days(2) + Main.days(4) + Main.days(12) + Main.days(13) ==> 89
+=== collections | List 和 Map | 收納蟲
+```run
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> names = new ArrayList<>();
+        names.add("Bob");
+        names.add("Amy");
+        Collections.sort(names);
+        System.out.println(names + " " + names.size() + " " + names.get(0));
+
+        Map<String, Integer> stock = new HashMap<>();
+        stock.put("茶", 3);
+        stock.put("茶", stock.getOrDefault("茶", 0) + 1);
+        for (Map.Entry<String, Integer> e : stock.entrySet())
+            System.out.println(e.getKey() + "=" + e.getValue());
+    }
+}
+```
+
+- `<String>` 是**泛型**：裡面只能放字串，放錯編譯就不會過。
+- 基本型別要用包裝類別：`Integer`、`Double`、`Boolean`。
+- `HashMap` 沒有順序，`TreeMap` 依鍵排序，`LinkedHashMap` 照加入順序。
+--- task
+寫 static 方法 `Map<String, Integer> count(String text)`：用空白切開（`text.split(" ")`），小寫，算次數，用 `TreeMap`。寫 `List<String> top(Map<String, Integer> m, int n)`：次數最多的 n 個鍵，一樣多照字母順序。
+--- start
+import java.util.*;
+
+public class Main {
+
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+public class Main {
+    static Map<String, Integer> count(String text) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (String w : text.toLowerCase().split(" ")) {
+            m.put(w, m.getOrDefault(w, 0) + 1);
+        }
+        return m;
+    }
+    static List<String> top(Map<String, Integer> m, int n) {
+        List<String> keys = new ArrayList<>(m.keySet());
+        keys.sort((a, b) -> {
+            int d = m.get(b) - m.get(a);
+            return d != 0 ? d : a.compareTo(b);
+        });
+        return keys.subList(0, Math.min(n, keys.size()));
+    }
+
+    public static void main(String[] args) {
+        System.out.println(top(count("go Java go rust java go"), 2));
+    }
+}
+--- hints
+比較器回傳負數代表 a 在前面。m.get(b) - m.get(a) 就是由大到小。
+字串比順序用 a.compareTo(b)。
+--- tests
+算次數 ;; js: await printed('System.out.println(Main.count("go Java go"));') ==> ["{go=2, java=1}"]
+排名 ;; js: await printed('System.out.println(Main.top(Main.count("go Java go rust java go"), 2));') ==> ["[go, java]"]
+平手照字母 ;; js: await printed('System.out.println(Main.top(Main.count("b c a"), 5));') ==> ["[a, b, c]"]
+=== classes | 物件是有個性的 | 複製魔王
+```run
+public class Main {
+    static class Hero {
+        private final String name;        // final：設定後不能再改
+        private int hp;
+
+        Hero(String name, int hp) {
+            this.name = name;
+            this.hp = hp;
+        }
+        void hurt(int n) { hp = Math.max(0, hp - n); }
+        int getHp() { return hp; }
+        @Override
+        public String toString() { return name + "(" + hp + ")"; }
+    }
+    public static void main(String[] args) {
+        Hero h = new Hero("小蛇", 10);
+        h.hurt(3);
+        System.out.println(h);
+    }
+}
+```
+
+`private` 欄位加上方法，叫**封裝**。只裝資料的類別可以用 `record`，一行搞定，還自動有 `equals` 和 `toString`：
+
+`record Point(int x, int y) {}`
+--- task
+在 `Main` 外面寫 `record Item(String name, int price) {}` 和類別 `Cart`：`void add(Item item, int qty)`（qty 小於 1 丟 `IllegalArgumentException("數量不對")`；同樣的 Item 數量累加）、`int total()`、`int count()`（總件數）、`toString()` 回傳 `購物車：N 件，M 元`。內部用 `private final Map<Item, Integer>`。
+--- start
+import java.util.*;
+
+class Cart {
+}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+record Item(String name, int price) {}
+
+class Cart {
+    private final Map<Item, Integer> items = new HashMap<>();
+
+    void add(Item item, int qty) {
+        if (qty < 1) throw new IllegalArgumentException("數量不對");
+        items.put(item, items.getOrDefault(item, 0) + qty);
+    }
+    int total() {
+        int sum = 0;
+        for (Map.Entry<Item, Integer> e : items.entrySet()) {
+            sum += e.getKey().price() * e.getValue();
+        }
+        return sum;
+    }
+    int count() {
+        int sum = 0;
+        for (int n : items.values()) sum += n;
+        return sum;
+    }
+    @Override
+    public String toString() {
+        return "購物車：" + count() + " 件，" + total() + " 元";
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Cart c = new Cart();
+        c.add(new Item("茶", 30), 2);
+        System.out.println(c);
+    }
+}
+--- hints
+record 的欄位用方法拿：item.price()。
+record 會比較內容，所以可以直接當 Map 的鍵。
+--- tests
+文字 ;; js: await printed('Cart c = new Cart(); c.add(new Item("茶", 30), 2); c.add(new Item("糕", 90), 1); System.out.println(c);') ==> ["購物車：3 件，150 元"]
+一樣的會累加 ;; js: await printed('Cart c = new Cart(); c.add(new Item("茶", 30), 1); c.add(new Item("茶", 30), 1); System.out.println(c.count() + " " + c.total());') ==> ["2 60"]
+數量不對 ;; js: await printed('try { new Cart().add(new Item("茶", 30), 0); } catch (IllegalArgumentException e) { System.out.println(e.getMessage()); }') ==> ["數量不對"]
+欄位是 private ;; js: /private\s+final\s+Map/.test(SRC)
+### 烘豆廠 | 設計彈性的程式
+=== interfaces | 只看會不會，不看是誰 | 面具蟲
+**介面（interface）**是約定：會做哪些事。用介面當型別，之後就能換掉實作而不改其他程式。
+
+```run
+import java.util.*;
+
+interface Notifier {
+    String send(String msg);
+    default String urgent(String msg) { return send("【急】" + msg); }   // 預設實作
+}
+class Email implements Notifier {
+    public String send(String msg) { return "寄信：" + msg; }
+}
+class Sms implements Notifier {
+    public String send(String msg) { return "簡訊：" + msg; }
+}
+public class Main {
+    public static void main(String[] args) {
+        List<Notifier> all = List.of(new Email(), new Sms());
+        for (Notifier n : all) System.out.println(n.urgent("開會"));
+    }
+}
+```
+
+`abstract class` 可以放共用的欄位，一個類別只能繼承一個；介面可以實作很多個。
+--- task
+寫介面 `Discount { int apply(int price); }`，三個實作：`NoDiscount`、`PercentOff(int percent)`（打掉 percent%，用整數算 `price * (100 - percent) / 100`）、`MinusOff(int over, int minus)`（滿 over 折 minus）。寫類別 `Checkout(Discount d)`，`int pay(int price)`。寫 static 方法 `Main.best(int price, List<Discount> ds)` 回傳最便宜的價格，空的就是原價。
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+interface Discount {
+    int apply(int price);
+}
+class NoDiscount implements Discount {
+    public int apply(int price) { return price; }
+}
+class PercentOff implements Discount {
+    private final int percent;
+    PercentOff(int percent) { this.percent = percent; }
+    public int apply(int price) { return price * (100 - percent) / 100; }
+}
+class MinusOff implements Discount {
+    private final int over, minus;
+    MinusOff(int over, int minus) {
+        this.over = over;
+        this.minus = minus;
+    }
+    public int apply(int price) { return price >= over ? price - minus : price; }
+}
+class Checkout {
+    private final Discount discount;
+    Checkout(Discount discount) { this.discount = discount; }
+    int pay(int price) { return discount.apply(price); }
+}
+
+public class Main {
+    static int best(int price, List<Discount> ds) {
+        int low = price;
+        for (Discount d : ds) low = Math.min(low, d.apply(price));
+        return low;
+    }
+    public static void main(String[] args) {
+        System.out.println(new Checkout(new PercentOff(10)).pay(200));
+    }
+}
+--- hints
+Checkout 只知道「有個 Discount」，不管是哪一種。
+--- tests
+各種折扣 ;; js: await printed('System.out.println(new Checkout(new NoDiscount()).pay(200) + " " + new Checkout(new PercentOff(10)).pay(200) + " " + new Checkout(new MinusOff(500, 100)).pay(200) + " " + new Checkout(new MinusOff(200, 50)).pay(200));') ==> ["200 180 200 150"]
+選最便宜 ;; js: await printed('System.out.println(Main.best(1000, List.of(new PercentOff(5), new MinusOff(500, 100))) + " " + Main.best(10, new ArrayList<>()));') ==> ["900 10"]
+可以臨時加一種新的 ;; js: await printed('Discount half = p -> p / 2; System.out.println(new Checkout(half).pay(80));') ==> ["40"]
+=== generics | 不管裝什麼都行 | 盒子蟲
+自己也能寫泛型。`T` 是「之後再決定的型別」：
+
+```run
+class Box<T> {
+    private T value;
+    Box(T value) { this.value = value; }
+    T get() { return value; }
+}
+public class Main {
+    static <T extends Comparable<T>> T bigger(T a, T b) {
+        return a.compareTo(b) > 0 ? a : b;
+    }
+    public static void main(String[] args) {
+        Box<String> b = new Box<>("茶");
+        System.out.println(b.get() + bigger(3, 8) + bigger("a", "b"));
+    }
+}
+```
+
+`T extends Comparable<T>`：什麼型別都行，只要能比大小。
+--- task
+寫 `class LruCache<K, V>`：建構子收容量；`V get(K key)`，沒有回傳 `null`，有就算「剛用過」；`void put(K key, V value)`，已存在就更新並算剛用過，超過容量就丟掉**最久沒用**的；`int size()`。用 `LinkedHashMap`（會照加入順序）：把東西拿掉再放回去，就變成最新的。
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+class LruCache<K, V> {
+    private final int capacity;
+    private final Map<K, V> data = new LinkedHashMap<>();
+
+    LruCache(int capacity) { this.capacity = capacity; }
+
+    V get(K key) {
+        if (!data.containsKey(key)) return null;
+        V value = data.remove(key);
+        data.put(key, value);
+        return value;
+    }
+    void put(K key, V value) {
+        data.remove(key);
+        data.put(key, value);
+        if (data.size() > capacity) {
+            K oldest = data.keySet().iterator().next();
+            data.remove(oldest);
+        }
+    }
+    int size() { return data.size(); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        LruCache<String, Integer> c = new LruCache<>(2);
+        c.put("a", 1);
+        System.out.println(c.get("a"));
+    }
+}
+--- hints
+第一個鍵就是最久沒用的：data.keySet().iterator().next()
+get 的時候：remove 再 put，它就跑到最後面。
+--- tests
+丟掉最舊的 ;; js: await printed('LruCache<String, Integer> c = new LruCache<>(2); c.put("a", 1); c.put("b", 2); c.put("c", 3); System.out.println(c.get("a") + " " + c.get("c") + " " + c.size());') ==> ["null 3 2"]
+用過的不會被丟 ;; js: await printed('LruCache<String, Integer> c = new LruCache<>(2); c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3); System.out.println(c.get("a") + " " + c.get("b"));') ==> ["1 null"]
+更新不會變多 ;; js: await printed('LruCache<Integer, String> c = new LruCache<>(2); c.put(1, "x"); c.put(1, "y"); System.out.println(c.get(1) + c.size());') ==> ["y1"]
+=== streams | 資料流水線 | 沖泡魔王
+**Stream** 把處理資料寫成一條流水線：
+
+```run
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    public static void main(String[] args) {
+        List<Integer> nums = List.of(5, 2, 8, 1);
+        List<Integer> out = nums.stream()
+            .filter(n -> n > 1)
+            .map(n -> n * 10)
+            .sorted()
+            .collect(Collectors.toList());
+        System.out.println(out);
+        System.out.println(nums.stream().mapToInt(n -> n).sum());
+        System.out.println(Stream.of("a", "b").collect(Collectors.joining("、")));
+    }
+}
+```
+
+**Optional** 代表可能沒有值，用 `.orElse(預設)` 拿，比 `null` 安全。
+--- task
+`record Order(String customer, String city, int amount) {}` 已給。寫 static 方法：`int total(List<Order> os, String city)`；`List<String> bigSpenders(List<Order> os, int min)`：金額大於等於 min 的客人，不重複、照字母排序；`Map<String, Integer> byCity(List<Order> os)`：每個城市的總金額，用 `TreeMap`；`String best(List<Order> os)`：金額最高的客人，沒有就 `"無"`。
+--- start
+import java.util.*;
+import java.util.stream.*;
+
+record Order(String customer, String city, int amount) {}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+import java.util.stream.*;
+
+record Order(String customer, String city, int amount) {}
+
+public class Main {
+    static int total(List<Order> os, String city) {
+        return os.stream().filter(o -> o.city().equals(city)).mapToInt(o -> o.amount()).sum();
+    }
+    static List<String> bigSpenders(List<Order> os, int min) {
+        return os.stream().filter(o -> o.amount() >= min).map(o -> o.customer())
+            .distinct().sorted().collect(Collectors.toList());
+    }
+    static Map<String, Integer> byCity(List<Order> os) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (Order o : os) m.merge(o.city(), o.amount(), Integer::sum);
+        return m;
+    }
+    static String best(List<Order> os) {
+        return os.stream().max(Comparator.comparing(o -> o.amount())).map(o -> o.customer()).orElse("無");
+    }
+
+    public static void main(String[] args) {
+        System.out.println(byCity(List.of(new Order("Amy", "TPE", 30), new Order("Bob", "TPE", 5))));
+    }
+}
+--- hints
+字串比較用 o.city().equals(city)，不是 ==。
+m.merge(鍵, 值, Integer::sum)：沒有就放進去，有就加起來。
+max(...) 會給 Optional，接著 .map(...).orElse("無")。
+--- setup
+List<Order> _os = List.of(new Order("Bob", "TPE", 50), new Order("Amy", "KHH", 90), new Order("Bob", "KHH", 70), new Order("Cat", "TPE", 5));
+--- tests
+城市總額 ;; js: await printed('System.out.println(Main.total(_os, "TPE") + " " + Main.total(_os, "x"));') ==> ["55 0"]
+大戶 ;; js: await printed('System.out.println(Main.bigSpenders(_os, 50));') ==> ["[Amy, Bob]"]
+分組 ;; js: await printed('System.out.println(Main.byCity(_os));') ==> ["{KHH=160, TPE=55}"]
+最高 ;; js: await printed('System.out.println(Main.best(_os) + Main.best(new ArrayList<>()));') ==> ["Amy無"]
+有用 stream ;; js: /\.stream\(\)/.test(SRC)
+### 總部 | 企業級的規矩
+=== exceptions | 出事要說清楚 | 吞錯蟲
+Java 的例外分兩種：
+- **受檢例外**（`Exception`）：編譯器逼你處理，或在方法加上 `throws`
+- **非受檢例外**（`RuntimeException`）：通常是程式寫錯
+
+```run
+class NotFound extends RuntimeException {
+    NotFound(String id) { super("找不到 " + id); }
+}
+public class Main {
+    static int parse(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return -1;
+        } finally {
+            System.out.println("一定會執行");
+        }
+    }
+    public static void main(String[] args) {
+        System.out.println(parse("x"));
+        try { throw new NotFound("A1"); }
+        catch (NotFound e) { System.out.println(e.getMessage()); }
+    }
+}
+```
+
+最糟的寫法是空的 `catch {}`：錯誤消失了，沒有人知道出事。
+--- task
+寫 `class BadOrder extends Exception`（建構子收訊息）。寫 static 方法 `int parseOrder(String line) throws BadOrder`：格式是 `名稱,數量,單價`，回傳數量 × 單價。欄位不是三個丟 `BadOrder("欄位數不對")`；數字壞掉丟 `BadOrder("不是數字：" + line)`；數量小於 1 丟 `BadOrder("數量不對")`。寫 `String report(List<String> lines)`，回傳 `成功 N 筆，共 M 元，失敗 K 筆`，壞的那筆不能影響其他筆。
+--- start
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+
+class BadOrder extends Exception {
+    BadOrder(String message) { super(message); }
+}
+
+public class Main {
+    static int parseOrder(String line) throws BadOrder {
+        String[] parts = line.split(",");
+        if (parts.length != 3) throw new BadOrder("欄位數不對");
+        int qty, price;
+        try {
+            qty = Integer.parseInt(parts[1].trim());
+            price = Integer.parseInt(parts[2].trim());
+        } catch (NumberFormatException e) {
+            throw new BadOrder("不是數字：" + line);
+        }
+        if (qty < 1) throw new BadOrder("數量不對");
+        return qty * price;
+    }
+    static String report(List<String> lines) {
+        int ok = 0, sum = 0, bad = 0;
+        for (String line : lines) {
+            try {
+                sum += parseOrder(line);
+                ok++;
+            } catch (BadOrder e) {
+                bad++;
+            }
+        }
+        return "成功 " + ok + " 筆，共 " + sum + " 元，失敗 " + bad + " 筆";
+    }
+
+    public static void main(String[] args) {
+        System.out.println(report(List.of("茶,2,30", "壞掉的")));
+    }
+}
+--- hints
+try 要放在迴圈裡面，一筆壞掉才不會停掉全部。
+先抓 NumberFormatException，再丟出你自己的例外。
+--- tests
+正常 ;; js: await printed('try { System.out.println(Main.parseOrder("茶, 2, 30")); } catch (BadOrder e) { System.out.println("x"); }') ==> ["60"]
+三種錯誤 ;; js: await printed('for (String s : List.of("茶", "茶,a,3", "茶,0,3")) { try { Main.parseOrder(s); } catch (BadOrder e) { System.out.println(e.getMessage()); } }') ==> ["欄位數不對", "不是數字：茶,a,3", "數量不對"]
+報告 ;; js: await printed('System.out.println(Main.report(List.of("茶,2,30", "壞", "糕,1,90", "x,0,1")));') ==> ["成功 2 筆，共 150 元，失敗 2 筆"]
+=== quiz | 面試官的咖啡時間 | 考官蟲
+這些是 Java 面試的常客，也是平常真的會踩到的坑。
+--- quiz
+? `new String("a") == new String("a")` 是？
+- true
+* false
+- 編譯錯誤
+> == 比的是同一個物件。內容要用 .equals()。
+? 你覆寫了 equals，還一定要覆寫什麼？
+- toString
+* hashCode
+- main
+> 不然放進 HashMap 或 HashSet 會找不到。用 record 就自動都有。
+? 需要常常「用名稱查東西」，該用？
+- ArrayList
+* HashMap
+- LinkedList
+> HashMap 平均是 O(1)，List 要一個一個找。
+? 介面和抽象類別，哪個說法對？
+* 一個類別可以實作很多介面，但只能繼承一個類別
+- 介面裡可以有一般的可變欄位
+- 抽象類別可以直接 new
+> 所以優先用介面，要共用欄位才用抽象類別。
+? 兩個執行緒同時做 `count++`，結果可能少算，因為？
+- int 太小
+* 它其實是讀、加、寫三步，會互相蓋掉
+- Java 有 bug
+> 用 AtomicInteger 或 synchronized 保護。
+? 大型後端最常搭配的 Java 框架是？
+- React
+* Spring Boot
+- Flask
+> 學完基礎後，下一步通常就是 Spring Boot。
+=== final | 圖書館系統 | 咖啡因大魔王
+把介面、record、泛型、例外、集合全部用上，做一個有分層的小系統。這就是真實專案的骨架：**資料**、**儲存**、**規則**分開。
+--- task
+已給 `Book`、`LibraryException`。完成：
+`interface BookRepo { Optional<Book> find(String id); void save(Book b); List<Book> all(); }`
+`class MemoryRepo implements BookRepo`。
+`class Library(BookRepo repo)`：
+- `void borrow(String bookId, String who)`：沒有這本丟 `LibraryException("沒有這本書")`；被借走丟 `"已經被借走"`；同一人最多借 2 本，超過丟 `"最多借 2 本"`。
+- `void giveBack(String bookId)`：沒有這本同上；沒被借丟 `"這本書沒有被借"`。
+- `List<String> borrowedBy(String who)`：書名，照字母排序。
+- `List<String> search(String word)`：書名包含 word（忽略大小寫）**且在架上**的書名，照字母排序。
+沒借出時 `borrower` 是 `null`。
+--- start
+import java.util.*;
+import java.util.stream.*;
+
+record Book(String id, String title, String borrower) {}
+
+class LibraryException extends RuntimeException {
+    LibraryException(String m) { super(m); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+    }
+}
+--- sol
+import java.util.*;
+import java.util.stream.*;
+
+record Book(String id, String title, String borrower) {}
+
+class LibraryException extends RuntimeException {
+    LibraryException(String m) { super(m); }
+}
+
+interface BookRepo {
+    Optional<Book> find(String id);
+    void save(Book b);
+    List<Book> all();
+}
+class MemoryRepo implements BookRepo {
+    private final Map<String, Book> books = new HashMap<>();
+    public Optional<Book> find(String id) { return Optional.ofNullable(books.get(id)); }
+    public void save(Book b) { books.put(b.id(), b); }
+    public List<Book> all() { return new ArrayList<>(books.values()); }
+}
+
+class Library {
+    private static final int LIMIT = 2;
+    private final BookRepo repo;
+
+    Library(BookRepo repo) { this.repo = repo; }
+
+    private Book need(String id) {
+        return repo.find(id).orElseThrow(() -> new LibraryException("沒有這本書"));
+    }
+    void borrow(String bookId, String who) {
+        Book b = need(bookId);
+        if (b.borrower() != null) throw new LibraryException("已經被借走");
+        if (borrowedBy(who).size() >= LIMIT) throw new LibraryException("最多借 2 本");
+        repo.save(new Book(b.id(), b.title(), who));
+    }
+    void giveBack(String bookId) {
+        Book b = need(bookId);
+        if (b.borrower() == null) throw new LibraryException("這本書沒有被借");
+        repo.save(new Book(b.id(), b.title(), null));
+    }
+    List<String> borrowedBy(String who) {
+        return repo.all().stream().filter(b -> who.equals(b.borrower()))
+            .map(b -> b.title()).sorted().collect(Collectors.toList());
+    }
+    List<String> search(String word) {
+        return repo.all().stream()
+            .filter(b -> b.borrower() == null)
+            .filter(b -> b.title().toLowerCase().contains(word.toLowerCase()))
+            .map(b -> b.title()).sorted().collect(Collectors.toList());
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        BookRepo repo = new MemoryRepo();
+        repo.save(new Book("1", "Clean Code", null));
+        Library lib = new Library(repo);
+        lib.borrow("1", "Amy");
+        System.out.println(lib.borrowedBy("Amy"));
+    }
+}
+--- hints
+record 不能改，要「改」就建一個新的 Book 存回去。
+先寫一個 private Book need(String id)，找不到就丟例外，兩個方法都用它。
+比較時寫 who.equals(b.borrower())，borrower 是 null 也不會出錯。
+--- setup
+BookRepo _r = new MemoryRepo(); _r.save(new Book("1", "Java 入門", null)); _r.save(new Book("2", "Effective Java", null)); _r.save(new Book("3", "Clean Code", null)); Library _l = new Library(_r);
+--- tests
+借書 ;; js: await printed('_l.borrow("1", "Amy"); System.out.println(_l.borrowedBy("Amy") + " " + _l.search("java"));') ==> ["[Java 入門] [Effective Java]"]
+錯誤情況 ;; js: await printed('for (String id : List.of("9", "1")) { try { _l.borrow(id, "Bob"); } catch (LibraryException e) { System.out.println(e.getMessage()); } }') ==> ["沒有這本書", "已經被借走"]
+最多兩本 ;; js: await printed('_l.borrow("2", "Amy"); try { _l.borrow("3", "Amy"); } catch (LibraryException e) { System.out.println(e.getMessage()); }') ==> ["最多借 2 本"]
+還書 ;; js: await printed('_l.giveBack("1"); System.out.println(_l.borrowedBy("Amy")); try { _l.giveBack("1"); } catch (LibraryException e) { System.out.println(e.getMessage()); }') ==> ["[Effective Java]", "這本書沒有被借"]
+Library 只依賴介面 ;; js: /class\s+Library[\s\S]*?BookRepo\s+repo/.test(SRC) && !/class\s+Library\b[\s\S]*?new MemoryRepo[\s\S]*?class\s+Main/.test(SRC)

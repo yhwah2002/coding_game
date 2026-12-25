@@ -1,0 +1,726 @@
+### Clock Tower | Fast or slow
+=== bigo | Ten times the data, how much more time? | Snail Bug
+**Big O** describes how much more work there is as the data grows, whatever the speed of the computer:
+
+| Name | Example | Steps for a million items |
+|---|---|---|
+| O(1) | look up a dictionary by key | 1 |
+| O(log n) | binary search | 20 |
+| O(n) | go through once | 1 million |
+| O(n log n) | a good sort | 20 million |
+| O(n²) | two nested loops | 1 trillion |
+
+Look only at the part that grows fastest and ignore constants: `3n + 100` is O(n).
+--- quiz
+? A loop goes through n things and does `x in a_set` once each time. In total?
+* O(n)
+- O(n²)
+- O(log n)
+> A set lookup is about O(1). Doing it n times is O(n).
+? The same loop, but with `x in a_list`?
+- O(n)
+* O(n²)
+- O(1)
+> A list is searched from the start, O(n) each time, so n times is O(n²). This is the most common performance trap.
+? A loop halves n every time until it reaches 1. How many times does it run?
+- O(n)
+* O(log n)
+- O(1)
+> Halve a million twenty times and you are at 1.
+? Two **separate** O(n) loops, one after the other. Together?
+* O(n)
+- O(n²)
+- O(2n), which is different from O(n)
+> One after the other adds up to 2n, and constants do not count. They only multiply when nested.
+? n is at most 100000 and the time limit is about 1 second. Will two nested loops do?
+- Yes, computers are fast
+* No, that is 10 billion steps. Think of O(n) or O(n log n)
+> A rough guide: a typical language does about 100 million steps a second. Python does fewer, about 10 million.
+=== twopointers | Walking together | Sandwich Bug
+When the data is **sorted**, two pointers moving from both ends towards the middle can often turn O(n²) into O(n).
+
+For example, to find two numbers that add up to a target: if the sum is too small, move the left one right. If too large, move the right one left.
+
+```run
+nums, target = [1, 3, 4, 8, 11], 12
+left, right = 0, len(nums) - 1
+while left < right:
+    s = nums[left] + nums[right]
+    if s == target:
+        print(nums[left], nums[right])
+        break
+    if s < target:
+        left += 1
+    else:
+        right -= 1
+```
+--- task
+Write `max_water(h)`: `h` holds the heights of a row of posts. Pick two, and the water between them is "the lower height × the distance". Return the maximum. Use two pointers, O(n).
+--- start
+def max_water(h):
+    best = 0
+    for i in range(len(h)):
+        for j in range(i + 1, len(h)):
+            best = max(best, min(h[i], h[j]) * (j - i))
+    return best
+--- sol
+def max_water(h):
+    left, right, best = 0, len(h) - 1, 0
+    while left < right:
+        best = max(best, min(h[left], h[right]) * (right - left))
+        if h[left] < h[right]:
+            left += 1
+        else:
+            right -= 1
+    return best
+--- hints
+Start with the two outermost posts. The distance can only shrink, so only replacing **the lower one** can help.
+--- setup
+class _L(list):
+    n = 0
+    def __getitem__(self, i):
+        _L.n += 1
+        return list.__getitem__(self, i)
+_big = _L([(i * 7919) % 1000 for i in range(400)])
+--- tests
+Classic example ;; max_water([1, 8, 6, 2, 5, 4, 8, 3, 7]) ==> 49
+Two posts ;; max_water([4, 3]) ==> 3
+Rising ;; max_water([1, 2, 3, 4, 5]) ==> 6
+No nested loops (few enough reads) ;; (max_water(_big), _L.n < 5000)[1] ==> True
+=== window | A stretchy window | Caterpillar Bug
+To find the longest or shortest "run of neighbours", use a **sliding window**: the right side keeps moving forward, and when the condition breaks, the left side shrinks. Every item enters and leaves at most once, so it is O(n).
+
+```
+left = 0
+for right in range(n):
+    add right to the window
+    while the window is not valid:
+        remove left, left += 1
+    update the answer
+```
+--- task
+Write `longest_unique(s)`: return the length of the longest run with "no repeated character". Then write `min_len(nums, target)`: in an array of positive whole numbers, return the length of the shortest run whose sum is at least target, or 0 if there is none.
+--- start
+def longest_unique(s):
+    return 0
+
+def min_len(nums, target):
+    return 0
+--- sol
+def longest_unique(s):
+    seen, left, best = {}, 0, 0
+    for right, ch in enumerate(s):
+        if ch in seen and seen[ch] >= left:
+            left = seen[ch] + 1
+        seen[ch] = right
+        best = max(best, right - left + 1)
+    return best
+
+def min_len(nums, target):
+    left, total, best = 0, 0, len(nums) + 1
+    for right, n in enumerate(nums):
+        total += n
+        while total >= target:
+            best = min(best, right - left + 1)
+            total -= nums[left]
+            left += 1
+    return best if best <= len(nums) else 0
+--- hints
+First: remember in a dictionary where each character was last seen. On a repeat, jump the left side to just after it.
+Second: once the sum is enough, keep shrinking from the left and update the answer as you go.
+--- tests
+Normal ;; longest_unique("abcabcbb") ==> 3
+Left side must not jump back ;; longest_unique("abba") ==> 2
+Empty string ;; longest_unique("") ==> 0
+Shortest run ;; min_len([2, 3, 1, 2, 4, 3], 7) ==> 2
+Impossible ;; min_len([1, 1], 5) ==> 0
+=== binary | The fastest way to guess a number | Halving Boss
+With sorted data, look at the middle each time and throw away half: **binary search**, O(log n).
+
+It can find more than numbers. It can also **find an answer**: whenever "everything above some value works and everything below does not", you can binary search the answer.
+
+```
+lo, hi = smallest_possible, largest_possible
+while lo < hi:
+    mid = (lo + hi) // 2
+    if works(mid): hi = mid
+    else: lo = mid + 1
+the answer is lo
+```
+--- task
+Write `first_ge(nums, x)`: the position of the first number in a sorted array that is at least x, or the length if there is none. Write `min_speed(piles, hours)`: all piles of bananas must be eaten. Each hour you choose one pile and eat at most k (if you finish the pile you rest for that hour). Return the smallest k that finishes within hours.
+--- start
+def first_ge(nums, x):
+    return 0
+
+def min_speed(piles, hours):
+    return max(piles)
+--- sol
+def first_ge(nums, x):
+    lo, hi = 0, len(nums)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] >= x:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+def min_speed(piles, hours):
+    lo, hi = 1, max(piles)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if sum((p + mid - 1) // mid for p in piles) <= hours:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+--- hints
+hi starts as len(nums), not len(nums) - 1, because the answer may be "none".
+A pile of p at speed k takes (p + k - 1) // k hours (rounded up).
+--- tests
+Finds the position ;; [first_ge([1, 3, 3, 5], x) for x in (0, 3, 4, 9)] ==> [0, 1, 3, 4]
+Empty array ;; first_ge([], 1) ==> 0
+Eats the bananas ;; [min_speed([3, 6, 7, 11], 8), min_speed([30, 11, 23, 4, 20], 5)] ==> [4, 30]
+Fast even when the answer is huge ;; min_speed([10**12], 1000) ==> 10**9
+### Container Factory | Data structures
+=== stack | Last in, first out | Bracket Bug
+A **stack** is like a pile of plates: the last one placed is the first one taken. In Python it is just a list with `append` and `pop`. It suits anything where "the most recent comes first": brackets, undo, the back button.
+
+A **queue** is like waiting in line: first come, first served. Use `append` and `popleft` of `collections.deque`.
+--- task
+Write `valid(s)`: check that `()[]{}` are matched correctly, ignoring other characters. Write `warmer(temps)`: for each day, how many days until a warmer one, or 0 if never. It must be O(n).
+--- start
+def valid(s):
+    return s.count("(") == s.count(")")
+
+def warmer(temps):
+    return [0] * len(temps)
+--- sol
+def valid(s):
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for ch in s:
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in pairs:
+            if not stack or stack.pop() != pairs[ch]:
+                return False
+    return not stack
+
+def warmer(temps):
+    out, stack = [0] * len(temps), []
+    for i, t in enumerate(temps):
+        while stack and temps[stack[-1]] < t:
+            j = stack.pop()
+            out[j] = i - j
+        stack.append(i)
+    return out
+--- hints
+On a closing bracket, the top of the stack must be its opening bracket. At the end the stack must be empty.
+warmer: the stack holds "days still waiting". When today is warmer, take them out one by one and fill in their answers.
+--- tests
+Matched correctly ;; [valid("{[()]}"), valid("f(a[0])")] ==> [True, True]
+Crossing is not allowed ;; [valid("([)]"), valid("(("), valid("]")] ==> [False, False, False]
+Waiting for warmth ;; warmer([73, 74, 75, 71, 69, 72, 76, 73]) ==> [1, 1, 4, 2, 1, 1, 0, 0]
+Getting colder and colder ;; warmer([3, 2, 1]) ==> [0, 0, 0]
+=== linked | Hand in hand | Broken Chain Bug
+**Linked list**: every node remembers its own value and who comes next. Adding and removing is fast, but finding the nth means walking from the start.
+
+```run
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+head = Node(1, Node(2, Node(3)))
+node = head
+while node:
+    print(node.val)
+    node = node.next
+```
+
+Two tricks you must know: **reversing** (turn the arrows round as you go), and **slow and fast pointers** (one takes one step, the other two; if they meet, there is a loop).
+--- task
+Write `reverse(head)`, which reverses and returns the new head (without creating nodes); `middle(head)`, which returns the value of the middle node (the later one when the count is even); `has_cycle(head)`, whether it loops, without an extra set.
+--- start
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def reverse(head):
+    return head
+
+def middle(head):
+    return head.val
+
+def has_cycle(head):
+    return False
+--- sol
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+def reverse(head):
+    prev = None
+    while head:
+        head.next, prev, head = prev, head, head.next
+    return prev
+
+def middle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+    return slow.val
+
+def has_cycle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+        if slow is fast:
+            return True
+    return False
+--- hints
+Reversing: remember the next one, point next back at the previous one, then move both forward.
+When fast reaches the end, slow is exactly in the middle.
+--- setup
+def _mk(xs):
+    h = None
+    for x in reversed(xs): h = Node(x, h)
+    return h
+def _ls(h):
+    out = []
+    while h and len(out) < 50: out.append(h.val); h = h.next
+    return out
+_a, _b, _c = Node(1), Node(2), Node(3)
+_a.next, _b.next, _c.next = _b, _c, _b
+_h = _mk([1, 2, 3])
+_r = reverse(_h)
+--- tests
+Reverse ;; _ls(_r) ==> [3, 2, 1]
+No new nodes ;; (_ls(_h), _ls(reverse(None))) ==> ([1], [])
+Middle ;; [middle(_mk([1, 2, 3])), middle(_mk([1, 2, 3, 4]))] ==> [2, 3]
+Has a loop or not ;; [has_cycle(_a), has_cycle(_mk([1, 2])), has_cycle(None)] ==> [True, False, False]
+=== tree | Branch after branch | Sloth Bug
+**Binary tree**: every node has at most two children. Folders, the web page DOM and organisation charts are all trees.
+
+Tree problems almost always use recursion: **suppose both sides are already solved, how do I use them?**
+
+```run
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def size(t):
+    return 0 if t is None else 1 + size(t.left) + size(t.right)
+
+print(size(Tree(1, Tree(2), Tree(3, Tree(4)))))
+```
+
+**Binary search tree (BST)**: everything on the left is smaller than me and everything on the right is larger, so you can search as in binary search.
+--- task
+Write `depth(t)` (0 for an empty tree); `levels(t)`, which returns level by level, for example `[[1], [2, 3], [4]]`; `is_bst(t)`, whether it is a binary search tree (no repeats allowed).
+--- start
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def depth(t):
+    return 0
+
+def levels(t):
+    return []
+
+def is_bst(t):
+    if t is None:
+        return True
+    if t.left and t.left.val >= t.val:
+        return False
+    if t.right and t.right.val <= t.val:
+        return False
+    return is_bst(t.left) and is_bst(t.right)
+--- sol
+class Tree:
+    def __init__(self, val, left=None, right=None):
+        self.val, self.left, self.right = val, left, right
+
+def depth(t):
+    return 0 if t is None else 1 + max(depth(t.left), depth(t.right))
+
+def levels(t):
+    out, row = [], [t] if t else []
+    while row:
+        out.append([n.val for n in row])
+        row = [c for n in row for c in (n.left, n.right) if c]
+    return out
+
+def is_bst(t, lo=float("-inf"), hi=float("inf")):
+    if t is None:
+        return True
+    return lo < t.val < hi and is_bst(t.left, lo, t.val) and is_bst(t.right, t.val, hi)
+--- hints
+levels: hold a whole row of nodes and replace it with their children each time.
+For is_bst checking children is not enough, because grandchildren must stay within limits too. Pass the "allowed range" down.
+--- setup
+_t = Tree(1, Tree(2), Tree(3, Tree(4)))
+_bad = Tree(5, Tree(3), Tree(8, Tree(4), Tree(9)))
+--- tests
+Depth ;; [depth(_t), depth(None)] ==> [3, 0]
+Level by level ;; [levels(_t), levels(None)] ==> [[[1], [2, 3], [4]], []]
+Is a BST ;; is_bst(Tree(5, Tree(3, Tree(1)), Tree(8))) ==> True
+A grandchild out of range ;; is_bst(_bad) ==> False
+Repeats are not allowed ;; is_bst(Tree(2, Tree(2))) ==> False
+=== heap | Always knows the smallest | Queue Jumping Boss
+**Heap**: take out the smallest at any time, O(log n). It suits "the k largest" and "the next most urgent job".
+
+```run
+import heapq
+h = [5, 1, 8]
+heapq.heapify(h)
+heapq.heappush(h, 3)
+print(heapq.heappop(h), heapq.heappop(h))
+print(heapq.nlargest(2, [4, 9, 2, 7]))
+```
+
+Python only has a min-heap. For the largest, put in negative numbers. A tuple `(priority, number, thing)` sorts by priority, and the number settles ties.
+--- task
+Write `top_k(nums, k)`: return the k largest (largest first), never holding more than k in the heap. Write the class `Tasks`: `add(name, priority)`, and `next()`, which takes out the name with the highest priority, the earliest added when tied, or `None` if empty.
+--- start
+import heapq
+
+def top_k(nums, k):
+    return sorted(nums, reverse=True)[:k]
+
+class Tasks:
+    pass
+--- sol
+import heapq
+
+def top_k(nums, k):
+    h = []
+    for n in nums:
+        heapq.heappush(h, n)
+        if len(h) > k:
+            heapq.heappop(h)
+    return sorted(h, reverse=True)
+
+class Tasks:
+    def __init__(self):
+        self.heap, self.count = [], 0
+
+    def add(self, name, priority):
+        heapq.heappush(self.heap, (-priority, self.count, name))
+        self.count += 1
+
+    def next(self):
+        return heapq.heappop(self.heap)[2] if self.heap else None
+--- hints
+To keep the k largest you actually want a "min" heap: when it has more than k, throw away the smallest.
+Store the priority as a negative: (-priority, self.count, name).
+--- setup
+_q = Tasks()
+for _a in [("dishes", 1), ("fire", 9), ("reply", 5), ("alarm", 9)]: _q.add(*_a) if hasattr(_q, "add") else None
+--- tests
+Top three ;; top_k([3, 1, 5, 12, 2, 11], 3) ==> [12, 11, 5]
+Fewer than k ;; top_k([1], 3) ==> [1]
+Uses a heap ;; uses(r"heapq\.heappush")
+By priority, ties by order added ;; [_q.next() for _ in range(5)] ==> ["fire", "alarm", "reply", "dishes", None]
+### Mazes and Mountain Roads | Graphs and dynamic programming
+=== graph | Who knows whom | Gossip Bug
+A **graph** is just points and lines: friendships, maps, package dependencies. Store it as a dictionary of "who each point connects to":
+
+```run
+edges = [("A", "B"), ("B", "C")]
+graph = {}
+for a, b in edges:
+    graph.setdefault(a, []).append(b)
+    graph.setdefault(b, []).append(a)
+print(graph)
+```
+
+- **DFS**: follow one road to the end, then turn back (recursion or a stack)
+- **BFS**: spread out ring by ring (a queue), finds the fewest steps
+
+Both must remember where they have been, or they will go round in circles.
+--- task
+Write `islands(grid)`: `grid` is a list of strings where `1` is land and `0` is water. Land connected up, down, left or right is one island. Return the number of islands. Write `order(n, pairs)`: for courses 0 to n-1, `(a, b)` means b must be taken before a. Return an order that works, or `[]` if impossible.
+--- start
+def islands(grid):
+    return 0
+
+def order(n, pairs):
+    return []
+--- sol
+from collections import deque
+
+def islands(grid):
+    land = {(r, c) for r, row in enumerate(grid) for c, v in enumerate(row) if v == "1"}
+    count = 0
+    while land:
+        count += 1
+        stack = [land.pop()]
+        while stack:
+            r, c = stack.pop()
+            for p in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if p in land:
+                    land.remove(p)
+                    stack.append(p)
+    return count
+
+def order(n, pairs):
+    after, need = {}, [0] * n
+    for a, b in pairs:
+        after.setdefault(b, []).append(a)
+        need[a] += 1
+    q, out = deque(i for i in range(n) if need[i] == 0), []
+    while q:
+        b = q.popleft()
+        out.append(b)
+        for a in after.get(b, []):
+            need[a] -= 1
+            if need[a] == 0:
+                q.append(a)
+    return out if len(out) == n else []
+--- hints
+Islands: when you find land, mark the whole island and add one to the count.
+Order: take the courses with no requirements first. After each, reduce the count of the courses that follow, and when a count reaches 0 it can be taken. This is called topological sorting.
+--- setup
+def _ok(n, ps):
+    o = order(n, ps)
+    return sorted(o) == list(range(n)) and all(o.index(b) < o.index(a) for a, b in ps)
+--- tests
+Three islands ;; islands(["11000", "11000", "00100", "00011"]) ==> 3
+Diagonal does not count ;; islands(["10", "01"]) ==> 2
+No land ;; islands(["00"]) ==> 0
+Finds an order ;; _ok(4, [(1, 0), (2, 0), (3, 1), (3, 2)]) ==> True
+Waiting for each other is impossible ;; order(2, [(0, 1), (1, 0)]) ==> []
+=== dijkstra | The cheapest road | Navigator Bug
+When roads have different lengths, use **Dijkstra**: replace the BFS queue with a heap and always go first to the point with the **lowest total cost so far**. This is how navigation works (with a few extra speed-ups).
+--- task
+Write `cheapest(roads, start, end)`: `roads` holds `(a, b, cost)`, both ways. Return `(total cost, list of the path)`, or `(-1, [])` if it cannot be reached.
+--- start
+import heapq
+
+def cheapest(roads, start, end):
+    return (-1, [])
+--- sol
+import heapq
+
+def cheapest(roads, start, end):
+    graph = {}
+    for a, b, w in roads:
+        graph.setdefault(a, []).append((b, w))
+        graph.setdefault(b, []).append((a, w))
+    heap, done = [(0, start, [start])], set()
+    while heap:
+        cost, node, path = heapq.heappop(heap)
+        if node == end:
+            return (cost, path)
+        if node in done:
+            continue
+        done.add(node)
+        for nxt, w in graph.get(node, []):
+            if nxt not in done:
+                heapq.heappush(heap, (cost + w, nxt, path + [nxt]))
+    return (-1, [])
+--- hints
+Put (total cost so far, node, path taken) in the heap.
+When you take one out, skip it if already done. The moment you take out the destination, its cost is certainly the lowest.
+--- setup
+_r = [("home", "station", 5), ("home", "shop", 1), ("shop", "station", 2), ("station", "school", 4), ("shop", "school", 9)]
+--- tests
+A detour is cheaper ;; cheapest(_r, "home", "school") ==> (7, ["home", "shop", "station", "school"])
+Already there ;; cheapest(_r, "home", "home") ==> (0, ["home"])
+Cannot be reached ;; cheapest(_r, "home", "Mars") ==> (-1, [])
+Both ways ;; cheapest(_r, "school", "home")[0] ==> 7
+=== dp | Remember it, never redo it | Goldfish Boss
+**Dynamic programming**: the answer to a big problem is built from small ones, and the small ones come up again and again, so write them down.
+
+Think in three steps:
+1. What does `dp[i]` mean? (Say it in one sentence)
+2. How do you get `dp[i]` from the earlier ones?
+3. What is the smallest case?
+
+Climbing stairs 1 or 2 steps at a time: `dp[i] = dp[i-1] + dp[i-2]`, because the last move can only come from those two.
+
+```run
+def climb(n):
+    a, b = 1, 1
+    for _ in range(n - 1):
+        a, b = b, a + b
+    return b
+print([climb(i) for i in range(1, 7)])
+```
+--- task
+Write `coins(kinds, amount)`: the fewest coins that make amount, with unlimited coins of each kind, or -1 if impossible. Write `rob(money)`: in a row of houses you cannot rob two neighbours. Return the most you can take. Write `lcs(a, b)`: the length of the longest common subsequence (same order, not necessarily next to each other).
+--- start
+def coins(kinds, amount):
+    return -1
+
+def rob(money):
+    return 0
+
+def lcs(a, b):
+    return 0
+--- sol
+def coins(kinds, amount):
+    dp = [0] + [float("inf")] * amount
+    for i in range(1, amount + 1):
+        dp[i] = min((dp[i - k] + 1 for k in kinds if k <= i), default=float("inf"))
+    return dp[amount] if dp[amount] < float("inf") else -1
+
+def rob(money):
+    skip = take = 0
+    for m in money:
+        skip, take = max(skip, take), skip + m
+    return max(skip, take)
+
+def lcs(a, b):
+    row = [0] * (len(b) + 1)
+    for x in a:
+        new = [0]
+        for j, y in enumerate(b):
+            new.append(row[j] + 1 if x == y else max(row[j + 1], new[j]))
+        row = new
+    return row[-1]
+--- hints
+coins: dp[i] is the fewest coins that make i. Try every kind as the last coin.
+rob: each house is either "robbed" or "not robbed". If robbed, the one before must not be.
+lcs: if the two characters match, take the top left + 1. If not, take the larger of above and left.
+--- tests
+An example where greedy fails ;; coins([1, 3, 4], 6) ==> 2
+Normal and impossible ;; [coins([1, 5, 10], 28), coins([5], 3), coins([1], 0)] ==> [6, -1, 0]
+Robbing houses ;; [rob([2, 7, 9, 3, 1]), rob([5, 1, 1, 5]), rob([])] ==> [12, 10, 0]
+Common subsequence ;; [lcs("abcde", "ace"), lcs("abc", "xyz"), lcs("AGGTAB", "GXTXAYB")] ==> [3, 0, 4]
+=== backtrack | Try it, and turn back if it fails | Dead End Bug
+To list **every possibility** (orders, combinations, sudoku), use **backtracking**: make a choice → go on → take the choice back and try the next.
+
+```run
+def subsets(xs):
+    out, pick = [], []
+    def go(i):
+        if i == len(xs):
+            out.append(pick[:])      # copy it, or it changes later
+            return
+        go(i + 1)                    # leave it out
+        pick.append(xs[i])           # choose it
+        go(i + 1)
+        pick.pop()                   # take it back
+    go(0)
+    return out
+print(subsets([1, 2]))
+```
+--- task
+Write `combos(nums, target)`: each number can be used again and again. Return every combination that adds up to target, each from small to large, and all of them in dictionary order. Write `queens(n)`: in how many ways can n queens be placed on an n×n board so that none attack each other?
+--- start
+def combos(nums, target):
+    return []
+
+def queens(n):
+    return 0
+--- sol
+def combos(nums, target):
+    nums, out, pick = sorted(nums), [], []
+
+    def go(i, left):
+        if left == 0:
+            out.append(pick[:])
+            return
+        for j in range(i, len(nums)):
+            if nums[j] > left:
+                break
+            pick.append(nums[j])
+            go(j, left - nums[j])
+            pick.pop()
+    go(0, target)
+    return out
+
+def queens(n):
+    cols, d1, d2 = set(), set(), set()
+
+    def go(r):
+        if r == n:
+            return 1
+        total = 0
+        for c in range(n):
+            if c in cols or r + c in d1 or r - c in d2:
+                continue
+            cols.add(c); d1.add(r + c); d2.add(r - c)
+            total += go(r + 1)
+            cols.remove(c); d1.remove(r + c); d2.remove(r - c)
+        return total
+    return go(0)
+--- hints
+combos: sort first, and let the next level start from the same position j (so numbers can repeat). Then no combination appears twice.
+queens: one per row. On the same diagonal, r + c or r - c is equal. Remember them in sets.
+--- tests
+Combinations ;; combos([2, 3, 6, 7], 7) ==> [[2, 2, 3], [7]]
+Many ;; combos([3, 2, 5], 8) ==> [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+No answer ;; combos([4], 3) ==> []
+Queens ;; [queens(1), queens(3), queens(4), queens(6)] ==> [1, 0, 2, 4]
+=== final | Mock interview | Whiteboard Grand Boss
+A real interview will not tell you which technique to use. Look for clues in the question:
+
+- "sorted" → binary search, two pointers
+- "a run of neighbours" → sliding window
+- "fewest steps" → BFS
+- "the top k, the most urgent" → heap
+- "how many ways, most, least" → dynamic programming
+- "list them all" → backtracking
+- "seen before?" → dictionary or set
+--- task
+All three must be fast enough on large data:
+`meeting_rooms(times)`: meetings are `(start, end)`. How many rooms are needed at least? (If one ends exactly when another starts, they can share.)
+`longest_run(nums)`: how long is the longest run of consecutive numbers in unsorted whole numbers? For example `[100, 4, 200, 1, 3, 2]` gives 4. It must be O(n).
+`word_steps(start, end, words)`: change one letter at a time, and every word on the way must be in words. What are the fewest steps from start to end? Return -1 if impossible.
+--- start
+def meeting_rooms(times):
+    return len(times)
+
+def longest_run(nums):
+    return 0
+
+def word_steps(start, end, words):
+    return -1
+--- sol
+import heapq
+from collections import deque
+
+def meeting_rooms(times):
+    rooms = []
+    for start, end in sorted(times):
+        if rooms and rooms[0] <= start:
+            heapq.heapreplace(rooms, end)
+        else:
+            heapq.heappush(rooms, end)
+    return len(rooms)
+
+def longest_run(nums):
+    s, best = set(nums), 0
+    for n in s:
+        if n - 1 not in s:
+            m = n
+            while m + 1 in s:
+                m += 1
+            best = max(best, m - n + 1)
+    return best
+
+def word_steps(start, end, words):
+    left, q = set(words), deque([(start, 0)])
+    while q:
+        word, d = q.popleft()
+        if word == end:
+            return d
+        for w in [w for w in left if len(w) == len(word) and sum(a != b for a, b in zip(w, word)) == 1]:
+            left.remove(w)
+            q.append((w, d + 1))
+    return -1
+--- hints
+Rooms: sort by start time and use a heap to remember when each room is free.
+Consecutive numbers: put everything in a set and count only from numbers whose "number before" does not exist.
+Changing letters: fewest steps means BFS. Remove words from the set once used.
+--- tests
+Meeting rooms ;; [meeting_rooms([(9, 10), (9, 12), (10, 11)]), meeting_rooms([(1, 5), (2, 6), (3, 7)]), meeting_rooms([])] ==> [2, 3, 0]
+Consecutive numbers ;; [longest_run([100, 4, 200, 1, 3, 2]), longest_run([1, 1, 2]), longest_run([])] ==> [4, 2, 0]
+Consecutive numbers, fast enough ;; longest_run(list(range(20000, 0, -1))) ==> 20000
+Changing letters ;; word_steps("hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]) ==> 4
+Impossible ;; word_steps("hit", "cog", ["hot", "dot"]) ==> -1

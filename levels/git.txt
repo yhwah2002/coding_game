@@ -1,0 +1,430 @@
+### 時光屋 | 自己的時光機
+=== commit | 第一個存檔點 | 健忘蟲
+**Git** 是程式碼的存檔系統。每次 **commit** 就是一個存檔點，隨時可以回去，也知道誰改了什麼。
+
+東西會經過三個地方：
+
+`工作區（你在改的檔案）` → `git add` → `暫存區（準備存的）` → `git commit` → `歷史`
+
+```run
+mkdir demo
+cd demo
+git init
+echo "嗨" > a.txt
+git status
+git add a.txt
+git commit -m "加入問候"
+git log --oneline
+```
+
+好的訊息寫**做了什麼、為什麼**：「修正登入時的空白錯誤」，不要寫「update」。
+--- task
+建立資料夾 `app` 並走進去，`git init`。建立 `index.html`（內容 `<h1>嗨</h1>`），存檔，訊息是 `建立首頁`。再建立 `style.css`（內容 `h1 { color: red; }`），存檔，訊息是 `加入樣式`。
+--- start
+mkdir app
+cd app
+--- sol
+mkdir app
+cd app
+git init
+echo "<h1>嗨</h1>" > index.html
+git add index.html
+git commit -m "建立首頁"
+echo "h1 { color: red; }" > style.css
+git add style.css
+git commit -m "加入樣式"
+git log --oneline
+--- hints
+每次存檔都是兩步：git add 檔案，再 git commit -m "訊息"。
+--- tests
+兩個存檔點 ;; git.log() ==> ["加入樣式", "建立首頁"]
+檔案都在 ;; Object.keys(git.tree()).sort() ==> ["index.html", "style.css"]
+沒有漏掉的東西 ;; git.clean ==> true
+=== ignore | 不該存的東西 | 垃圾蟲
+有些東西不能放進 Git：密碼（`.env`）、可以重新下載的套件（`node_modules`、`.venv`）、系統垃圾（`.DS_Store`）。寫在 `.gitignore`，Git 就會裝作沒看到。
+
+```run
+mkdir demo
+cd demo
+git init
+echo "KEY=123" > .env
+echo "print(1)" > app.py
+printf ".env\nnode_modules/\n*.log\n" > .gitignore
+git status -s
+git add .
+git commit -m "開始"
+git ls-files 2>/dev/null
+```
+
+**已經存進去的**，加進 `.gitignore` 也沒用，要先 `git rm --cached 檔案`。而且歷史裡還看得到，金鑰外洩要直接換掉。
+--- task
+`app` 是一個有檔案、還沒存檔的專案。寫 `.gitignore` 忽略 `.env`、`node_modules/` 和所有 `.log`，再把其他檔案一次存檔，訊息 `第一版`。
+--- setup
+mkdir app
+cd app
+git init
+echo "KEY=secret" > .env
+echo "console.log(1)" > app.js
+echo "錯誤" > debug.log
+mkdir node_modules
+echo "x" > node_modules/lib.js
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+printf ".env\nnode_modules/\n*.log\n" > .gitignore
+git add .
+git commit -m "第一版"
+git status
+--- hints
+先寫好 .gitignore，再 git add .，順序反了就會把密碼加進去。
+--- tests
+該存的有存 ;; Object.keys(git.tree()).sort() ==> [".gitignore", "app.js"]
+密碼沒有進去 ;; Object.keys(git.tree()).includes(".env") ==> false
+檔案還在電腦上 ;; exists("/home/dev/app/.env") && exists("/home/dev/app/node_modules/lib.js")
+乾淨了 ;; git.clean ==> true
+=== undo | 後悔藥 | 後悔魔王
+| 情況 | 指令 |
+|---|---|
+| 檔案改壞了，還沒 add | `git restore 檔案` |
+| add 錯了 | `git restore --staged 檔案` |
+| 剛剛的訊息打錯、漏了檔案 | `git commit --amend` |
+| 已經推給別人的 commit 想取消 | `git revert 編號`（做一個相反的 commit） |
+| 還沒推的 commit 不要了 | `git reset --hard HEAD~1`（會丟掉修改） |
+
+看清楚再動手：`git diff` 看改了什麼、`git diff --staged` 看準備存什麼。
+
+`HEAD` 是現在這個 commit，`HEAD~1` 是上一個。
+--- task
+1. `app.js` 被改壞了還沒存，救回上次存檔的樣子。
+2. `secret.txt` 不小心 `add` 了，把它從暫存區拿出來（檔案留著）。
+3. 最新的 commit `加入奇怪的功能` 已經推出去了，用 `revert` 取消它，不能改歷史。
+--- setup
+mkdir app
+cd app
+git init
+echo "good" > app.js
+git add .
+git commit -m "正常版本"
+echo "weird" > weird.js
+git add .
+git commit -m "加入奇怪的功能"
+echo "broken" > app.js
+echo "pw" > secret.txt
+git add secret.txt
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+git restore app.js
+git restore --staged secret.txt
+git revert HEAD
+git log --oneline
+--- hints
+三步分別對應表格裡的第一、第二、第四列。
+--- tests
+救回來了 ;; file("/home/dev/app/app.js") ==> "good\n"
+秘密沒有被存 ;; exists("/home/dev/app/secret.txt") && !("secret.txt" in git.tree())
+奇怪的功能取消了 ;; "weird.js" in git.tree() ==> false
+歷史還在 ;; git.log().length ==> 3
+### 平行世界 | 分支
+=== branch | 開一條新路 | 分岔蟲
+**分支**讓你在旁邊試新功能，主線 `main` 一直保持可以用的狀態：
+
+```run
+mkdir demo
+cd demo
+git init
+echo "v1" > a.txt
+git add .
+git commit -m "v1"
+git switch -c feature
+echo "新功能" > b.txt
+git add .
+git commit -m "新功能"
+git switch main
+ls
+git merge feature
+ls
+git log --oneline --graph --all
+```
+
+`git switch -c 名稱` 建立並切過去，`git switch 名稱` 切換，`git merge 名稱` 把那條分支合併**進目前所在**的分支，`git branch -d 名稱` 刪掉用完的分支。
+--- task
+在 `app` 裡：從 `main` 開一條 `login` 分支，加入 `login.js`（內容隨意）並存檔，訊息 `加入登入`。回到 `main`，合併，然後刪掉 `login` 分支。
+--- setup
+mkdir app
+cd app
+git init
+echo "home" > index.html
+git add .
+git commit -m "首頁"
+cd ..
+--- start
+cd app
+git branch
+--- sol
+cd app
+git switch -c login
+echo "login()" > login.js
+git add login.js
+git commit -m "加入登入"
+git switch main
+git merge login
+git branch -d login
+git log --oneline
+--- hints
+合併前要先回到 main：git switch main。
+--- tests
+停在 main ;; git.branch ==> "main"
+登入合併進來了 ;; "login.js" in git.tree("main")
+分支清掉了 ;; git.branches.includes("login") ==> false
+首頁還在 ;; "index.html" in git.tree("main")
+=== conflict | 兩個人改同一行 | 衝突大王
+兩條分支改了**同一行**，Git 不知道要聽誰的，就會停下來問你：
+
+```
+<<<<<<< HEAD
+目前分支的內容
+=======
+要合併進來的內容
+>>>>>>> feature
+```
+
+不用怕，四個步驟：
+1. 打開檔案，決定要留什麼（可以兩個都留、改寫）
+2. **刪掉那三行記號**
+3. `git add 檔案`
+4. `git commit`
+
+想放棄這次合併：`git merge --abort`。
+--- task
+在 `app` 裡，`main` 把標題改成 `歡迎光臨`，`fun` 分支改成 `嗨嗨嗨`。在 `main` 合併 `fun`，會發生衝突。把 `title.txt` 解決成一行 `歡迎光臨，嗨嗨嗨`，完成合併。
+--- setup
+mkdir app
+cd app
+git init
+echo "標題" > title.txt
+git add .
+git commit -m "開始"
+git switch -c fun
+echo "嗨嗨嗨" > title.txt
+git commit -am "有趣的標題"
+git switch main
+echo "歡迎光臨" > title.txt
+git commit -am "正式的標題"
+cd ..
+--- start
+cd app
+git merge fun
+cat title.txt
+--- sol
+cd app
+git merge fun
+cat title.txt
+echo "歡迎光臨，嗨嗨嗨" > title.txt
+git add title.txt
+git commit -m "合併 fun"
+git log --oneline --graph
+--- hints
+echo "..." > title.txt 會把整個檔案換成你要的內容，記號也就不見了。
+改完要 add 再 commit，合併才算結束。
+--- tests
+內容正確、沒有記號 ;; file("/home/dev/app/title.txt") ==> "歡迎光臨，嗨嗨嗨\n"
+已經存檔 ;; [git.clean, !!git.merging] ==> [true, false]
+真的是合併 ;; git.log().length ==> 4
+=== stash | 等一下，先放旁邊 | 插隊蟲
+正在改東西，突然要修緊急的錯誤：
+
+```run
+mkdir demo
+cd demo
+git init
+echo 1 > a.txt
+git add .
+git commit -m "開始"
+echo "做到一半" >> a.txt
+git stash
+cat a.txt
+git stash pop
+cat a.txt
+```
+
+- `git stash`：把還沒存的修改收進抽屜。
+- `git stash pop`：拿回來。
+- `git cherry-pick 編號`：把別條分支的**某一個** commit 複製過來。
+- `git tag v1.0`：在這個 commit 貼標籤，通常用在發佈。
+--- task
+在 `app` 的 `feature` 分支上，`page.txt` 改到一半。先收起來，到 `main` 把 `bug.txt` 的內容改成 `fixed`，存檔訊息 `修正錯誤`，貼上標籤 `v1.1`。然後回到 `feature`，把收起來的修改拿回來。
+--- setup
+mkdir app
+cd app
+git init
+echo "broken" > bug.txt
+echo "頁面" > page.txt
+git add .
+git commit -m "開始"
+git switch -c feature
+echo "做到一半" >> page.txt
+cd ..
+--- start
+cd app
+git status
+--- sol
+cd app
+git stash
+git switch main
+echo "fixed" > bug.txt
+git commit -am "修正錯誤"
+git tag v1.1
+git switch feature
+git stash pop
+git status
+--- hints
+順序：stash → switch main → 修 → commit → tag → switch feature → stash pop
+--- tests
+main 修好了 ;; git.log("main")[0] ==> "修正錯誤"
+有標籤 ;; Object.keys(git.tags).includes("v1.1") || JSON.stringify(git.tags).includes("v1.1")
+回到 feature ;; git.branch ==> "feature"
+修改拿回來了 ;; file("/home/dev/app/page.txt") ==> "頁面\n做到一半\n"
+抽屜是空的 ;; git.stash.length ?? git.stash ==> 0
+### 國際會議 | 跟大家合作
+=== remote | 推上 GitHub | 斷線蟲
+**遠端（remote）**是放在網路上的那一份，例如 GitHub。
+
+```run
+mkdir demo
+cd demo
+git init
+echo 1 > a.txt
+git add .
+git commit -m "開始"
+git remote add origin https://git.test/me/demo.git
+git push -u origin main
+git status
+```
+
+- `git clone 網址`：把整個專案抓下來。
+- `git push`：把你的 commit 送上去。
+- `git pull`：把別人的 commit 拿下來並合併。
+- 第一次推要 `-u origin main`，之後直接 `git push`。
+--- task
+把 `https://git.test/team/hack.git` 抓下來（會變成 `hack` 資料夾），加入 `me.txt`，存檔訊息 `報到`，推上去。
+--- repo
+/home/dev/hack
+--- setup
+teammate https://git.test/team/hack.git README.md 黑客松專案 "建立專案"
+--- start
+git clone https://git.test/team/hack.git
+--- sol
+git clone https://git.test/team/hack.git
+cd hack
+echo "我來了" > me.txt
+git add me.txt
+git commit -m "報到"
+git push
+--- hints
+clone 下來後記得 cd hack。
+--- tests
+抓下來了 ;; exists("/home/dev/hack/README.md")
+有存檔 ;; git.log()[0] ==> "報到"
+推上去了 ;; "me.txt" in git.remote("main").tree
+=== teamwork | 隊友比你早推 | 搶先魔王
+推送被拒絕：`! [rejected] main -> main (fetch first)`。意思是遠端有你沒有的 commit。
+
+解法：**先 `git pull`，再 `git push`**。
+
+千萬不要用 `git push --force`，那會把隊友的工作蓋掉。
+
+黑客松的合作流程：
+1. 每個人開自己的分支，不要直接推 main
+2. 常常 commit、常常 pull，衝突會比較小
+3. 推上去後在 GitHub 開 **Pull Request**，請隊友看過再合併
+4. 分好檔案，不要兩個人同時改同一個
+--- task
+你在 `app` 有一個還沒推的 commit，隊友剛剛推了新的 `api.js`。把兩邊合起來推上去，隊友的檔案和你的檔案都要在遠端。不可以用 force。
+--- setup
+mkdir app
+cd app
+git init
+echo "home" > index.html
+git add .
+git commit -m "開始"
+git remote add origin https://git.test/team/app.git
+git push -u origin main
+teammate https://git.test/team/app.git api.js "api()" "加入 API"
+echo "ui()" > ui.js
+git add .
+git commit -m "加入畫面"
+cd ..
+--- start
+cd app
+git push
+--- sol
+cd app
+git push
+git pull
+git push
+git log --oneline --graph
+--- hints
+先 git pull 把隊友的拿下來，再 git push。
+--- tests
+兩個人的都在遠端 ;; ["api.js" in git.remote("main").tree, "ui.js" in git.remote("main").tree] ==> [true, true]
+自己這邊也有隊友的 ;; exists("/home/dev/app/api.js")
+沒有硬推 ;; /--force|-f\b/.test(SRC) ==> false
+=== final | 黑客松最後一小時 | 混沌大魔王
+剩一小時交件。分支、衝突、密碼、隊友，全部一起來。
+--- task
+在 `app` 裡（遠端是 `origin`）：
+1. 你在 `feature` 分支，`score.js` 還沒存檔。存檔訊息 `加入計分`，但**不要**把 `.env` 存進去，把 `.env` 加進 `.gitignore` 一起存。
+2. 回到 `main`，先 `pull` 隊友的更新。
+3. 把 `feature` 合併進 `main`。`config.txt` 會衝突：解決成一行 `title=黑客松,theme=dark`。
+4. 貼標籤 `v1.0`，把 `main` 推上去。
+--- setup
+mkdir app
+cd app
+git init
+echo "title=app" > config.txt
+git add .
+git commit -m "開始"
+git remote add origin https://git.test/team/app.git
+git push -u origin main
+git switch -c feature
+echo "theme=dark" > config.txt
+git commit -am "深色主題"
+echo "score()" > score.js
+echo "KEY=secret" > .env
+teammate https://git.test/team/app.git config.txt "title=黑客松" "改標題"
+cd ..
+--- start
+cd app
+git status
+git log --oneline --all
+--- sol
+cd app
+echo ".env" > .gitignore
+git add .
+git commit -m "加入計分"
+git switch main
+git pull
+git merge feature
+echo "title=黑客松,theme=dark" > config.txt
+git add config.txt
+git commit -m "合併 feature"
+git tag v1.0
+git push
+git log --oneline --graph
+--- hints
+先寫 .gitignore 再 git add .，.env 就不會進去。
+一次做一步，隨時用 git status 看現在的狀況。
+合併衝突：改檔案 → git add → git commit。
+--- tests
+密碼沒有外洩 ;; [".env" in git.tree("main"), ".env" in git.tree("feature"), ".gitignore" in git.tree("main")] ==> [false, false, true]
+計分功能進了 main ;; "score.js" in git.tree("main")
+衝突解決了 ;; file("/home/dev/app/config.txt") ==> "title=黑客松,theme=dark\n"
+有標籤 ;; JSON.stringify(git.tags).includes("v1.0") || Object.keys(git.tags).includes("v1.0")
+推上去了 ;; git.remote("main").id === git.head && git.clean

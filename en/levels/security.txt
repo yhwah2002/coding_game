@@ -1,0 +1,559 @@
+### The City Gate | No user input can be trusted
+=== mindset | Think like a guard | Naive Bug
+The first lesson of security: **anything from outside may be bad**, including addresses, forms, headers, cookies, uploaded files, and even other people's API responses.
+
+Three principles:
+- **Least privilege**: give only the permissions that are needed
+- **Defence in depth**: one wall will fall, so build several
+- **Secure by default**: when someone forgets a setting, the result should be refusal, not access
+
+This game teaches you to **protect your own programs**. Testing other people's websites without permission is illegal.
+--- quiz
+? The frontend already checked that age is a number. Does the backend need to check too?
+- No, that is repetition
+* Yes, anyone can skip your page and call the API directly
+- Only for the mobile version
+> Frontend checks are for convenience. Backend checks are for safety.
+? What permissions should the website's database account have?
+- Administrator, to save trouble
+* Only the reads and writes it needs, no dropping tables or changing permissions
+- No account at all
+> This is least privilege: even if someone breaks in, the damage is limited.
+? You get an email saying "Your account has a problem, click here to log in". What is best?
+- Click and have a look
+- Reply and ask
+* Do not click. Open the official website yourself and check
+> Phishing is the most common way in, and engineers fall for it too.
+? You find a hole in a classmate's website. What should you do?
+- Go in and see what data there is
+- Post it publicly
+* Stop, tell them privately, and wait for them to fix it
+> Testing without permission may be illegal. Many companies have a public channel for reporting problems.
+=== sqli | One sentence empties the database | Injection Bug
+If you glue a user's text straight into SQL, they can change your command:
+
+```
+"SELECT * FROM users WHERE name = '" + name + "'"
+name is     x' OR '1'='1
+it becomes  ... WHERE name = 'x' OR '1'='1'    ← everyone comes out
+```
+
+The fix is a **parameterised query**: the command and the data are sent separately, so data is always just data.
+
+```
+db.prepare("SELECT * FROM users WHERE name = ?").all(name)
+```
+
+Column names and sort directions cannot use `?`. Use an **allow list**.
+--- task
+Fix `search(name, sort)`: pass the name as a parameter, and let `sort` only be `name` or `age`, treating anything else as `name`. Return an array of rows.
+--- start
+import Database from "better-sqlite3";
+const db = new Database(":memory:");
+db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, age INTEGER, password TEXT);
+INSERT INTO users VALUES (1, 'Slink', 30, 'secret-1'), (2, 'Slink', 20, 'secret-2'), (3, 'Coco', 25, 'secret-3')`);
+
+function search(name, sort) {
+  return db.prepare(`SELECT id, name, age FROM users WHERE name = '${name}' ORDER BY ${sort}`).all();
+}
+--- sol
+import Database from "better-sqlite3";
+const db = new Database(":memory:");
+db.exec(`CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, age INTEGER, password TEXT);
+INSERT INTO users VALUES (1, 'Slink', 30, 'secret-1'), (2, 'Slink', 20, 'secret-2'), (3, 'Coco', 25, 'secret-3')`);
+
+function search(name, sort) {
+  const column = ["name", "age"].includes(sort) ? sort : "name";
+  return db.prepare(`SELECT id, name, age FROM users WHERE name = ? ORDER BY ${column}`).all(name);
+}
+--- hints
+Use ? for the value and pass it in with .all(name).
+["name", "age"].includes(sort) ? sort : "name"
+--- tests
+Normal search ;; search("Slink", "age").map(u => u.id) ==> [2, 1]
+Cannot pull out everyone ;; search("x' OR '1'='1", "name") ==> []
+Cannot steal passwords ;; search("x' UNION SELECT id, password, age FROM users --", "name") ==> []
+Sorting cannot be abused ;; search("Slink", "(CASE WHEN password LIKE 's%' THEN id END) DESC").length ==> 2
+A name with a quote works ;; search("O'Brien", "name") ==> []
+=== xss | A comment becomes code | Parasite Bug
+Someone posts the comment `<img src=x onerror="steal your login">`. If you show it as HTML, **everyone who sees it runs it**. This is **XSS**.
+
+How to prevent it:
+- **Escape** when displaying: `<` becomes `&lt;`, and the browser treats it as plain text
+- Use `textContent` or React's `{}`, which do this for you
+- Beware of the exceptions: `innerHTML`, `dangerouslySetInnerHTML`, `href="javascript:..."`
+--- task
+Write `escapeHtml(s)`: replace `&`, `<`, `>`, `"`, `'` with `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`. Write `safeUrl(u)`: allow only `http:`, `https:` and `mailto:`, returning `"#"` for anything else or anything that cannot be parsed (use `new URL(u)`). Write `comment({ name, text, url })`, which returns `<p><a href="ADDRESS">NAME</a>: TEXT</p>` with everything made safe.
+--- start
+function comment({ name, text, url }) {
+  return `<p><a href="${url}">${name}</a>: ${text}</p>`;
+}
+--- sol
+const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
+
+function safeUrl(u) {
+  try {
+    return ["http:", "https:", "mailto:"].includes(new URL(u).protocol) ? u : "#";
+  } catch {
+    return "#";
+  }
+}
+function comment({ name, text, url }) {
+  return `<p><a href="${escapeHtml(safeUrl(url))}">${escapeHtml(name)}</a>: ${escapeHtml(text)}</p>`;
+}
+--- hints
+One replace with a lookup table avoids replacing the & of &lt; a second time.
+Check the protocol first, then escape the quotes. You need both.
+--- tests
+Escaping ;; escapeHtml(`<b a="1">'&'</b>`) ==> "&lt;b a=&quot;1&quot;&gt;&#39;&amp;&#39;&lt;/b&gt;"
+Normal addresses ;; safeUrl("https://a.com/?q=1") ==> "https://a.com/?q=1"
+Dangerous addresses ;; [safeUrl("javascript:alert(1)"), safeUrl(" JaVaScRiPt:alert(1)"), safeUrl("data:text/html,x"), safeUrl("gibberish")] ==> ["#", "#", "#", "#"]
+A comment cannot become code ;; comment({ name: "<script>", text: "<img onerror=x>", url: "javascript:x" }) ==> "<p><a href=\"#\">&lt;script&gt;</a>: &lt;img onerror=x&gt;</p>"
+Quotes cannot break out ;; comment({ name: "a", text: "b", url: 'https://a.com/"onclick="x' }).includes('"onclick') ==> false
+=== path | Where you should not go | Trespasser Boss
+`GET /files?name=../../.env`: `..` means go up one level, and your key has just been downloaded. This is **path traversal**.
+
+The same family includes using the file name a user gives when uploading, and archives whose file names contain `../`.
+
+The most reliable way: first work out the **real final location**, then check that it is still inside the allowed folder.
+--- task
+Write `resolve(base, name)`: return the cleaned-up full path. If it leaves `base`, is an absolute path (starts with `/`) or contains the null character `\0`, throw `Error("Path not allowed")`. Ignore `.` and empty parts, and `..` goes up one level. For example `resolve("/data", "a/./b/../c.txt")` is `/data/a/c.txt`.
+--- start
+function resolve(base, name) {
+  return base + "/" + name.replaceAll("../", "");
+}
+--- sol
+function resolve(base, name) {
+  const bad = () => { throw new Error("Path not allowed"); };
+  if (name.startsWith("/") || name.includes("\0")) bad();
+  const out = [];
+  for (const part of name.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!out.length) bad();
+      out.pop();
+    } else {
+      out.push(part);
+    }
+  }
+  return [base, ...out].join("/");
+}
+--- hints
+Simply deleting "../" does not work: delete the middle of "....//" and it becomes "../" again.
+Walk through the parts with an array, and pop on .. . If you need to pop an empty array, it has gone outside.
+--- tests
+Normal ;; resolve("/data", "a/./b/../c.txt") ==> "/data/a/c.txt"
+Going up ;; await message(() => resolve("/data", "../.env")) ==> "Path not allowed"
+Going in and then out ;; await throws(() => resolve("/data", "a/../../etc/passwd")) ==> "Error"
+Absolute paths and null characters ;; [await throws(() => resolve("/data", "/etc/passwd")), await throws(() => resolve("/data", "a.txt\0.png"))] ==> ["Error", "Error"]
+Odd spellings are just file names ;; resolve("/data", "....//a") ==> "/data/..../a"
+### The Vault | Passwords and identity
+=== password | Passwords must not be stored | Plain Text Bug
+Some day the database will leak. When it does, all anyone should see is useless gibberish.
+
+- **Hashing**: one way, cannot be undone. Encryption can be undone. Passwords need hashing.
+- Add a **salt**: a different random piece for each person, so the same password looks different and lookup tables are useless.
+- Use a **deliberately slow** algorithm: bcrypt, argon2. SHA-256 is too fast, allowing billions of guesses a second.
+- Good password rules: **length matters most**, block common passwords, and do not force people to change every month.
+--- task
+Build one yourself with `crypto` to see how it works (in real projects use bcrypt or argon2). `hash(password, salt)`: without a salt use `crypto.randomBytes(8).toString("hex")`. Take the SHA-256 of `salt + password`, then of "salt + previous result" 1000 times, and return `salt$result`. `verify(password, stored)` returns whether it matches, comparing with `crypto.timingSafeEqual`.
+--- start
+import crypto from "crypto";
+const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+function hash(password) {
+  return sha(password);
+}
+function verify(password, stored) {
+  return hash(password) === stored;
+}
+--- sol
+import crypto from "crypto";
+const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+function hash(password, salt = crypto.randomBytes(8).toString("hex")) {
+  let h = sha(salt + password);
+  for (let i = 0; i < 1000; i++) h = sha(salt + h);
+  return `${salt}$${h}`;
+}
+function verify(password, stored) {
+  const [salt] = stored.split("$");
+  return crypto.timingSafeEqual(Buffer.from(hash(password, salt)), Buffer.from(stored));
+}
+--- hints
+To verify, take the salt out of the stored string and calculate again with the same salt.
+timingSafeEqual needs two Buffers of equal length: Buffer.from(string).
+--- tests
+Password cannot be seen ;; hash("hunter2").includes("hunter2") ==> false
+Same password, different results ;; hash("abc") !== hash("abc")
+Format is right ;; /^[0-9a-f]{16}\$[0-9a-f]{64}$/.test(hash("abc"))
+Verify ;; (() => { const s = hash("abc"); return [verify("abc", s), verify("abd", s)]; })() ==> [true, false]
+Repeated many times ;; hash("abc", "00").split("$")[1] !== sha("00abc")
+=== token | The forged pass | Impostor Bug
+A JWT has three parts: `header.content.signature`. The first two are only base64, so **anyone can read them**. The signature is made with a key only the server knows, so if the content changes, it no longer matches.
+
+Common mistakes:
+- Only decoding, never checking the signature
+- Not checking the expiry time
+- A key that is too short or written in the code
+--- task
+Write your own signed pass. `sign(data, secret, ttl)`: the content is the JSON of `{ ...data, exp: now() + ttl }` in base64url, and the signature is the HMAC-SHA256 of the content part (base64url). Return `content.signature`. `verify(token, secret)`: return `null` if the signature is wrong, it has expired (`exp <= now()`) or the format is broken, and otherwise the content object.
+--- start
+import crypto from "crypto";
+let clock = 1000;
+const now = () => clock;
+
+function sign(data, secret, ttl) {
+  return Buffer.from(JSON.stringify(data)).toString("base64url");
+}
+function verify(token, secret) {
+  return JSON.parse(Buffer.from(token, "base64url").toString());
+}
+--- sol
+import crypto from "crypto";
+let clock = 1000;
+const now = () => clock;
+
+const mac = (body, secret) => crypto.createHmac("sha256", secret).update(body).digest("base64url");
+
+function sign(data, secret, ttl) {
+  const body = Buffer.from(JSON.stringify({ ...data, exp: now() + ttl })).toString("base64url");
+  return `${body}.${mac(body, secret)}`;
+}
+function verify(token, secret) {
+  const [body, sig] = String(token).split(".");
+  if (!sig || sig !== mac(body, secret)) return null;
+  const data = JSON.parse(Buffer.from(body, "base64url").toString());
+  return data.exp > now() ? data : null;
+}
+--- hints
+crypto.createHmac("sha256", secret).update(body).digest("base64url")
+Check the signature first. Only parse the content once it passes.
+--- tests
+Works ;; verify(sign({ id: 1 }, "k", 60), "k") ==> { id: 1, exp: 1060 }
+Wrong key ;; verify(sign({ id: 1 }, "k", 60), "other") ==> null
+Changed content is noticed ;; (() => { const [, s] = sign({ id: 1 }, "k", 60).split("."); const b = Buffer.from(JSON.stringify({ id: 1, admin: true, exp: 9999 })).toString("base64url"); return verify(b + "." + s, "k"); })() ==> null
+Expired ;; (() => { const t = sign({ id: 1 }, "k", 60); clock += 60; const r = verify(t, "k"); clock -= 60; return r; })() ==> null
+Complete nonsense ;; [verify("abc", "k"), verify("", "k"), verify("a.b.c", "k")] ==> [null, null, null]
+=== access | Change a number, see someone else's | Peeping Bug
+You log in and open `/orders/1001`. You change the address to `1002` and see someone else's order. This is **IDOR**, one of the most common holes in the real world.
+
+Whenever you fetch something by id, ask: **may this person see this one?**
+
+Another common one is **mass assignment**: you save the whole `req.body`, and someone sends an extra `role: "admin"`. Take only the fields you allow.
+--- task
+Fix three routes (`req.user` is already there, `undefined` when not logged in). `GET /orders/:id`: 401 when not logged in; 404 both when it does not exist **and when it is not theirs** (do not reveal which); admin can see all. `PATCH /me`: may only change `name` and `city`, 401 when not logged in. `GET /admin/users`: only for admin, 403 for others, 401 when not logged in, and it must not return `hash`.
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+const users = [{ id: 1, name: "Amy", city: "Taipei", role: "user", hash: "x1" }, { id: 2, name: "Bob", city: "Taichung", role: "user", hash: "x2" }, { id: 3, name: "Root", city: "Cloud", role: "admin", hash: "x3" }];
+const orders = [{ id: 1, userId: 1, item: "tea" }, { id: 2, userId: 2, item: "book" }];
+app.use((req, res, next) => { req.user = users.find((u) => u.id === Number(req.get("x-user"))); next(); });
+
+app.get("/orders/:id", (req, res) => res.json(orders.find((o) => o.id === Number(req.params.id))));
+app.patch("/me", (req, res) => res.json(Object.assign(req.user, req.body)));
+app.get("/admin/users", (req, res) => res.json(users));
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+const users = [{ id: 1, name: "Amy", city: "Taipei", role: "user", hash: "x1" }, { id: 2, name: "Bob", city: "Taichung", role: "user", hash: "x2" }, { id: 3, name: "Root", city: "Cloud", role: "admin", hash: "x3" }];
+const orders = [{ id: 1, userId: 1, item: "tea" }, { id: 2, userId: 2, item: "book" }];
+app.use((req, res, next) => { req.user = users.find((u) => u.id === Number(req.get("x-user"))); next(); });
+
+const view = ({ hash, ...rest }) => rest;
+const login = (req, res, next) => (req.user ? next() : res.status(401).json({ error: "Please log in" }));
+const admin = (req, res, next) => (req.user.role === "admin" ? next() : res.status(403).json({ error: "No permission" }));
+
+app.get("/orders/:id", login, (req, res) => {
+  const order = orders.find((o) => o.id === Number(req.params.id));
+  if (!order || (order.userId !== req.user.id && req.user.role !== "admin")) {
+    return res.status(404).json({ error: "Not found" });
+  }
+  res.json(order);
+});
+app.patch("/me", login, (req, res) => {
+  const { name = req.user.name, city = req.user.city } = req.body;
+  Object.assign(req.user, { name, city });
+  res.json(view(req.user));
+});
+app.get("/admin/users", login, admin, (req, res) => res.json(users.map(view)));
+--- hints
+Write login and admin as middleware, and each route shows at a glance who may use it.
+Take only the allowed fields: const { name = ..., city = ... } = req.body;
+--- tests
+See your own ;; (await call("GET", "/orders/1", { headers: { "x-user": "1" } })).body.item ==> "tea"
+See someone else's ;; (await call("GET", "/orders/2", { headers: { "x-user": "1" } })).status ==> 404
+Not logged in ;; [(await call("GET", "/orders/1")).status, (await call("PATCH", "/me", { body: {} })).status, (await call("GET", "/admin/users")).status] ==> [401, 401, 401]
+Admin can see it ;; (await call("GET", "/orders/2", { headers: { "x-user": "3" } })).status ==> 200
+Cannot promote yourself ;; (await call("PATCH", "/me", { headers: { "x-user": "1" }, body: { name: "A", role: "admin" } }), [users[0].name, users[0].role]) ==> ["A", "user"]
+Admin page ;; [(await call("GET", "/admin/users", { headers: { "x-user": "1" } })).status, (await call("GET", "/admin/users", { headers: { "x-user": "3" } })).body.some(u => u.hash)] ==> [403, false]
+=== csrf | Someone else's hands | Possession Boss
+You are logged in to your bank and open a bad website. It quietly sends a "transfer" form to the bank, and the browser **attaches your cookie by itself**, so the bank thinks it is you. This is **CSRF**.
+
+How to prevent it:
+- Give cookies `SameSite=Lax` or `Strict`: not sent when coming from another site
+- `HttpOnly`: JavaScript cannot read it, so XSS cannot steal it
+- `Secure`: HTTPS only
+- Check that the `Origin` header is your own site
+--- task
+Write `sessionCookie(id)`: return `sid=ID; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`. Write the middleware `checkOrigin(allowed)`: let `GET`, `HEAD` and `OPTIONS` through. For other methods, if the `Origin` header is not in allowed (or missing), return 403 `{ error: "Origin not allowed" }`. Use it for `POST /transfer` (returns `{ ok: true }`), allowing `https://bank.test`.
+--- start
+import express from "express";
+const app = express();
+app.use(express.json());
+
+function sessionCookie(id) {
+  return `sid=${id}`;
+}
+app.get("/", (req, res) => res.json({ home: true }));
+app.post("/transfer", (req, res) => res.json({ ok: true }));
+--- sol
+import express from "express";
+const app = express();
+app.use(express.json());
+
+function sessionCookie(id) {
+  return `sid=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`;
+}
+function checkOrigin(allowed) {
+  return (req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    if (!allowed.includes(req.get("origin"))) return res.status(403).json({ error: "Origin not allowed" });
+    next();
+  };
+}
+app.use(checkOrigin(["https://bank.test"]));
+
+app.get("/", (req, res) => res.json({ home: true }));
+app.post("/transfer", (req, res) => res.json({ ok: true }));
+--- hints
+Compare the whole thing with includes on the array. Do not use startsWith, or https://bank.test.evil.com gets through.
+app.use(checkOrigin([...])) must come before the routes.
+--- tests
+Cookie settings ;; sessionCookie("abc") ==> "sid=abc; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400"
+Your own site ;; (await call("POST", "/transfer", { headers: { origin: "https://bank.test" } })).body ==> { ok: true }
+Bad site ;; (await call("POST", "/transfer", { headers: { origin: "https://evil.test" } })).status ==> 403
+A lookalike site ;; (await call("POST", "/transfer", { headers: { origin: "https://bank.test.evil.com" } })).status ==> 403
+No origin ;; (await call("POST", "/transfer")).status ==> 403
+Reading is not affected ;; (await call("GET", "/")).status ==> 200
+### The War Room | Long-term defence
+=== ssrf | Running errands for bad guys | Insider Bug
+You built "enter an address, get a preview image". Someone enters `http://169.254.169.254/`, and your server obediently fetches the cloud's internal keys. This is **SSRF**, and it is more common now that AI agents fetch web pages themselves.
+
+What to block:
+- Allow only `https:`
+- Block internal addresses: `localhost`, `127.x`, `10.x`, `172.16` to `172.31`, `192.168.x`, `169.254.x`
+- An allow list is best
+- Real systems must also check the address after DNS lookup and not follow redirects automatically
+--- task
+Write `isSafeUrl(text)`: return true only if it is https, has no username or password (`url.username`, `url.password`), the host is not `localhost` and does not end in `.localhost`, `.internal` or `.local`, is not one of the internal IPv4 addresses above, and is not an IPv6 address (starting with `[`). If parsing fails, false. `new URL()` turns odd spellings like `https://2130706433` into `127.0.0.1` for you.
+--- start
+function isSafeUrl(text) {
+  return text.startsWith("https://");
+}
+--- sol
+function isSafeUrl(text) {
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return false;
+  }
+  const host = url.hostname;
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  if (host.startsWith("[") || /(^|\.)localhost$|\.internal$|\.local$/.test(host)) return false;
+  const ip = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  if (ip) {
+    const [a, b] = [Number(ip[1]), Number(ip[2])];
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if ((a === 192 && b === 168) || (a === 169 && b === 254)) return false;
+  }
+  return true;
+}
+--- hints
+Always check url.hostname, never the original text. There are too many ways to write it.
+First see whether it is IPv4, then compare the first two numbers.
+--- tests
+Normal ones ;; [isSafeUrl("https://example.com/a.png"), isSafeUrl("https://8.8.8.8/"), isSafeUrl("https://172.32.0.1/")] ==> [true, true, true]
+Not https ;; [isSafeUrl("http://example.com"), isSafeUrl("file:///etc/passwd"), isSafeUrl("gibberish")] ==> [false, false, false]
+Internal addresses ;; ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "localhost", "db.internal"].map(h => isSafeUrl("https://" + h + "/")) ==> [false, false, false, false, false, false, false]
+Disguised spellings ;; [isSafeUrl("https://2130706433/"), isSafeUrl("https://0x7f.1/"), isSafeUrl("https://[::1]/")] ==> [false, false, false]
+Tricks with @ ;; isSafeUrl("https://example.com@evil.test/") ==> false
+=== secrets | Scene of a leaked key | Leaky Bug
+Once a key is pushed to a public GitHub repository, **robots use it within minutes**. Even if you delete it at once, it is still in the history.
+
+The right order: **replace the key first**, then check whether it was used, and clean the history last.
+
+Prevention: keep keys in environment variables, add `.env` to `.gitignore`, scan automatically before committing, and keep personal data out of logs.
+--- task
+Write `findSecrets(files)`: `files` is `{name: content}`. Return `[{ file, line, type }]` (lines start from 1) with these rules: `AKIA` plus 16 capital letters or digits is `aws`; `sk-` plus at least 20 letters, digits, `_` or `-` is `api`; `-----BEGIN` with `PRIVATE KEY-----` is `key`. Skip files whose names end in `.example`. Write `redact(text)`: turn emails into `[email]`, mobile numbers `09xxxxxxxx` (possibly split 4-3-3 with `-`) into `[phone]`, and `sk-...` into `[key]`.
+--- start
+function findSecrets(files) {
+  return [];
+}
+function redact(text) {
+  return text;
+}
+--- sol
+const RULES = [
+  ["aws", /\bAKIA[A-Z0-9]{16}\b/],
+  ["api", /\bsk-[\w-]{20,}/],
+  ["key", /-----BEGIN .*PRIVATE KEY-----/],
+];
+
+function findSecrets(files) {
+  const found = [];
+  for (const [file, text] of Object.entries(files)) {
+    if (file.endsWith(".example")) continue;
+    text.split("\n").forEach((l, i) => {
+      for (const [type, re] of RULES) if (re.test(l)) found.push({ file, line: i + 1, type });
+    });
+  }
+  return found;
+}
+function redact(text) {
+  return text
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]")
+    .replace(/\bsk-[\w-]{20,}/g, "[key]")
+    .replace(/\b09\d{2}-?\d{3}-?\d{3}\b/g, "[phone]");
+}
+--- hints
+Keep the rules in an array of [type, regular expression], and adding more later is easy.
+An optional hyphen is written -?.
+--- tests
+Finds keys and line numbers ;; findSecrets({ "a.js": "ok\nconst k = 'sk-" + "a1b2c3d4e5f6g7h8i9j0'" }) ==> [{ file: "a.js", line: 2, type: "api" }]
+AWS and private keys ;; findSecrets({ "x": "AKIA" + "ABCDEFGHIJKLMNOP", "y": "-----BEGIN RSA " + "PRIVATE KEY-----" }).map(f => f.type) ==> ["aws", "key"]
+Skips example files ;; findSecrets({ ".env.example": "sk-" + "x".repeat(30) }) ==> []
+No false alarms on normal text ;; findSecrets({ "a": "sk-short AKIA123" }) ==> []
+Masks personal data ;; redact("amy@x.com phone 0912-345-678 or 0987654321") ==> "[email] phone [phone] or [phone]"
+=== final | Penetration test report | Hacker Grand Boss
+The last level: this small site has just been tested, and the report lists eight problems. Fix them all before going live.
+
+A good order: first fix what gives data to strangers, then the rest.
+--- task
+Fix this message site without breaking its features:
+1. Search has SQL injection.
+2. Showing messages has XSS (escape `& < > " '`).
+3. For `/login`, an unknown account and a wrong password must give the same message: 401 `{ error: "Wrong name or password" }`.
+4. After 5 **failed** logins from the same IP, return 429 (whether the password is right or not).
+5. Deleting must check the author: 401 not logged in, 403 not the author, 404 no such message, 204 success.
+6. Posting needs login, and the author is the logged-in user. Content must be 1 to 200 characters after trimming, otherwise 400.
+7. Errors must not leak internal information: always 500 `{ error: "Server error" }`.
+8. Read `SECRET` from `process.env.SECRET`, and throw at start-up if it is missing.
+--- files
+@@ .env
+SECRET=from-env-please
+--- start
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import Database from "better-sqlite3";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+const SECRET = "123456";
+const db = new Database(":memory:");
+db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, hash TEXT); CREATE TABLE posts(id INTEGER PRIMARY KEY, author TEXT, text TEXT)");
+db.prepare("INSERT INTO users(name, hash) VALUES (?, ?)").run("amy", bcrypt.hashSync("tea-time", 4));
+db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run("amy", "Hi <3");
+
+app.post("/login", (req, res) => {
+  const user = db.prepare("SELECT * FROM users WHERE name = ?").get(req.body.name);
+  if (!user) return res.status(404).json({ error: "No such account" });
+  if (!bcrypt.compareSync(req.body.password, user.hash)) return res.status(401).json({ error: "Wrong password" });
+  res.json({ token: jwt.sign({ name: user.name }, SECRET) });
+});
+app.get("/posts", (req, res) => {
+  const rows = db.prepare(`SELECT * FROM posts WHERE text LIKE '%${req.query.q ?? ""}%'`).all();
+  res.send(rows.map((p) => `<li>${p.author}: ${p.text}</li>`).join(""));
+});
+app.post("/posts", (req, res) => {
+  db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run(req.body.author, req.body.text);
+  res.sendStatus(201);
+});
+app.delete("/posts/:id", (req, res) => {
+  db.prepare("DELETE FROM posts WHERE id = ?").run(req.params.id);
+  res.sendStatus(204);
+});
+app.get("/crash", () => { throw new Error("cannot reach 10.0.0.5"); });
+app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+--- sol
+import express from "express";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import Database from "better-sqlite3";
+import dotenv from "dotenv";
+dotenv.config();
+const app = express();
+app.use(express.json());
+const SECRET = process.env.SECRET;
+if (!SECRET) throw new Error("Missing SECRET");
+const db = new Database(":memory:");
+db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, hash TEXT); CREATE TABLE posts(id INTEGER PRIMARY KEY, author TEXT, text TEXT)");
+db.prepare("INSERT INTO users(name, hash) VALUES (?, ?)").run("amy", bcrypt.hashSync("tea-time", 4));
+db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run("amy", "Hi <3");
+
+const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => MAP[c]);
+const fails = new Map();
+
+function login(req, res, next) {
+  try {
+    req.user = jwt.verify((req.get("authorization") ?? "").replace("Bearer ", ""), SECRET);
+  } catch {
+    return res.status(401).json({ error: "Please log in" });
+  }
+  next();
+}
+
+app.post("/login", (req, res) => {
+  const count = fails.get(req.ip) ?? 0;
+  if (count >= 5) return res.status(429).json({ error: "Too many tries, please come back later" });
+  const user = db.prepare("SELECT * FROM users WHERE name = ?").get(String(req.body?.name ?? ""));
+  if (!user || !bcrypt.compareSync(String(req.body?.password ?? ""), user.hash)) {
+    fails.set(req.ip, count + 1);
+    return res.status(401).json({ error: "Wrong name or password" });
+  }
+  fails.delete(req.ip);
+  res.json({ token: jwt.sign({ name: user.name }, SECRET, { expiresIn: "1h" }) });
+});
+app.get("/posts", (req, res) => {
+  const rows = db.prepare("SELECT * FROM posts WHERE text LIKE ?").all(`%${req.query.q ?? ""}%`);
+  res.send(rows.map((p) => `<li>${esc(p.author)}: ${esc(p.text)}</li>`).join(""));
+});
+app.post("/posts", login, (req, res) => {
+  const text = String(req.body?.text ?? "").trim();
+  if (!text || text.length > 200) return res.status(400).json({ error: "Content must be 1 to 200 characters" });
+  db.prepare("INSERT INTO posts(author, text) VALUES (?, ?)").run(req.user.name, text);
+  res.sendStatus(201);
+});
+app.delete("/posts/:id", login, (req, res) => {
+  const post = db.prepare("SELECT * FROM posts WHERE id = ?").get(Number(req.params.id));
+  if (!post) return res.status(404).json({ error: "Not found" });
+  if (post.author !== req.user.name) return res.status(403).json({ error: "This is not your message" });
+  db.prepare("DELETE FROM posts WHERE id = ?").run(post.id);
+  res.sendStatus(204);
+});
+app.get("/crash", () => { throw new Error("cannot reach 10.0.0.5"); });
+app.use((err, req, res, next) => {
+  console.error(err.message);
+  res.status(500).json({ error: "Server error" });
+});
+--- hints
+The login middleware and esc function from earlier levels can be used again.
+LIKE can take a parameter too: WHERE text LIKE ?, passing in `%${q}%`.
+Count failures in a Map from ip to number, and clear it on a successful login.
+--- tests
+Key comes from the environment ;; SECRET ==> "from-env-please"
+Search cannot be injected ;; (await call("GET", "/posts?q=" + encodeURIComponent("%' UNION SELECT id, name, hash FROM users --"))).body.includes("$2") ==> false
+Search still works, content is escaped ;; (await call("GET", "/posts?q=" + encodeURIComponent("Hi"))).body ==> "<li>amy: Hi &lt;3</li>"
+Login messages are the same ;; [await call("POST", "/login", { body: { name: "zz", password: "x" } }), await call("POST", "/login", { body: { name: "amy", password: "x" } })].map(r => [r.status, r.body.error]) ==> [[401, "Wrong name or password"], [401, "Wrong name or password"]]
+Posting a message ;; await (async () => { globalThis.T = (await call("POST", "/login", { ip: "7.7.7.7", body: { name: "amy", password: "tea-time" } })).body.token; const h = { headers: { authorization: "Bearer " + T } }; return [(await call("POST", "/posts", { body: { text: "x" } })).status, (await call("POST", "/posts", { ...h, body: { text: " " } })).status, (await call("POST", "/posts", { ...h, body: { author: "boss", text: "second" } })).status, db.prepare("SELECT author FROM posts WHERE id = 2").get().author]; })() ==> [401, 400, 201, "amy"]
+Deleting checks who you are ;; await (async () => { const bob = "Bearer " + jwt.sign({ name: "bob" }, "from-env-please"), amy = "Bearer " + T; const d = async (id, a) => (await call("DELETE", "/posts/" + id, a ? { headers: { authorization: a } } : {})).status; return [await d(1), await d(1, bob), await d(99, amy), await d(1, amy)]; })() ==> [401, 403, 404, 204]
+Locked after five failures ;; await (async () => { const go = (p) => call("POST", "/login", { ip: "6.6.6.6", body: { name: "amy", password: p } }); for (let i = 0; i < 5; i++) await go("bad"); return [(await go("tea-time")).status, (await call("POST", "/login", { ip: "5.5.5.5", body: { name: "amy", password: "tea-time" } })).status]; })() ==> [429, 200]
+Errors do not leak ;; await call("GET", "/crash").then(r => [r.status, r.body]) ==> [500, { error: "Server error" }]

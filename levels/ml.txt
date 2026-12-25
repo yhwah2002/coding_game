@@ -1,0 +1,580 @@
+### 數據礦坑 | 用 NumPy 和 pandas 整理資料
+=== what | 讓電腦自己找規則 | 迷霧蟲
+一般寫程式是人想規則；**機器學習**是給電腦一堆例子，讓它自己找規則。
+
+每個例子有：
+- **特徵（X）**：你知道的，例如坪數、樓層
+- **標籤（y）**：你想猜的，例如房價
+
+猜數字叫**迴歸**，猜類別叫**分類**，沒有標籤、自己分群叫**分群**。
+
+標準流程：整理資料 → 切成訓練和測試 → 訓練 → 用沒看過的資料打分數。
+--- quiz
+? 想用「坪數、樓層」猜「房價多少萬」，這是哪一種問題？
+* 迴歸
+- 分類
+- 分群
+> 要猜的是連續的數字，所以是迴歸。
+? 在垃圾信的例子裡，什麼是「標籤」？
+- 信件的長度
+* 這封信是不是垃圾信
+- 寄件人的信箱
+> 標籤是你想猜的答案，其他是用來猜的特徵。
+? 為什麼要留一部分資料不給模型看？
+- 讓訓練快一點
+- 資料太多放不下
+* 才知道它遇到沒看過的東西時準不準
+> 用看過的題目考試，只能測出它會不會背答案。
+? 有十萬名顧客的消費紀錄，沒有任何標籤，想看看自然分成幾種人，要用？
+- 迴歸
+* 分群
+- 分類
+> 沒有標準答案，讓演算法把相似的放在一起。
+? 哪一個最**不適合**用機器學習？
+* 計算發票的 5% 稅金
+- 辨認照片裡的貓
+- 猜明天會賣幾杯咖啡
+> 規則很清楚的事，直接寫程式又快又不會錯。
+=== numpy | 一次算一整排 | 慢郎中蟲
+**NumPy** 的陣列可以整排一起算，不用寫迴圈：
+
+```run
+import numpy as np
+a = np.array([1, 2, 3, 4])
+print(a * 10, a.mean(), a.std())
+print(a[a > 2])                 # 用條件挑選
+m = np.array([[1, 2], [3, 4], [5, 6]])
+print(m.shape)                  # (列, 欄)
+print(m.mean(axis=0))           # 每一欄的平均
+print(m[:, 1])                  # 所有列的第 1 欄
+```
+
+`axis=0` 是「沿著列往下壓」，得到每欄一個數；`axis=1` 是每列一個數。
+--- task
+寫 `standardize(X)`：把每一欄都減掉該欄平均、除以該欄標準差，回傳新的陣列。這叫**標準化**，讓「坪數」和「價格」站在同樣的尺度上。再寫 `outliers(x)`：回傳一維陣列中，離平均超過 2 個標準差的值。不要用迴圈。
+--- start
+import numpy as np
+
+def standardize(X):
+    return X
+
+def outliers(x):
+    return x
+--- sol
+import numpy as np
+
+def standardize(X):
+    return (X - X.mean(axis=0)) / X.std(axis=0)
+
+def outliers(x):
+    return x[abs(x - x.mean()) > 2 * x.std()]
+--- hints
+X.mean(axis=0) 是每欄的平均，直接相減，NumPy 會自動對每一列都做。
+條件挑選：x[條件]，條件是 abs(x - x.mean()) > 2 * x.std()
+--- setup
+_X = np.array([[1.0, 100.0], [2.0, 200.0], [3.0, 300.0]])
+_Z = standardize(_X)
+--- tests
+每欄平均是 0 ;; [round(float(v), 6) + 0.0 for v in _Z.mean(axis=0)] ==> [0.0, 0.0]
+每欄標準差是 1 ;; [round(float(v), 6) for v in _Z.std(axis=0)] ==> [1.0, 1.0]
+找出離群值 ;; outliers(np.array([10, 11, 9, 10, 10, 11, 9, 100])).tolist() ==> [100]
+沒有用迴圈 ;; not uses(r"\bfor\b|\bwhile\b")
+=== pandas | 程式版的 Excel | 表格蟲
+**pandas** 的 `DataFrame` 是一張有欄名的表：
+
+```run
+import pandas as pd
+df = pd.DataFrame({"city": ["台北", "台中", "台北"], "price": [30, 20, 34], "size": [10, 12, 11]})
+print(df[df["price"] > 25])                    # 篩選
+df["per"] = df["price"] / df["size"]           # 新欄位
+print(df.groupby("city")["price"].mean())      # 分組平均
+print(df.sort_values("price", ascending=False).head(1))
+```
+
+多個條件用 `&` 和 `|`，每個條件都要加括號：`df[(df["a"] > 1) & (df["b"] < 5)]`。
+--- task
+讀 `houses.csv`（欄位 `city`、`size`、`price`），完成：`df` 加一欄 `unit`（`price / size`）；`big` 是台北而且 `size` 至少 20 的列；`avg` 是每個城市 `unit` 平均的**字典**（`.to_dict()`）。
+--- files
+@@ houses.csv
+city,size,price
+台北,20,1600
+台北,30,2700
+台中,20,800
+台中,40,1200
+台北,10,900
+--- start
+import pandas as pd
+
+df = pd.read_csv("houses.csv")
+--- sol
+import pandas as pd
+
+df = pd.read_csv("houses.csv")
+df["unit"] = df["price"] / df["size"]
+big = df[(df["city"] == "台北") & (df["size"] >= 20)]
+avg = df.groupby("city")["unit"].mean().to_dict()
+--- hints
+兩個條件都要括號，中間用 &，不是 and。
+df.groupby("city")["unit"].mean().to_dict()
+--- tests
+新欄位 ;; df["unit"].tolist() ==> [80.0, 90.0, 40.0, 30.0, 90.0]
+篩選 ;; big["price"].tolist() ==> [1600, 2700]
+各城市平均 ;; {k: round(v, 2) for k, v in avg.items()} ==> {"台北": 86.67, "台中": 35.0}
+=== clean | 髒資料大掃除 | 污泥魔王
+真實資料一定有缺的、重複的、寫錯的。**做機器學習，一大半時間花在這裡。**
+
+```run
+import pandas as pd
+df = pd.DataFrame({"age": [20, None, 30], "color": ["紅", "藍", "紅"]})
+print(df.isna().sum())                              # 每欄缺幾個
+df["age"] = df["age"].fillna(df["age"].median())    # 用中位數補
+print(pd.get_dummies(df, columns=["color"]))        # 類別變成 0/1 欄位
+```
+
+模型只吃數字，所以「紅、藍」要變成好幾欄 0 和 1，叫 **one-hot 編碼**。不要編成 1、2、3，模型會以為 3 比 1 大。
+--- task
+寫 `clean(df)`，不能改到原本的 df：`price` 缺的整列丟掉；`size` 缺的用（剩下資料的）中位數補；`city` 做 one-hot；最後把 `price` 分開，回傳 `(X, y)`，X 是沒有 `price` 的 DataFrame，y 是 `price` 那一欄。
+--- start
+import pandas as pd
+
+def clean(df):
+    return df, df["price"]
+--- sol
+import pandas as pd
+
+def clean(df):
+    df = df[~df["price"].isna()].copy()
+    df["size"] = df["size"].fillna(df["size"].median())
+    df = pd.get_dummies(df, columns=["city"])
+    return df.drop(columns=["price"]), df["price"]
+--- hints
+~ 是「相反」：df[~df["price"].isna()] 留下有價格的。
+丟掉一欄：df.drop(columns=["price"])
+先 .copy() 再改，就不會動到原本的。
+--- setup
+_d = pd.DataFrame({"city": ["台北", "台中", "台北", "台中"], "size": [10, None, 30, 50], "price": [1, 2, 3, None]})
+_X, _y = clean(_d)
+--- tests
+沒有價格的丟掉 ;; _y.tolist() ==> [1, 2, 3]
+用剩下資料的中位數補 ;; _X["size"].tolist() ==> [10, 20.0, 30]
+城市變成 0/1 ;; sorted(_X.columns) ==> ["city_台中", "city_台北", "size"]
+0/1 正確 ;; [int(v) for v in _X["city_台北"].tolist()] ==> [1, 0, 1]
+原本的沒變 ;; sorted(_d.columns) ==> ["city", "price", "size"]
+### 訓練場 | 第一批模型
+=== linear | 畫一條線 | 歪歪蟲
+**線性迴歸**：找一條最貼近所有點的直線，`y = 係數 × x + 截距`。
+
+```run
+from sklearn.linear_model import LinearRegression
+X = [[1], [2], [3]]          # 一定是二維：每列一筆、每欄一個特徵
+y = [3, 5, 7]
+model = LinearRegression()
+model.fit(X, y)              # 學習
+print(model.coef_, model.intercept_)
+print(model.predict([[10]])) # 預測
+```
+
+scikit-learn 的模型都是同一套用法：**建立 → fit → predict**。學會一個就會用全部。
+--- task
+`sizes` 是坪數、`prices` 是價格（萬）。訓練線性迴歸，把模型存成 `model`；`per` 是每多一坪貴多少（四捨五入到整數），`guess` 是 25 坪的預測價格（四捨五入到整數）。
+--- start
+from sklearn.linear_model import LinearRegression
+
+sizes = [10, 20, 30, 40]
+prices = [610, 1090, 1610, 2090]
+--- sol
+from sklearn.linear_model import LinearRegression
+
+sizes = [10, 20, 30, 40]
+prices = [610, 1090, 1610, 2090]
+
+X = [[s] for s in sizes]
+model = LinearRegression().fit(X, prices)
+per = round(float(model.coef_[0]))
+guess = round(float(model.predict([[25]])[0]))
+--- hints
+sizes 是一維，要變二維：[[s] for s in sizes]。
+predict 也要給二維，回傳一串，拿第 0 個。
+--- tests
+每坪多少 ;; per ==> 50
+25 坪的預測 ;; guess ==> 1350
+真的有訓練 ;; round(float(model.predict([[100]])[0])) ==> 5070
+=== split | 不要偷看考卷 | 作弊蟲
+模型把練習題背起來，不代表考試會考好。所以要切開：
+
+```run
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+X = [[i] for i in range(20)]
+y = [0] * 10 + [1] * 10
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+model = KNeighborsClassifier(n_neighbors=3).fit(X_train, y_train)
+print(len(X_train), len(X_test), model.score(X_test, y_test))
+```
+
+- `random_state` 固定亂數，每次結果才一樣。
+- **KNN** 的想法：看最近的 k 個鄰居是哪一類，多數決。
+- 訓練分數很高、測試分數很低，叫**過擬合**：它在背答案。
+--- task
+寫 `evaluate(X, y, k)`：切出 30% 當測試（`random_state=1`），訓練 k 個鄰居的 KNN，回傳 `(訓練分數, 測試分數)`。再寫 `best_k(X, y, ks)`：回傳測試分數最高的 k，一樣高選比較大的 k（比較穩）。
+--- start
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+def evaluate(X, y, k):
+    model = KNeighborsClassifier(n_neighbors=k).fit(X, y)
+    return model.score(X, y), model.score(X, y)
+--- sol
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+def evaluate(X, y, k):
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=1)
+    model = KNeighborsClassifier(n_neighbors=k).fit(X_train, y_train)
+    return model.score(X_train, y_train), model.score(X_test, y_test)
+
+def best_k(X, y, ks):
+    return max(ks, key=lambda k: (evaluate(X, y, k)[1], k))
+--- hints
+順序固定是 X_train, X_test, y_train, y_test，最常寫反的地方。
+max 的 key 可以回傳元組：(分數, k)，分數一樣就比 k。
+--- setup
+_X = [[i, (i * 7) % 5] for i in range(40)]
+_y = [0 if i < 20 else 1 for i in range(40)]
+_y[5] = 1; _y[33] = 0
+_real = evaluate
+--- tests
+一個鄰居會背答案 ;; evaluate(_X, _y, 1)[0] ==> 1.0
+測試分數是另外算的 ;; evaluate(_X, _y, 1)[1] < 1.0
+只在訓練資料上學 ;; uses(r"fit\(\s*X_train")
+選出最好的 k ;; (lambda b: all(evaluate(_X, _y, b)[1] >= evaluate(_X, _y, k)[1] for k in (1, 3, 5)))(best_k(_X, _y, [1, 3, 5]))
+平手選大的 ;; best_k([[i] for i in range(20)], [0] * 20, [1, 3, 5]) ==> 5
+=== classify | 會說機率的模型 | 猶豫蟲
+**邏輯迴歸**雖然叫迴歸，其實是分類：算出「是」的機率。
+
+```run
+from sklearn.linear_model import LogisticRegression
+X = [[1], [2], [3], [6], [7], [8]]   # 讀書時數
+y = [0, 0, 0, 1, 1, 1]               # 有沒有過
+m = LogisticRegression().fit(X, y)
+print(m.predict([[4], [5]]))
+print(m.predict_proba([[4.5]]))       # [沒過的機率, 過的機率]
+```
+
+`predict` 用 0.5 當界線，但你可以自己決定。寧可錯抓也不要漏掉（像詐騙），就把界線調低。
+--- task
+`X` 是 `[字數, 連結數]`，`y` 是不是垃圾信。訓練 `model`（先用 `StandardScaler` 標準化，用 `make_pipeline` 串起來）。寫 `flag(rows, threshold=0.5)`：垃圾信機率大於等於 threshold 就是 `True`，回傳布林串列。
+--- start
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X = [[200, 0], [150, 1], [300, 0], [180, 1], [40, 6], [60, 8], [30, 5], [80, 9]]
+y = [0, 0, 0, 0, 1, 1, 1, 1]
+--- sol
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X = [[200, 0], [150, 1], [300, 0], [180, 1], [40, 6], [60, 8], [30, 5], [80, 9]]
+y = [0, 0, 0, 0, 1, 1, 1, 1]
+
+model = make_pipeline(StandardScaler(), LogisticRegression())
+model.fit(X, y)
+
+def flag(rows, threshold=0.5):
+    return [bool(p[1] >= threshold) for p in model.predict_proba(rows)]
+--- hints
+make_pipeline(StandardScaler(), LogisticRegression()) 用起來跟一般模型一樣。
+predict_proba 每列是 [不是的機率, 是的機率]，要拿第 1 個。
+--- tests
+明顯的兩封 ;; flag([[250, 0], [35, 7]]) ==> [False, True]
+門檻調到 0 全部都抓 ;; flag([[250, 0], [35, 7]], threshold=0) ==> [True, True]
+有標準化 ;; uses(r"make_pipeline\(\s*StandardScaler")
+全部訓練資料都對 ;; flag(X) ==> [False] * 4 + [True] * 4
+=== metrics | 99% 準確的騙子 | 假分數魔王
+一萬筆交易只有 100 筆是詐騙。一個永遠說「不是詐騙」的模型，**準確率 99%**，卻一個都沒抓到。
+
+| | 模型說是 | 模型說不是 |
+|---|---|---|
+| 真的是 | TP | FN（漏掉） |
+| 真的不是 | FP（誤抓） | TN |
+
+- **精確率** precision = TP / (TP + FP)：它說是的，有多少真的是
+- **召回率** recall = TP / (TP + FN)：真的是的，抓到多少
+- **F1**：兩者的調和平均，兩個都要好才會高
+
+怕漏掉（癌症篩檢）看 recall，怕冤枉（把好信當垃圾）看 precision。
+--- task
+**自己算一次**，不用 sklearn。寫 `metrics(y_true, y_pred)`，回傳字典 `accuracy`、`precision`、`recall`、`f1`，標籤是 0 和 1。分母是 0 的時候給 `0.0`。
+--- start
+def metrics(y_true, y_pred):
+    pairs = list(zip(y_true, y_pred))
+    return {"accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+--- sol
+def metrics(y_true, y_pred):
+    pairs = list(zip(y_true, y_pred))
+    tp = pairs.count((1, 1))
+    fp = pairs.count((0, 1))
+    fn = pairs.count((1, 0))
+    p = tp / (tp + fp) if tp + fp else 0.0
+    r = tp / (tp + fn) if tp + fn else 0.0
+    return {
+        "accuracy": sum(a == b for a, b in pairs) / len(pairs),
+        "precision": p,
+        "recall": r,
+        "f1": 2 * p * r / (p + r) if p + r else 0.0,
+    }
+--- hints
+pairs.count((1, 1)) 就是 TP 的數量。
+F1 = 2 × P × R ÷ (P + R)
+--- setup
+from sklearn.metrics import f1_score
+_t = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0]; _p = [1, 1, 0, 0, 1, 0, 0, 0, 0, 0]
+_m = metrics(_t, _p)
+--- tests
+準確率 ;; round(_m["accuracy"], 3) ==> 0.7
+精確率 ;; round(_m["precision"], 3) ==> 0.667
+召回率 ;; round(_m["recall"], 3) ==> 0.5
+F1 跟 sklearn 一樣 ;; round(_m["f1"], 6) == round(float(f1_score(_t, _p)), 6)
+永遠說不是的騙子 ;; metrics([1] + [0] * 99, [0] * 100) ==> {"accuracy": 0.99, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+### 森林與深海 | 更強的模型
+=== tree | 二十個問題 | 樹精蟲
+**決策樹**一直問是非題：「收入大於 50？」「年齡小於 30？」一路問到答案。很好懂，但太深就會背答案，用 `max_depth` 限制。
+
+**隨機森林**種很多棵有點不同的樹，一起投票，穩很多：
+
+```run
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+X = [[1, 0], [2, 1], [3, 0], [6, 1], [7, 0], [8, 1]]
+y = ["低", "低", "低", "高", "高", "高"]
+print(DecisionTreeClassifier(max_depth=2).fit(X, y).predict([[5, 0]]))
+print(RandomForestClassifier(n_estimators=20, random_state=0).fit(X, y).predict([[7, 1]]))
+```
+
+表格資料的比賽，隨機森林和它的親戚（XGBoost、LightGBM）常常贏過深度學習。
+
+**交叉驗證**：輪流拿一份當考題，平均起來的分數比較可靠：`cross_val_score(model, X, y, cv=5)`。
+--- task
+寫 `pick(models, X, y)`：`models` 是「名稱 → 模型」的字典，每個用 5 折交叉驗證，回傳 `(最好的名稱, {名稱: 平均分數})`，分數四捨五入到小數 3 位。
+--- start
+from sklearn.model_selection import cross_val_score
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.neighbors import KNeighborsClassifier
+
+def pick(models, X, y):
+    return None, {}
+--- sol
+from sklearn.model_selection import cross_val_score
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.neighbors import KNeighborsClassifier
+
+def pick(models, X, y):
+    scores = {}
+    for name, model in models.items():
+        s = cross_val_score(model, X, y, cv=5)
+        scores[name] = round(float(sum(s) / len(s)), 3)
+    return max(scores, key=scores.get), scores
+--- hints
+cross_val_score 會自己訓練，不用先 fit。
+max(scores, key=scores.get) 拿到分數最高的名稱。
+--- setup
+_X = [[i % 7, (i * 37) % 100] for i in range(50)]
+_y = [1 if i % 7 >= 3 else 0 for i in range(50)]
+_n, _s = pick({"樹": DecisionTreeClassifier(max_depth=2), "鄰居": KNeighborsClassifier(n_neighbors=3)}, _X, _y)
+--- tests
+選出最好的 ;; _n ==> "樹"
+樹完全找到規則 ;; _s["樹"] ==> 1.0
+鄰居被雜訊干擾 ;; _s["鄰居"] < 0.9
+兩個都有分數 ;; sorted(_s) ==> sorted(["樹", "鄰居"])
+=== cluster | 物以類聚 | 走散蟲
+沒有標籤時，用 **KMeans** 分群：
+
+1. 隨便放 k 個中心點
+2. 每筆資料歸給最近的中心
+3. 中心移到自己那群的平均位置
+4. 重複 2 和 3，直到不動
+
+```run
+from sklearn.cluster import KMeans
+X = [[1, 1], [1, 2], [9, 9], [8, 9]]
+km = KMeans(n_clusters=2, random_state=0, n_init=10).fit(X)
+print(km.labels_, km.cluster_centers_)
+```
+
+k 要自己決定：畫出 k 和 `inertia_`（離中心的總距離）的關係，選「手肘」轉彎的地方。
+--- task
+自己寫 KMeans 的核心（只用一般 Python）。`assign(points, centers)`：回傳每個點最近的中心編號（一樣近選編號小的）。`update(points, labels, k)`：回傳每群的平均位置，座標是 list。`kmeans(points, centers)`：重複到分群不再改變，回傳 `(labels, centers)`。
+--- start
+def assign(points, centers):
+    return [0 for p in points]
+
+def update(points, labels, k):
+    return []
+
+def kmeans(points, centers):
+    return assign(points, centers), centers
+--- sol
+def assign(points, centers):
+    def dist(p, c):
+        return sum((a - b) ** 2 for a, b in zip(p, c))
+    return [min(range(len(centers)), key=lambda i: dist(p, centers[i])) for p in points]
+
+def update(points, labels, k):
+    centers = []
+    for i in range(k):
+        group = [p for p, l in zip(points, labels) if l == i]
+        centers.append([sum(col) / len(group) for col in zip(*group)])
+    return centers
+
+def kmeans(points, centers):
+    labels = None
+    while True:
+        new = assign(points, centers)
+        if new == labels:
+            return labels, centers
+        labels = new
+        centers = update(points, labels, len(centers))
+--- hints
+距離可以不開根號，比大小的結果一樣。
+min(range(k), key=...) 會給最近的編號，平手時自動選最小的。
+zip(*group) 可以把一群點變成「每個座標一組」。
+--- setup
+_p = [[1, 1], [1, 3], [9, 9], [9, 11], [2, 2]]
+--- tests
+歸給最近的 ;; assign(_p, [[0, 0], [10, 10]]) ==> [0, 0, 1, 1, 0]
+算出新中心 ;; update([[0, 0], [2, 4], [9, 9]], [0, 0, 1], 2) ==> [[1.0, 2.0], [9.0, 9.0]]
+開始很糟也能分好 ;; kmeans(_p, [[1, 1], [1, 3]])[0] ==> [0, 0, 1, 1, 0]
+中心正確 ;; [[round(v, 3) for v in c] for c in kmeans(_p, [[1, 1], [9, 9]])[1]] ==> [[1.333, 2.0], [9.0, 10.0]]
+=== neural | 從零寫一顆神經元 | 下坡魔王
+深度學習的核心只有一招：**梯度下降**。想像在山上蒙著眼，每次往最陡的下坡走一小步，最後走到谷底（誤差最小）。
+
+以 `y ≈ w·x + b` 為例，每一步：
+
+```
+預測   = w * x + b
+誤差   = 預測 - y
+w 的坡度 = 2 * 平均(誤差 * x)
+b 的坡度 = 2 * 平均(誤差)
+w = w - 學習率 * w 的坡度
+b = b - 學習率 * b 的坡度
+```
+
+**學習率**太大會越走越偏、甚至爆掉；太小要走很久。ChatGPT 的訓練也是這件事，只是參數有幾千億個。
+--- task
+寫 `train(x, y, lr=0.05, steps=2000)`：從 w=0、b=0 開始梯度下降，回傳 `(w, b, losses)`，`losses` 是**每一步更新前**的均方誤差（誤差平方的平均）。x、y 是 NumPy 陣列。
+--- start
+import numpy as np
+
+def train(x, y, lr=0.05, steps=2000):
+    w, b, losses = 0.0, 0.0, []
+    for _ in range(steps):
+        break
+    return w, b, losses
+--- sol
+import numpy as np
+
+def train(x, y, lr=0.05, steps=2000):
+    w, b, losses = 0.0, 0.0, []
+    for _ in range(steps):
+        error = w * x + b - y
+        losses.append(float((error ** 2).mean()))
+        w = w - lr * 2 * (error * x).mean()
+        b = b - lr * 2 * error.mean()
+    return w, b, losses
+--- hints
+x 和 y 都是 NumPy 陣列，所以 error = w * x + b - y 一次就算完全部。
+先算好 error，再更新 w 和 b，不要更新了 w 又重算 error。
+--- setup
+_w, _b, _l = train(np.array([0.0, 1.0, 2.0, 3.0]), np.array([1.0, 3.0, 5.0, 7.0]), steps=400)
+_bad = train(np.array([0.0, 1.0, 2.0, 3.0]), np.array([1.0, 3.0, 5.0, 7.0]), lr=1.0, steps=10)[2]
+--- tests
+學到 y = 2x + 1 ;; (round(float(_w), 1), round(float(_b), 1)) ==> (2.0, 1.0)
+第一步的誤差 ;; _l[0] ==> 21.0
+誤差一直變小 ;; _l[-1] < 0.01 and _l[10] < _l[0]
+每一步都有記錄 ;; len(_l) ==> 400
+學習率太大會爆掉 ;; _bad[-1] > _bad[0]
+=== final | 顧客會不會離開 | 數據大魔王
+最後一關，走一次完整流程，就像 Kaggle 比賽或黑客松的資料題。
+
+檢查清單：缺的補了嗎？類別編碼了嗎？有沒有**用測試資料的資訊來準備訓練資料**（資料洩漏）？除了準確率還看了什麼？
+--- task
+`customers.csv` 有 `plan`（類別）、`months`（可能缺）、`tickets`、`left`（0 或 1，要猜的）。寫 `run(path)`：
+1. 讀檔，`months` 用中位數補，`plan` 做 one-hot，X 不能含 `left`。
+2. 切 30% 測試，`random_state=0`。
+3. 訓練 `RandomForestClassifier(n_estimators=30, max_depth=4, random_state=0)`。
+4. 回傳字典：`features`（欄名串列）、`accuracy`、`recall`（用測試資料）、`baseline`（測試資料裡全部猜「多數那一類」的準確率）。
+--- files
+@@ customers.csv
+plan,months,tickets,left
+basic,1,5,1
+basic,2,4,1
+pro,24,0,0
+pro,30,1,0
+basic,,6,1
+pro,18,0,0
+basic,12,1,0
+pro,3,5,1
+basic,1,4,1
+pro,36,0,0
+basic,20,1,0
+basic,2,5,1
+pro,28,1,0
+pro,,0,0
+basic,3,6,1
+pro,22,0,0
+basic,15,0,0
+pro,2,4,1
+basic,1,6,1
+pro,40,1,0
+basic,25,0,0
+pro,19,1,0
+basic,2,7,1
+pro,33,0,0
+basic,14,1,0
+pro,1,5,1
+basic,3,4,1
+pro,27,0,0
+basic,17,1,0
+pro,21,0,0
+--- start
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, recall_score
+from sklearn.model_selection import train_test_split
+
+def run(path):
+    df = pd.read_csv(path)
+    return {}
+--- sol
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, recall_score
+from sklearn.model_selection import train_test_split
+
+def run(path):
+    df = pd.read_csv(path)
+    df["months"] = df["months"].fillna(df["months"].median())
+    df = pd.get_dummies(df, columns=["plan"])
+    X, y = df.drop(columns=["left"]), df["left"]
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+    model = RandomForestClassifier(n_estimators=30, max_depth=4, random_state=0).fit(X_train, y_train)
+    pred = model.predict(X_test)
+    ones = float(y_test.mean())
+    return {
+        "features": list(X.columns),
+        "accuracy": float(accuracy_score(y_test, pred)),
+        "recall": float(recall_score(y_test, pred)),
+        "baseline": max(ones, 1 - ones),
+    }
+--- hints
+把 left 留在 X 裡，模型就直接看到答案了。
+baseline：y_test.mean() 是 1 的比例，取它和 1 減它比較大的那個。
+--- setup
+_r = run("customers.csv")
+--- tests
+特徵沒有偷放答案 ;; sorted(_r["features"]) ==> ["months", "plan_basic", "plan_pro", "tickets"]
+比亂猜好 ;; _r["accuracy"] > _r["baseline"]
+該抓的有抓到 ;; _r["recall"] >= 0.7
+有基準可以比 ;; 0.5 <= _r["baseline"] < 1

@@ -1,0 +1,1905 @@
+### 起步村 | 印出、變數、輸入
+=== hello | 第一句話 | 沉默蟲
+程式就是一張交給電腦的指令清單，從上到下一行一行做。
+
+`print()` 會把括號裡的東西顯示在畫面上。**文字要用引號包起來**，單引號或雙引號都可以，左右要一樣。
+
+```run
+print("嗨")
+print("我在寫程式")
+```
+
+一個 `print` 印一行。
+--- task
+印出兩行：第一行 `Hello, Python!`，第二行 `我要參加黑客松`。
+--- start
+# 在下面寫你的程式
+
+--- sol
+print("Hello, Python!")
+print("我要參加黑客松")
+--- hints
+要印兩行，就寫兩個 print。
+第一行是 print("Hello, Python!")，注意逗號後面有一個空白、驚嘆號是半形。
+--- tests
+第一行正確 ;; LINES[0] ==> "Hello, Python!"
+第二行正確 ;; LINES[1] ==> "我要參加黑客松"
+=== variables | 替東西取名字 | 健忘蟲
+**變數**是一張名牌，貼在一個值上面，之後就能用名字叫它。
+
+```run
+name = "小蛇"
+level = 3
+level = level + 1
+print(name, level)
+```
+
+- `=` 是「把右邊放進左邊」，不是數學的等於。
+- 名字用英文小寫加底線，例如 `max_speed`。
+- `print` 用逗號可以一次印好幾個東西，中間自動加空白。
+--- task
+建立三個變數：`team` 是文字 `"Pythonista"`、`members` 是數字 `4`、`hours` 是 `members` 乘以 `12`。最後用 print 依序印出三個變數。
+--- start
+team = 
+members = 
+hours = 
+--- sol
+team = "Pythonista"
+members = 4
+hours = members * 12
+print(team, members, hours)
+--- hints
+乘法的符號是 *。
+hours = members * 12，讓電腦自己算，不要直接寫 48。
+--- tests
+team 正確 ;; team ==> "Pythonista"
+members 是數字 4 ;; members ==> 4
+hours 是 48 ;; hours ==> 48
+hours 是算出來的 ;; uses(r"hours\s*=.*members")
+有印出來 ;; OUT ==> "Pythonista 4 48"
+=== numbers | 會算錢的電腦 | 算盤蟲
+| 符號 | 意思 | 例子 |
+|---|---|---|
+| `/` | 除，結果有小數 | `7 / 2` → `3.5` |
+| `//` | 只要商 | `7 // 2` → `3` |
+| `%` | 只要餘數 | `7 % 2` → `1` |
+| `**` | 次方 | `2 ** 3` → `8` |
+
+`//` 和 `%` 常常一起用，例如把秒數換成分和秒：
+
+```run
+seconds = 200
+print(seconds // 60, "分", seconds % 60, "秒")
+```
+
+`round(x, 1)` 可以四捨五入到小數第一位。
+--- task
+有 `slices = 50` 片披薩、`people = 8` 個人。算出每人可以分幾片存進 `each`，剩下幾片存進 `left`，再把平均值（保留 1 位小數）存進 `average`。
+--- start
+slices = 50
+people = 8
+--- sol
+slices = 50
+people = 8
+each = slices // people
+left = slices % people
+average = round(slices / people, 1)
+--- hints
+「每人整片」用 //，「剩下」用 %。
+average = round(slices / people, 1)
+--- tests
+每人 6 片 ;; each ==> 6
+剩 2 片 ;; left ==> 2
+平均值 ;; average ==> 6.2
+=== fstring | 把資料塞進句子 | 拼貼蟲
+在引號前面加 `f`，字串裡的 `{}` 就能放變數或算式，叫做 **f-string**。
+
+```run
+name = "阿貓"
+price = 1234.5
+print(f"{name}，總共 {price * 2} 元")
+print(f"{price:.2f}")
+print(f"{price:,}")
+```
+
+冒號後面是格式：`.2f` 是兩位小數、`,` 是千分位、`.0%` 是百分比。
+--- task
+用 f-string 做出 `msg`，內容要是 `小蛇完成 7/10 關，進度 70%`。數字都要從變數算出來。
+--- start
+player = "小蛇"
+done = 7
+total = 10
+msg = 
+print(msg)
+--- sol
+player = "小蛇"
+done = 7
+total = 10
+msg = f"{player}完成 {done}/{total} 關，進度 {done / total:.0%}"
+print(msg)
+--- hints
+f"{player}完成 {done}/{total} 關"，斜線直接打就好。
+百分比寫成 {done / total:.0%}
+--- tests
+內容正確 ;; msg ==> "小蛇完成 7/10 關，進度 70%"
+有用 f-string ;; uses(r"f[\"']")
+沒有把 70 寫死 ;; not uses(r"70")
+=== input | 聽使用者說話 | 雜訊大王
+`input("提示")` 會停下來等人打字，**拿到的一定是文字**。要當數字算，得先用 `int()` 或 `float()` 轉換。
+
+```
+age = int(input("幾歲？"))
+print(age + 1)
+```
+
+沒轉的話，`"5" + "5"` 會變成 `"55"`，這是新手最常踩的坑。
+--- task
+讀兩次輸入：第一次是單價、第二次是數量，都是整數。印出 `總共 X 元`。
+--- start
+price = input("單價？")
+count = input("數量？")
+--- sol
+price = int(input("單價？"))
+count = int(input("數量？"))
+print(f"總共 {price * count} 元")
+--- hints
+把 input 包進 int()：int(input("單價？"))
+最後 print(f"總共 {price * count} 元")
+--- stdin
+120
+3
+--- tests
+120 元買 3 個 ;; "總共 360 元" in OUT
+換成 55 元 10 個 ;; "總共 550 元" in rerun(55, 10)[-1]
+### 岔路森林 | 判斷與迴圈
+=== if | 走哪條路 | 猶豫蟲
+程式可以看情況做不同的事：
+
+```run
+score = 72
+if score >= 90:
+    print("優")
+elif score >= 60:
+    print("過")
+else:
+    print("再試一次")
+```
+
+- 條件後面有**冒號**，下一行**縮排四格**，縮排的部分才屬於這個 if。
+- 由上往下檢查，第一個成立的就執行，後面不看了。
+- 比較用 `==`、`!=`、`>`、`<=`；兩個條件用 `and`、`or`、`not` 接起來。
+--- task
+依照 `temp` 決定 `advice`：35 以上是 `"待在室內"`；25 以上未滿 35 是 `"帶水"`；15 以上未滿 25 是 `"剛剛好"`；其他是 `"穿外套"`。寫成函式 `advice(temp)`，把答案 `return` 出去。
+--- start
+def advice(temp):
+    if temp >= 35:
+        return "待在室內"
+    # 接著寫其他情況
+
+print(advice(30))
+--- sol
+def advice(temp):
+    if temp >= 35:
+        return "待在室內"
+    elif temp >= 25:
+        return "帶水"
+    elif temp >= 15:
+        return "剛剛好"
+    else:
+        return "穿外套"
+
+print(advice(30))
+--- hints
+由高到低檢查，前面沒成立才會往下，所以不用寫「小於 35」。
+接 elif temp >= 25: return "帶水"，最後用 else。
+--- tests
+35 度 ;; advice(35) ==> "待在室內"
+34 度 ;; advice(34) ==> "帶水"
+25 度 ;; advice(25) ==> "帶水"
+20 度 ;; advice(20) ==> "剛剛好"
+3 度 ;; advice(3) ==> "穿外套"
+=== for | 重複不用手寫 | 鸚鵡蟲
+要重複做事就用 `for`。`range(5)` 會給你 0、1、2、3、4，**不包含最後一個數**。
+
+```run
+for i in range(3):
+    print("第", i, "圈")
+
+for n in range(1, 10, 3):   # 從 1 開始、到 10 之前、每次加 3
+    print(n)
+```
+
+常見用法是先準備一個變數，每一圈往裡面加，叫做**累加**。
+--- task
+寫 `sum_even(n)`，回傳 1 到 n（包含 n）所有偶數的總和。
+--- start
+def sum_even(n):
+    total = 0
+    # 用 for 走過每個數字
+    return total
+--- sol
+def sum_even(n):
+    total = 0
+    for i in range(1, n + 1):
+        if i % 2 == 0:
+            total += i
+    return total
+--- hints
+要包含 n，range 的終點要寫 n + 1。
+偶數就是 i % 2 == 0；total += i 等於 total = total + i。
+--- tests
+到 10 ;; sum_even(10) ==> 30
+到 7 ;; sum_even(7) ==> 12
+到 1 ;; sum_even(1) ==> 0
+到 100 ;; sum_even(100) ==> 2550
+=== while | 做到成功為止 | 陀螺蟲
+不知道要重複幾次時用 `while`：條件成立就一直做。
+
+```run
+energy = 10
+while energy > 0:
+    energy -= 3
+    print("剩下", energy)
+```
+
+- 迴圈裡一定要有東西會讓條件改變，不然停不下來。
+- `break` 立刻離開迴圈，`continue` 跳過這一圈剩下的部分。
+--- task
+有個著名的數列：n 是偶數就除以 2，是奇數就乘 3 加 1，直到變成 1。寫 `steps(n)` 回傳需要幾步。例如 6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1，共 8 步。
+--- start
+def steps(n):
+    count = 0
+    while n != 1:
+        break
+    return count
+--- sol
+def steps(n):
+    count = 0
+    while n != 1:
+        if n % 2 == 0:
+            n = n // 2
+        else:
+            n = n * 3 + 1
+        count += 1
+    return count
+--- hints
+把 break 拿掉，在迴圈裡依奇偶更新 n。
+每做完一次，count 加 1。除法用 //，保持整數。
+--- tests
+6 要 8 步 ;; steps(6) ==> 8
+1 不用走 ;; steps(1) ==> 0
+27 要 111 步 ;; steps(27) ==> 111
+=== fizzbuzz | 經典面試題 | 數字魔王
+**魔王關**會把前面學的混在一起。這題叫 FizzBuzz，真的有公司拿來面試。
+
+想清楚順序：同時是 3 和 5 的倍數，要最先檢查，不然會被「3 的倍數」搶走。
+--- task
+寫 `fizz(n)`，回傳 1 到 n 的串列（list）：3 的倍數放 `"Fizz"`、5 的倍數放 `"Buzz"`、同時是兩者的倍數放 `"FizzBuzz"`，其他放數字本身。用 `result.append(東西)` 可以把東西加進串列。
+--- start
+def fizz(n):
+    result = []
+
+    return result
+
+print(fizz(15))
+--- sol
+def fizz(n):
+    result = []
+    for i in range(1, n + 1):
+        if i % 15 == 0:
+            result.append("FizzBuzz")
+        elif i % 3 == 0:
+            result.append("Fizz")
+        elif i % 5 == 0:
+            result.append("Buzz")
+        else:
+            result.append(i)
+    return result
+
+print(fizz(15))
+--- hints
+同時是 3 和 5 的倍數，就是 15 的倍數。先檢查它。
+數字本身要放 i，不是 str(i)。
+--- tests
+前 5 個 ;; fizz(5) ==> [1, 2, "Fizz", 4, "Buzz"]
+第 15 個是 FizzBuzz ;; fizz(15)[-1] ==> "FizzBuzz"
+長度正確 ;; len(fizz(100)) ==> 100
+FizzBuzz 有 6 個 ;; fizz(100).count("FizzBuzz") ==> 6
+### 收納谷 | 字串、串列、字典、集合
+=== strings | 文字的手術刀 | 剪刀蟲
+字串的每個字有編號，**從 0 開始**，負數從後面數：
+
+```run
+s = "Hackathon"
+print(s[0], s[-1])
+print(s[0:4])      # 第 0 到第 3 個
+print(s[::-1])     # 倒過來
+print(s.upper(), s.replace("a", "@"))
+print("  乾淨  ".strip(), "a,b,c".split(","))
+print("-".join(["2026", "01", "03"]))
+```
+
+字串不能直接改，這些方法都是**給你一個新的字串**。
+--- task
+寫 `slug(title)`，把標題變成網址用的格式：去掉頭尾空白、全部小寫、中間的空白換成 `-`。連續的空白只算一個。
+--- start
+def slug(title):
+    return title
+
+print(slug("  My First  App "))
+--- sol
+def slug(title):
+    return "-".join(title.lower().split())
+
+print(slug("  My First  App "))
+--- hints
+不給參數的 split() 會用空白切開，連續空白也只算一次，頭尾也會清掉。
+切開之後用 "-".join(...) 黏回去。
+--- tests
+一般標題 ;; slug("Hello World") ==> "hello-world"
+多餘空白 ;; slug("  My First  App ") ==> "my-first-app"
+一個字 ;; slug("Python") ==> "python"
+=== lists | 排成一列的東西 | 火車蟲
+**串列（list）**可以裝很多東西，能加、能改、能刪：
+
+```run
+bag = ["筆電", "充電器"]
+bag.append("水壺")
+bag[0] = "新筆電"
+bag.remove("水壺")
+print(bag, len(bag))
+for i, item in enumerate(bag):   # 同時拿到編號
+    print(i, item)
+nums = [5, 2, 9]
+print(sorted(nums), max(nums), sum(nums))
+```
+
+`sorted(x)` 給你新的串列；`x.sort()` 直接改原本的，而且**回傳 None**。
+--- task
+寫 `top3(scores)`，回傳分數最高的三個，由高到低。不可以改到傳進來的串列。
+--- start
+def top3(scores):
+    return scores
+--- sol
+def top3(scores):
+    return sorted(scores, reverse=True)[:3]
+--- hints
+sorted(scores, reverse=True) 會由大到小排，而且不改原本的。
+最後切前三個：[:3]
+--- setup
+_s = [3, 9, 1, 7, 9]
+--- tests
+找出前三 ;; top3([3, 9, 1, 7]) ==> [9, 7, 3]
+可以重複 ;; top3(_s) ==> [9, 9, 7]
+原本的沒被改 ;; _s ==> [3, 9, 1, 7, 9]
+不到三個也行 ;; top3([5]) ==> [5]
+=== comprehension | 一行做完 | 濃縮蟲
+「走過每個東西、處理一下、收成新串列」太常見了，Python 有專用寫法：
+
+```run
+nums = [1, 2, 3, 4, 5]
+print([n * n for n in nums])
+print([n * n for n in nums if n % 2 == 1])
+names = ["amy", "bob"]
+print([x.title() for x in names])
+```
+
+唸法：**要什麼**、**從哪裡來**、**留下哪些**。
+--- task
+`users` 是一串字典。寫 `emails(users)`，回傳所有 `active` 為 `True` 的人的信箱，全部轉小寫。用一行推導式完成。
+--- start
+def emails(users):
+    result = []
+    return result
+--- sol
+def emails(users):
+    return [u["email"].lower() for u in users if u["active"]]
+--- hints
+字典用 u["email"] 拿值。
+[u["email"].lower() for u in users if u["active"]]
+--- setup
+_u = [{"email": "A@x.io", "active": True}, {"email": "b@x.io", "active": False}, {"email": "C@Y.io", "active": True}]
+--- tests
+只留啟用的人 ;; emails(_u) ==> ["a@x.io", "c@y.io"]
+空的也行 ;; emails([]) ==> []
+有用推導式 ;; uses(r"\[.*for .* in .*\]")
+=== dict | 用名字找東西 | 迷路蟲
+**字典（dict）**用「鑰匙」找「值」，不用記編號：
+
+```run
+stock = {"蘋果": 3, "香蕉": 0}
+stock["芒果"] = 5
+print(stock["蘋果"])
+print(stock.get("榴槤", 0))   # 沒有就給 0，不會出錯
+for name, n in stock.items():
+    print(name, n)
+```
+
+直接 `stock["榴槤"]` 會跳 KeyError。不確定有沒有時，用 `.get()` 或 `if "榴槤" in stock`。
+--- task
+寫 `count_words(text)`，回傳每個單字出現幾次的字典，不分大小寫。
+--- start
+def count_words(text):
+    counts = {}
+    for word in text.lower().split():
+        pass
+    return counts
+--- sol
+def count_words(text):
+    counts = {}
+    for word in text.lower().split():
+        counts[word] = counts.get(word, 0) + 1
+    return counts
+--- hints
+第一次看到某個字時，字典裡還沒有它，用 .get(word, 0) 當作 0。
+counts[word] = counts.get(word, 0) + 1
+--- tests
+數次數 ;; count_words("go Go stop") ==> {"go": 2, "stop": 1}
+空字串 ;; count_words("") ==> {}
+=== sets | 不重複的收藏 | 分身蟲
+**集合（set）**裡面不會有重複的東西，而且查「在不在裡面」非常快。**元組（tuple）**像不能改的串列，適合放固定的一組資料。
+
+```run
+a = {"python", "sql", "git"}
+b = {"git", "react"}
+print(a & b)      # 都有
+print(a | b)      # 合起來
+print(a - b)      # 只有 a 有
+print(set([1, 1, 2]))
+x, y = (3, 4)     # 拆開
+x, y = y, x       # 交換
+print(x, y)
+```
+--- task
+組隊時想知道兩個人的技能。寫 `match(a, b)`，參數是兩個技能串列，回傳一個元組：`(共同技能, 兩人加起來有幾種技能)`。共同技能要是排序過的串列。
+--- start
+def match(a, b):
+    return ([], 0)
+--- sol
+def match(a, b):
+    a, b = set(a), set(b)
+    return (sorted(a & b), len(a | b))
+--- hints
+先用 set() 把兩個串列變成集合。
+交集 a & b、聯集 a | b；sorted() 會回傳串列。
+--- tests
+一般情況 ;; match(["git", "sql", "py"], ["py", "git", "ux"]) ==> (["git", "py"], 4)
+有重複 ;; match(["a", "a"], ["a"]) ==> (["a"], 1)
+沒有共同 ;; match(["a"], ["b"]) ==> ([], 2)
+=== inventory | 背包總管 | 囤積魔王
+真實資料幾乎都是「串列裡裝字典」。從 API 拿到的、從資料庫查到的，都長這樣。這關就練這個。
+
+```run
+orders = [{"item": "茶", "qty": 2}, {"item": "咖啡", "qty": 1}]
+total = 0
+for o in orders:
+    total += o["qty"]
+print(total)
+```
+
+`max(字典, key=字典.get)` 可以拿到值最大的那把鑰匙。
+--- task
+寫 `report(orders)`。每筆訂單有 `item`、`price`、`qty`。回傳字典：`total` 是總金額、`by_item` 是每種商品的總金額、`best` 是金額最高的商品名稱。沒有訂單時 `best` 是 `None`。
+--- start
+def report(orders):
+    by_item = {}
+
+    return {"total": 0, "by_item": by_item, "best": None}
+--- sol
+def report(orders):
+    by_item = {}
+    for o in orders:
+        by_item[o["item"]] = by_item.get(o["item"], 0) + o["price"] * o["qty"]
+    best = max(by_item, key=by_item.get) if by_item else None
+    return {"total": sum(by_item.values()), "by_item": by_item, "best": best}
+--- hints
+先只做 by_item：跟數單字一樣，只是每次加的是 price * qty。
+總金額是 sum(by_item.values())。
+空字典用 max 會出錯，所以寫 max(...) if by_item else None。
+--- setup
+_o = [{"item": "茶", "price": 30, "qty": 2}, {"item": "咖啡", "price": 80, "qty": 1}, {"item": "茶", "price": 30, "qty": 1}]
+--- tests
+總金額 ;; report(_o)["total"] ==> 170
+分類加總 ;; report(_o)["by_item"] ==> {"茶": 90, "咖啡": 80}
+最賣的商品 ;; report(_o)["best"] ==> "茶"
+沒有訂單 ;; report([]) ==> {"total": 0, "by_item": {}, "best": None}
+### 工坊 | 函式、錯誤、檔案
+=== functions | 做一台機器 | 複製蟲
+函式把一段程式包起來重複使用。輸入叫**參數**，輸出用 `return`。
+
+```run
+def bmi(weight, height, digits=1):   # digits 有預設值
+    """算出 BMI。"""
+    return round(weight / height ** 2, digits)
+
+print(bmi(60, 1.7))
+print(bmi(60, 1.7, digits=3))        # 指名給參數
+```
+
+- `return` 是把值**交出去**，`print` 只是顯示給人看。沒寫 return 就會得到 `None`。
+- 預設值不要用 `[]` 或 `{}`，它們會被每次呼叫共用。
+--- task
+寫 `price(base, tax=0.05, discount=0)`：先扣掉折扣金額 `discount`，再加上稅，四捨五入成整數。扣完如果小於 0 就當作 0。
+--- start
+def price(base):
+    return base
+--- sol
+def price(base, tax=0.05, discount=0):
+    after = max(base - discount, 0)
+    return round(after * (1 + tax))
+--- hints
+預設值寫在參數後面：tax=0.05。
+max(數字, 0) 可以保證不會小於 0。
+--- tests
+只給價格 ;; price(100) ==> 105
+指定折扣 ;; price(100, discount=20) ==> 84
+指定稅率 ;; price(200, tax=0.1) ==> 220
+折扣太多 ;; price(10, discount=50) ==> 0
+=== args | 什麼都收 | 大胃蟲
+不確定會收到幾個參數時：
+
+```run
+def show(*args, **kwargs):
+    print(args)      # 一般參數收成 tuple
+    print(kwargs)    # 有名字的收成 dict
+
+show(1, 2, name="小蛇")
+nums = [3, 4]
+print(max(*nums))                    # 拆開串列
+print({**{"a": 1}, "b": 2})          # 合併字典
+```
+
+函式也是一種值，可以當參數傳。`lambda x: x * 2` 是沒有名字的小函式，常用在排序：
+
+```run
+team = [("Amy", 3), ("Bob", 9)]
+print(sorted(team, key=lambda p: p[1], reverse=True))
+```
+--- task
+寫 `apply_all(value, *funcs)`，把 value 依序交給每個函式處理，前一個的結果給下一個，最後回傳結果。
+--- start
+def apply_all(value, *funcs):
+    return value
+--- sol
+def apply_all(value, *funcs):
+    for f in funcs:
+        value = f(value)
+    return value
+--- hints
+funcs 是一個元組，用 for 走過每個函式。
+呼叫它：value = f(value)
+--- tests
+兩個函式 ;; apply_all(3, lambda x: x + 1, lambda x: x * 10) ==> 40
+處理文字 ;; apply_all("  Hi ", str.strip, str.lower) ==> "hi"
+沒有函式 ;; apply_all(5) ==> 5
+=== errors | 接住掉下來的東西 | 爆炸蟲
+程式出錯時會丟出**例外**。用 `try / except` 接住它，程式就不會整個停掉。
+
+```run
+try:
+    n = int("abc")
+except ValueError as e:
+    print("轉不了：", e)
+else:
+    print("成功")      # 沒出錯才執行
+finally:
+    print("一定會跑")
+```
+
+- 只接你知道怎麼處理的錯。`except:` 什麼都接，會把真正的問題藏起來。
+- 自己發現不對，就 `raise ValueError("原因")` 丟出去。
+--- task
+寫 `parse_age(text)`：轉成整數回傳。不是數字就回傳 `None`；是數字但小於 0 或大於 150，丟出 `ValueError`，訊息是 `年齡不合理`。
+--- start
+def parse_age(text):
+    return int(text)
+--- sol
+def parse_age(text):
+    try:
+        age = int(text)
+    except ValueError:
+        return None
+    if age < 0 or age > 150:
+        raise ValueError("年齡不合理")
+    return age
+--- hints
+try 裡只放 int(text) 這一行，不然自己丟的 ValueError 也會被接走。
+檢查範圍寫在 try 外面：if age < 0 or age > 150: raise ValueError("年齡不合理")
+--- tests
+正常 ;; parse_age("20") ==> 20
+不是數字 ;; parse_age("二十") ==> None
+太大要丟錯 ;; raises(ValueError, parse_age, "999")
+負的要丟錯 ;; raises(ValueError, parse_age, "-1")
+=== files | 關機也記得 | 失憶蟲
+變數在程式結束後就消失，要留下來就寫進檔案。用 `with open(...)`，結束時會自動關檔。
+
+```run
+with open("note.txt", "w", encoding="utf-8") as f:
+    f.write("第一行\n第二行\n")
+
+with open("note.txt", encoding="utf-8") as f:
+    for line in f:
+        print(line.strip())
+```
+
+模式：`"r"` 讀（預設）、`"w"` 重寫、`"a"` 接在後面。`encoding="utf-8"` 一定要加，中文才不會變亂碼。
+--- task
+`log.txt` 每行長得像 `ERROR 資料庫斷線`。寫 `errors(path)` 回傳所有 ERROR 那幾行的訊息（不含 `ERROR `）。再寫 `add_log(path, level, msg)`，在檔案最後加一行。
+--- start
+def errors(path):
+    return []
+
+def add_log(path, level, msg):
+    pass
+--- sol
+def errors(path):
+    with open(path, encoding="utf-8") as f:
+        return [line.strip()[6:] for line in f if line.startswith("ERROR ")]
+
+def add_log(path, level, msg):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"{level} {msg}\n")
+--- hints
+讀：for line in f，用 line.startswith("ERROR ") 判斷。
+"ERROR " 有 6 個字，切掉它：line.strip()[6:]
+加一行要用 "a" 模式，而且自己加 \n。
+--- files
+@@ log.txt
+INFO 啟動
+ERROR 資料庫斷線
+INFO 重試
+ERROR 逾時
+
+--- tests
+找出錯誤 ;; errors("log.txt") ==> ["資料庫斷線", "逾時"]
+加一行不出錯 ;; add_log("log.txt", "ERROR", "沒電") ==> None
+新的那行也讀得到 ;; errors("log.txt") ==> ["資料庫斷線", "逾時", "沒電"]
+=== json | 跟全世界交換資料 | 亂碼蟲
+**JSON** 是網路上最通用的資料格式，長得幾乎就是 Python 的字典和串列。
+
+```run
+import json
+data = {"name": "小蛇", "tags": ["py", "sql"], "vip": True}
+text = json.dumps(data, ensure_ascii=False, indent=2)   # 變成文字
+print(text)
+back = json.loads(text)                                  # 變回字典
+print(back["tags"][0])
+```
+
+`dumps`／`loads` 處理文字，`dump`／`load`（沒有 s）直接處理檔案。格式壞掉時會丟出 `json.JSONDecodeError`。
+--- task
+做一個會存檔的待辦清單。`load(path)` 讀出串列，檔案不存在或內容壞掉都回傳 `[]`；`save(path, items)` 存檔；`add(path, title)` 讀出來、加上 `{"title": title, "done": False}`、存回去、回傳新的總數。
+--- start
+import json
+
+def load(path):
+    return []
+
+def save(path, items):
+    pass
+
+def add(path, title):
+    pass
+--- sol
+import json
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+def save(path, items):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False)
+
+def add(path, title):
+    items = load(path)
+    items.append({"title": title, "done": False})
+    save(path, items)
+    return len(items)
+--- hints
+一次接兩種錯：except (FileNotFoundError, json.JSONDecodeError):
+add 就是 load → append → save → return len(items)。
+--- files
+@@ bad.json
+{oops
+--- tests
+檔案不存在 ;; load("none.json") ==> []
+內容壞掉 ;; load("bad.json") ==> []
+加第一筆 ;; add("todo.json", "報名") ==> 1
+加第二筆 ;; add("todo.json", "組隊") ==> 2
+有存起來 ;; load("todo.json")[1] ==> {"title": "組隊", "done": False}
+=== csv | 表格怪談 | 表格魔王
+Excel 可以存成 **CSV**：每行一筆、用逗號隔開。別自己用 `split(",")` 切，欄位裡可能也有逗號，交給 `csv` 模組。
+
+```run
+import csv, io
+text = 'name,note\nAmy,"台北, 內湖"\n'
+for row in csv.DictReader(io.StringIO(text)):
+    print(row["name"], row["note"])
+```
+
+`DictReader` 把每行變成字典，但**值全部是文字**，要算就自己轉。
+--- task
+`sales.csv` 有 `date,shop,amount` 三欄。寫 `summary(path)` 回傳每家店的總金額（整數）字典。`amount` 是空的或不是數字就跳過那一行。
+--- start
+import csv
+
+def summary(path):
+    totals = {}
+    with open(path, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            pass
+    return totals
+--- sol
+import csv
+
+def summary(path):
+    totals = {}
+    with open(path, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            try:
+                amount = int(row["amount"])
+            except ValueError:
+                continue
+            totals[row["shop"]] = totals.get(row["shop"], 0) + amount
+    return totals
+--- hints
+int("") 和 int("無") 都會丟 ValueError，接住後 continue。
+累加的寫法跟數單字一樣。
+--- files
+@@ sales.csv
+date,shop,amount
+1/1,"台北, 信義",300
+1/1,台中,120
+1/2,"台北, 信義",50
+1/2,台中,
+1/3,台中,無
+--- tests
+加總正確 ;; summary("sales.csv") ==> {"台北, 信義": 350, "台中": 120}
+### 藍圖塔 | 物件導向
+=== classes | 畫一張藍圖 | 泥偶蟲
+**類別（class）**是藍圖，照著做出來的叫**物件**。資料和會做的事放在一起，程式變大也不會亂。
+
+```run
+class Player:
+    def __init__(self, name):     # 建立時自動執行
+        self.name = name
+        self.hp = 10
+
+    def hurt(self, n):
+        self.hp = max(self.hp - n, 0)
+        return self.hp
+
+p = Player("小蛇")
+p.hurt(3)
+print(p.name, p.hp)
+```
+
+`self` 就是「這個物件自己」。每個方法的第一個參數都要寫它。
+--- task
+寫 `Account` 類別：建立時給 `owner`，`balance` 從 0 開始。`deposit(n)` 存錢；`withdraw(n)` 提款，錢不夠就丟 `ValueError`。兩個方法都回傳新的餘額。
+--- start
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+--- sol
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+        self.balance = 0
+
+    def deposit(self, n):
+        self.balance += n
+        return self.balance
+
+    def withdraw(self, n):
+        if n > self.balance:
+            raise ValueError("餘額不足")
+        self.balance -= n
+        return self.balance
+--- hints
+__init__ 裡加 self.balance = 0。
+先檢查再扣錢：if n > self.balance: raise ValueError("餘額不足")
+--- setup
+_a, _b = Account("Amy"), Account("Bob")
+--- tests
+一開始是 0 ;; _a.balance ==> 0
+存錢 ;; _a.deposit(100) ==> 100
+提款 ;; _a.withdraw(30) ==> 70
+錢不夠要丟錯 ;; raises(ValueError, _a.withdraw, 999)
+丟錯後餘額不變 ;; _a.balance ==> 70
+每個帳戶分開算 ;; _b.balance ==> 0
+=== inherit | 站在別人肩膀上 | 影子蟲
+**繼承**讓新類別直接擁有舊類別的功能，只改不一樣的地方：
+
+```run
+class Animal:
+    def __init__(self, name):
+        self.name = name
+    def speak(self):
+        return "..."
+    def intro(self):
+        return f"{self.name}說{self.speak()}"
+
+class Dog(Animal):
+    def speak(self):
+        return "汪"
+
+print(Dog("小黑").intro())
+```
+
+`super().__init__(name)` 可以呼叫上一層的版本。不同類別有同名方法、各做各的，叫**多型**：呼叫的人不必管它是哪一種。
+--- task
+`Notifier` 有 `send(msg)`。寫 `Email`（建立時給 `address`，send 回傳 `寄到 地址：訊息`）和 `Slack`（建立時給 `channel`，send 回傳 `#頻道 訊息`），都繼承 `Notifier`。再寫 `broadcast(notifiers, msg)`，回傳每個人 send 的結果。
+--- start
+class Notifier:
+    def send(self, msg):
+        raise NotImplementedError
+--- sol
+class Notifier:
+    def send(self, msg):
+        raise NotImplementedError
+
+class Email(Notifier):
+    def __init__(self, address):
+        self.address = address
+
+    def send(self, msg):
+        return f"寄到 {self.address}：{msg}"
+
+class Slack(Notifier):
+    def __init__(self, channel):
+        self.channel = channel
+
+    def send(self, msg):
+        return f"#{self.channel} {msg}"
+
+def broadcast(notifiers, msg):
+    return [n.send(msg) for n in notifiers]
+--- hints
+class Email(Notifier): 然後寫自己的 __init__ 和 send。
+broadcast 不需要判斷是哪一種，直接呼叫 n.send(msg)。
+--- tests
+Email ;; Email("a@b.c").send("嗨") ==> "寄到 a@b.c：嗨"
+Slack ;; Slack("general").send("嗨") ==> "#general 嗨"
+是 Notifier 的一種 ;; isinstance(Slack("x"), Notifier)
+廣播 ;; broadcast([Email("a"), Slack("b")], "開會") ==> ["寄到 a：開會", "#b 開會"]
+=== dataclass | 少打一半的字 | 囉嗦蟲
+只是要裝資料的類別，用 `@dataclass` 會自動幫你寫好 `__init__`、漂亮的印出樣子和 `==` 比較：
+
+```run
+from dataclasses import dataclass, field
+
+@dataclass
+class Task:
+    title: str
+    points: int = 1
+    tags: list[str] = field(default_factory=list)
+
+t = Task("寫簡報", 3)
+print(t)
+print(t == Task("寫簡報", 3))
+```
+
+`title: str` 是**型別提示**：告訴人和編輯器這裡該放什麼，Python 執行時不會檢查。預設值是串列時要用 `field(default_factory=list)`。
+--- task
+做 dataclass `Item`，欄位 `name: str`、`price: int`、`qty: int`（預設 1），加一個屬性 `total`（用 `@property`）回傳小計。再做 dataclass `Cart`，欄位 `items` 預設空串列，`add(item)` 加入並回傳自己（方便連續呼叫），`total` 屬性是全部小計的總和。
+--- start
+from dataclasses import dataclass, field
+
+@dataclass
+class Item:
+    name: str
+--- sol
+from dataclasses import dataclass, field
+
+@dataclass
+class Item:
+    name: str
+    price: int
+    qty: int = 1
+
+    @property
+    def total(self):
+        return self.price * self.qty
+
+@dataclass
+class Cart:
+    items: list = field(default_factory=list)
+
+    def add(self, item):
+        self.items.append(item)
+        return self
+
+    @property
+    def total(self):
+        return sum(i.total for i in self.items)
+--- hints
+@property 寫在 def total(self): 上面，之後用 item.total，不用加括號。
+add 的最後寫 return self。
+--- tests
+小計 ;; Item("茶", 30, 2).total ==> 60
+數量預設 1 ;; Item("茶", 30).qty ==> 1
+可以比較 ;; Item("茶", 30) == Item("茶", 30, 1)
+連續加入 ;; Cart().add(Item("a", 10)).add(Item("b", 5, 3)).total ==> 25
+每台車分開 ;; Cart().items ==> []
+=== magic | 讓物件融入 Python | 符文魔王
+名字前後有兩條底線的方法，會在特定時候自動被呼叫：
+
+| 你寫 | Python 呼叫 |
+|---|---|
+| `len(x)` | `x.__len__()` |
+| `a + b` | `a.__add__(b)` |
+| `a in x` | `x.__contains__(a)` |
+| `for i in x` | `x.__iter__()` |
+| `x[0]` | `x.__getitem__(0)` |
+| `print(x)` | `x.__str__()` |
+--- task
+做一個 `Playlist`：`Playlist(["a", "b"])` 建立；支援 `len(p)`、`p[0]`、`"a" in p`、`for s in p`、`p1 + p2`（得到新的 Playlist，重複的歌只留一首、保留順序），以及 `str(p)` 顯示 `播放清單（2 首）`。
+--- start
+class Playlist:
+    def __init__(self, songs):
+        self.songs = list(songs)
+--- sol
+class Playlist:
+    def __init__(self, songs):
+        self.songs = list(songs)
+
+    def __len__(self):
+        return len(self.songs)
+
+    def __getitem__(self, i):
+        return self.songs[i]
+
+    def __contains__(self, song):
+        return song in self.songs
+
+    def __iter__(self):
+        return iter(self.songs)
+
+    def __add__(self, other):
+        return Playlist(dict.fromkeys(self.songs + other.songs))
+
+    def __str__(self):
+        return f"播放清單（{len(self)} 首）"
+--- hints
+__iter__ 可以直接 return iter(self.songs)。
+去重複又保留順序：dict.fromkeys(串列)，字典的鑰匙不會重複。
+--- setup
+_p = Playlist(["a", "b"]) if hasattr(Playlist, "__add__") else None
+--- tests
+長度 ;; len(_p) ==> 2
+用編號拿 ;; _p[1] ==> "b"
+有沒有這首 ;; ("a" in _p, "z" in _p) ==> (True, False)
+可以走訪 ;; [s.upper() for s in _p] ==> ["A", "B"]
+相加去重複 ;; list(_p + Playlist(["b", "c"])) ==> ["a", "b", "c"]
+印出來 ;; str(_p) ==> "播放清單（2 首）"
+### 高塔 | 進階語法
+=== generators | 一次給一個 | 貪吃蟲
+資料太大裝不進記憶體時，用**產生器**：`yield` 交出一個值就暫停，下次要的時候再繼續。
+
+```run
+def countdown(n):
+    while n > 0:
+        yield n
+        n -= 1
+
+for x in countdown(3):
+    print(x)
+print(sum(x * x for x in range(1000)))   # 小括號版推導式也是產生器
+```
+
+它可以是無限的，反正用多少拿多少。
+--- task
+寫 `chunks(items, size)`：每次 yield 一批，每批最多 size 個。呼叫 API 有筆數限制時很常用。再寫 `ids()`，無限產生 `"T1"`、`"T2"`、`"T3"`…
+--- start
+def chunks(items, size):
+    yield items
+
+def ids():
+    yield "T1"
+--- sol
+def chunks(items, size):
+    for i in range(0, len(items), size):
+        yield items[i:i + size]
+
+def ids():
+    n = 1
+    while True:
+        yield f"T{n}"
+        n += 1
+--- hints
+range(0, len(items), size) 會給你每一批的起點。
+無限產生就是 while True 裡面放 yield。
+--- setup
+_g = ids()
+--- tests
+分批 ;; list(chunks([1, 2, 3, 4, 5], 2)) ==> [[1, 2], [3, 4], [5]]
+剛好整除 ;; list(chunks("abcd", 2)) ==> ["ab", "cd"]
+連續拿三個編號 ;; [next(_g) for _ in range(3)] ==> ["T1", "T2", "T3"]
+=== decorators | 幫函式穿外套 | 變裝蟲
+**裝飾器**是「收一個函式、還一個加強版函式」的函式。Flask 的 `@app.get("/")` 就是它。
+
+```run
+from functools import wraps
+
+def loud(fn):
+    @wraps(fn)                       # 保留原本的名字
+    def wrapper(*args, **kwargs):
+        return fn(*args, **kwargs).upper()
+    return wrapper
+
+@loud
+def hi(name):
+    return f"hi {name}"
+
+print(hi("amy"))
+```
+
+`@loud` 等於 `hi = loud(hi)`。
+--- task
+寫裝飾器 `cache`：同樣的參數只真的算一次，之後直接給記住的結果（參數用 `*args` 就好）。再寫**可以帶參數**的裝飾器 `retry(times)`：出錯就重試，最多試 times 次，最後一次還失敗就讓錯誤丟出去。
+--- start
+from functools import wraps
+
+def cache(fn):
+    return fn
+
+def retry(times):
+    def deco(fn):
+        return fn
+    return deco
+--- sol
+from functools import wraps
+
+def cache(fn):
+    memory = {}
+
+    @wraps(fn)
+    def wrapper(*args):
+        if args not in memory:
+            memory[args] = fn(*args)
+        return memory[args]
+    return wrapper
+
+def retry(times):
+    def deco(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            for i in range(times):
+                try:
+                    return fn(*args, **kwargs)
+                except Exception:
+                    if i == times - 1:
+                        raise
+        return wrapper
+    return deco
+--- hints
+cache：在 wrapper 外面放一個字典 memory，用 args（元組）當鑰匙。
+retry：for i in range(times) 裡面 try 並 return；except 裡如果是最後一次就 raise。
+--- setup
+_n = {"a": 0, "b": 0}
+@cache
+def _sq(x):
+    _n["a"] += 1
+    return x * x
+@retry(3)
+def _flaky():
+    _n["b"] += 1
+    if _n["b"] < 3: raise ValueError("還不行")
+    return "ok"
+@retry(2)
+def _bad(): raise KeyError("x")
+--- tests
+結果正確 ;; (_sq(4), _sq(4), _sq(5)) ==> (16, 16, 25)
+只真的算兩次 ;; _n["a"] ==> 2
+第三次成功 ;; _flaky() ==> "ok"
+一直失敗就丟出來 ;; raises(KeyError, _bad)
+名字有保留 ;; _sq.__name__ ==> "_sq"
+=== context | 借了要還 | 遺失蟲
+`with` 保證結束時會收拾，就算中間出錯也一樣。自己做一個很簡單：
+
+```run
+from contextlib import contextmanager
+
+@contextmanager
+def section(name):
+    print(f"<{name}>")
+    try:
+        yield name          # with 裡面的程式在這裡執行
+    finally:
+        print(f"</{name}>")
+
+with section("主頁") as s:
+    print("內容", s)
+```
+--- task
+寫 `change(settings, **new)`：進入 `with` 時把 `settings` 字典暫時改成新的值，離開時還原成原本的樣子（出錯也要還原；原本沒有的鑰匙要拿掉）。
+--- start
+from contextlib import contextmanager
+
+@contextmanager
+def change(settings, **new):
+    yield settings
+--- sol
+from contextlib import contextmanager
+
+@contextmanager
+def change(settings, **new):
+    old = dict(settings)
+    settings.update(new)
+    try:
+        yield settings
+    finally:
+        settings.clear()
+        settings.update(old)
+--- hints
+先複製一份：old = dict(settings)。
+finally 裡 settings.clear() 再 settings.update(old)。
+--- setup
+_s = {"debug": False}
+def _in():
+    with change(_s, debug=True, x=1) as s: return dict(s)
+def _boom():
+    with change(_s, debug=True): raise RuntimeError("壞了")
+--- tests
+裡面是新的值 ;; _in() ==> {"debug": True, "x": 1}
+出來就還原 ;; _s ==> {"debug": False}
+錯誤照樣丟出 ;; raises(RuntimeError, _boom)
+出錯也有還原 ;; _s ==> {"debug": False}
+=== stdlib | 免費的寶庫 | 造輪蟲
+Python 內建很多好用的東西，先查再自己寫：
+
+```run
+from collections import Counter, defaultdict
+from itertools import combinations
+from datetime import date, timedelta
+
+print(Counter("banana").most_common(2))
+groups = defaultdict(list)              # 沒有的鑰匙自動給 []
+groups["前端"].append("Amy")
+print(dict(groups))
+print(list(combinations(["A", "B", "C"], 2)))
+print((date(2026, 1, 3) + timedelta(days=30)).isoformat())
+```
+--- task
+寫 `popular_pairs(orders)`：每筆訂單是一串商品名，找出最常一起被買的兩樣，回傳 `((商品1, 商品2), 次數)`，兩個名字照字母順序。再寫 `days_left(today, deadline)`，兩個都是 `"2026-01-03"` 這種文字，回傳相差幾天。
+--- start
+from collections import Counter
+from itertools import combinations
+from datetime import date
+
+def popular_pairs(orders):
+    pass
+
+def days_left(today, deadline):
+    pass
+--- sol
+from collections import Counter
+from itertools import combinations
+from datetime import date
+
+def popular_pairs(orders):
+    c = Counter()
+    for o in orders:
+        c.update(combinations(sorted(set(o)), 2))
+    return c.most_common(1)[0]
+
+def days_left(today, deadline):
+    return (date.fromisoformat(deadline) - date.fromisoformat(today)).days
+--- hints
+每筆先 sorted(set(o))，再 combinations(..., 2)，用 Counter 的 update 加進去。
+date.fromisoformat("2026-01-03") 可以轉成日期，相減之後取 .days。
+--- tests
+最常一起買 ;; popular_pairs([["tea", "cake"], ["cake", "tea", "pie"], ["pie", "tea"], ["tea", "cake"]]) ==> (("cake", "tea"), 3)
+剩幾天 ;; days_left("2026-01-03", "2026-02-01") ==> 29
+=== regex | 文字的捕獸夾 | 迷彩魔王
+**正規表示式**用一個樣式去找文字：
+
+| 寫法 | 意思 |
+|---|---|
+| `\d` `\w` `\s` | 數字、文字、空白 |
+| `+` `*` `?` | 一個以上、零個以上、有或沒有 |
+| `{3}` | 剛好三個 |
+| `[abc]` | 其中一個 |
+| `( )` | 抓出這一段 |
+| `^` `$` | 開頭、結尾 |
+
+```run
+import re
+s = "訂單 A102 共 350 元，A215 共 90 元"
+print(re.findall(r"A\d+", s))
+m = re.search(r"共 (\d+) 元", s)
+print(m.group(1))
+print(re.sub(r"\d", "*", "密碼 1234"))
+```
+
+樣式前面加 `r`，反斜線才不會被吃掉。
+--- task
+寫 `extract(text)`，回傳字典：`emails` 是所有信箱、`phones` 是所有像 `0912-345-678` 的手機、`tags` 是所有 `#標籤`（不含 #）。
+--- start
+import re
+
+def extract(text):
+    return {"emails": [], "phones": [], "tags": []}
+--- sol
+import re
+
+def extract(text):
+    return {
+        "emails": re.findall(r"[\w.+-]+@[\w-]+\.[\w.]+", text),
+        "phones": re.findall(r"09\d{2}-\d{3}-\d{3}", text),
+        "tags": re.findall(r"#(\w+)", text),
+    }
+--- hints
+手機：r"09\d{2}-\d{3}-\d{3}"。
+標籤用括號只抓後面那段：r"#(\w+)"。
+信箱：前面一串、@、網域、點、後面：r"[\w.+-]+@[\w-]+\.[\w.]+"
+--- setup
+_t = "請寄 amy.lin@mail.com 或 bob@x.io ，電話 0912-345-678 #黑客松 #AI"
+--- tests
+信箱 ;; extract(_t)["emails"] ==> ["amy.lin@mail.com", "bob@x.io"]
+手機 ;; extract(_t)["phones"] ==> ["0912-345-678"]
+標籤 ;; extract(_t)["tags"] ==> ["黑客松", "AI"]
+### 秘笈洞 | 常考的解題方法
+=== hashmap | 用空間換時間 | 拖拉蟲
+同樣的答案，寫法不同，速度可能差一萬倍。
+
+- 兩層迴圈：資料 1 萬筆要跑 1 億次，叫 **O(n²)**。
+- 走一遍、用字典記住看過的：1 萬次，叫 **O(n)**。
+
+字典和集合的「在不在裡面」幾乎不花時間，串列則要從頭找到尾。
+--- task
+**兩數之和**：寫 `two_sum(nums, target)`，找出哪兩個位置的數字加起來是 target，回傳 `[較小的位置, 較大的位置]`，找不到回傳 `None`。資料有兩萬筆，兩層迴圈會太慢。
+--- start
+def two_sum(nums, target):
+    for i in range(len(nums)):
+        for j in range(i + 1, len(nums)):
+            if nums[i] + nums[j] == target:
+                return [i, j]
+--- sol
+def two_sum(nums, target):
+    seen = {}
+    for i, n in enumerate(nums):
+        if target - n in seen:
+            return [seen[target - n], i]
+        seen[n] = i
+    return None
+--- hints
+走到 n 的時候，你需要的是 target - n。它之前出現過嗎？
+用字典記「數字 → 位置」，先查再放。
+--- tests
+一般情況 ;; two_sum([2, 7, 11, 15], 9) ==> [0, 1]
+同樣的數字 ;; two_sum([3, 3], 6) ==> [0, 1]
+找不到 ;; two_sum([1, 2], 100) ==> None
+只用一層迴圈 ;; len(re.findall(r"\bfor\b", SRC)) ==> 1
+--- setup
+import re
+=== recursion | 自己叫自己 | 鏡子蟲
+**遞迴**是函式呼叫自己，把大問題變成小一點的同樣問題。一定要有**停止條件**。
+
+```run
+def fact(n):
+    if n <= 1:          # 停止條件
+        return 1
+    return n * fact(n - 1)
+
+print(fact(5))
+```
+
+有層層包起來的資料（資料夾、留言的回覆、JSON），遞迴最好寫。
+--- task
+寫 `flatten(data)`，把不管包幾層的串列攤平。再寫 `depth(data)`，回傳最多包了幾層（`[]` 是 1 層，不是串列就是 0）。
+--- start
+def flatten(data):
+    return data
+
+def depth(data):
+    return 1
+--- sol
+def flatten(data):
+    result = []
+    for x in data:
+        if isinstance(x, list):
+            result.extend(flatten(x))
+        else:
+            result.append(x)
+    return result
+
+def depth(data):
+    if not isinstance(data, list):
+        return 0
+    return 1 + max((depth(x) for x in data), default=0)
+--- hints
+isinstance(x, list) 判斷是不是串列；是的話就 flatten(x) 之後用 extend 加進來。
+depth 的停止條件是「不是串列就回傳 0」，其他是 1 + 裡面最深的。
+max(..., default=0) 可以處理空串列。
+--- tests
+攤平 ;; flatten([1, [2, [3, [4]], 5]]) ==> [1, 2, 3, 4, 5]
+空的 ;; flatten([[], [[]]]) ==> []
+深度 ;; depth([1, [2, [3]]]) ==> 3
+空串列是一層 ;; depth([]) ==> 1
+=== bfs | 迷宮最短路 | 迷宮魔王
+找「最少幾步」就用**廣度優先搜尋（BFS）**：先看走一步能到的，再看走兩步能到的，像水波擴散。
+
+用 `deque` 當排隊的隊伍，用 `set` 記走過的地方：
+
+```run
+from collections import deque
+q = deque([("家", 0)])
+q.append(("車站", 1))
+print(q.popleft())    # 先排的先出來
+```
+--- task
+地圖是一串文字，`S` 起點、`E` 終點、`#` 牆、`.` 路。寫 `solve(grid)` 回傳從 S 到 E 最少幾步（上下左右），走不到回傳 `-1`。
+--- start
+from collections import deque
+
+def solve(grid):
+    rows, cols = len(grid), len(grid[0])
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "S":
+                start = (r, c)
+    # 從 start 開始擴散
+    return -1
+--- sol
+from collections import deque
+
+def solve(grid):
+    rows, cols = len(grid), len(grid[0])
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "S":
+                start = (r, c)
+    q, seen = deque([(start, 0)]), {start}
+    while q:
+        (r, c), d = q.popleft()
+        if grid[r][c] == "E":
+            return d
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != "#" and (nr, nc) not in seen:
+                seen.add((nr, nc))
+                q.append(((nr, nc), d + 1))
+    return -1
+--- hints
+隊伍裡放 (位置, 步數)，每次拿出一個，是 E 就回傳步數。
+四個方向都試：在範圍內、不是牆、沒走過，才放進隊伍。
+放進隊伍的當下就加進 seen，不然會重複放。
+--- tests
+直走 ;; solve(["S.E"]) ==> 2
+要繞路 ;; solve(["S#E", ".#.", "..."]) ==> 6
+走不到 ;; solve(["S#E"]) ==> -1
+大一點 ;; solve(["S....", "####.", ".....", ".####", "....E"]) ==> 16
+### 軍火庫 | 黑客松實戰工具
+=== requests | 叫別人的服務做事 | 斷線蟲
+**API** 是別人寫好、可以用網路呼叫的功能。`requests` 是最常用的工具：
+
+```run
+import requests
+r = requests.get("https://api.dojo.test/weather", params={"city": "台北"}, timeout=5)
+print(r.status_code)
+print(r.json())
+```
+
+- 狀態碼 200 成功、404 找不到、401 沒權限、429 太頻繁、500 對方壞了。
+- `raise_for_status()` 會在失敗時丟出例外。
+- **一定要給 `timeout`**，不然對方沒回應你就卡死。
+
+> 這裡連的是遊戲內建的練習伺服器，寫法和真的 requests 一樣。
+--- task
+寫 `temps(cities)`：查每個城市的氣溫，回傳 `{城市: 溫度}`。查不到的城市（404）給 `None`。
+--- start
+import requests
+
+def temps(cities):
+    result = {}
+    return result
+--- sol
+import requests
+
+def temps(cities):
+    result = {}
+    for city in cities:
+        r = requests.get("https://api.dojo.test/weather", params={"city": city}, timeout=5)
+        result[city] = r.json()["temp"] if r.status_code == 200 else None
+    return result
+--- hints
+用 params={"city": city} 帶參數，中文會自動處理好。
+r.status_code == 200 才去讀 r.json()["temp"]。
+--- tests
+查得到 ;; isinstance(temps(["台北"])["台北"], (int, float))
+查不到是 None ;; temps(["火星"]) ==> {"火星": None}
+一次查多個 ;; len(temps(["台北", "台中", "火星"])) ==> 3
+有設定 timeout ;; uses(r"timeout\s*=")
+=== retry | 打不死的程式 | 忽冷忽熱蟲
+比賽當天的網路一定不穩。對方回 503 或 429 時，**等一下再試**，而且每次等久一點：0.1、0.2、0.4 秒，叫做**指數退避**。
+
+```
+for i in range(4):
+    r = requests.get(url, timeout=5)
+    if r.ok:
+        break
+    time.sleep(0.1 * 2 ** i)
+```
+
+404 或 400 是你自己的問題，重試也沒用，不要重試。
+--- task
+寫 `fetch(url, tries=4)`：成功就回傳 `r.json()`。遇到 500 以上的狀態碼就等一下再試；400 多的直接丟出例外（用 `raise_for_status()`）；試完都失敗也丟出例外。
+--- start
+import time
+import requests
+
+def fetch(url, tries=4):
+    r = requests.get(url, timeout=5)
+    return r.json()
+--- sol
+import time
+import requests
+
+def fetch(url, tries=4):
+    for i in range(tries):
+        r = requests.get(url, timeout=5)
+        if r.status_code < 500:
+            break
+        time.sleep(0.01 * 2 ** i)
+    r.raise_for_status()
+    return r.json()
+--- hints
+狀態碼小於 500 就不用再試了，break 離開迴圈。
+迴圈後面統一 r.raise_for_status()，成功時它什麼都不做。
+--- tests
+試到成功 ;; bool(fetch("https://api.dojo.test/flaky"))
+404 直接丟錯 ;; raises(requests.HTTPError, fetch, "https://api.dojo.test/users/999")
+有等一下再試 ;; uses(r"sleep\(")
+=== sqlite | 口袋裡的資料庫 | 散落蟲
+`sqlite3` 是 Python 內建的資料庫，不用安裝伺服器，黑客松首選。
+
+```run
+import sqlite3
+db = sqlite3.connect(":memory:")       # 換成 "app.db" 就會存檔
+db.execute("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT UNIQUE)")
+db.execute("INSERT INTO users(name) VALUES(?)", ("小蛇",))
+db.commit()
+print(db.execute("SELECT * FROM users").fetchall())
+```
+
+**永遠用 `?` 帶入資料**，不要用 f-string 拼 SQL。不然有人把名字取成 `'; DROP TABLE users; --`，你的資料就沒了，這叫 SQL 注入。
+--- task
+寫 `Store`：`__init__` 連到 `:memory:` 並建立表 `notes(id, title, done)`；`add(title)` 回傳新的 id；`finish(id)` 把 done 設成 1；`pending()` 回傳還沒完成的 title 串列，照 id 排序。
+--- start
+import sqlite3
+
+class Store:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:")
+--- sol
+import sqlite3
+
+class Store:
+    def __init__(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("CREATE TABLE notes(id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0)")
+
+    def add(self, title):
+        cur = self.db.execute("INSERT INTO notes(title) VALUES(?)", (title,))
+        self.db.commit()
+        return cur.lastrowid
+
+    def finish(self, id):
+        self.db.execute("UPDATE notes SET done = 1 WHERE id = ?", (id,))
+        self.db.commit()
+
+    def pending(self):
+        return [r[0] for r in self.db.execute("SELECT title FROM notes WHERE done = 0 ORDER BY id")]
+--- hints
+execute 會回傳游標，新增之後 cur.lastrowid 就是新的 id。
+只有一個參數也要寫成元組：(title,)，逗號不能省。
+--- setup
+_s = Store()
+--- tests
+第一筆 id 是 1 ;; _s.add("報名") ==> 1
+危險的文字也沒事 ;; _s.add("x'); DROP TABLE notes;--") ==> 2
+還沒完成的 ;; _s.pending() ==> ["報名", "x'); DROP TABLE notes;--"]
+完成一筆 ;; _s.finish(2) ==> None
+只剩一筆 ;; _s.pending() ==> ["報名"]
+沒有用 f-string 拼 SQL ;; not uses(r"execute\(\s*f[\"']")
+=== flask | 開一間自己的店 | 閉門蟲
+**Flask** 讓你用幾行就做出自己的 API：
+
+```run
+from flask import Flask, request, jsonify
+app = Flask(__name__)
+
+@app.get("/hello/<name>")
+def hello(name):
+    return {"msg": f"嗨 {name}"}
+
+@app.post("/echo")
+def echo():
+    data = request.get_json()
+    return jsonify(got=data), 201        # 第二個是狀態碼
+
+client = app.test_client()               # 不用開瀏覽器也能測
+print(client.get("/hello/amy").get_json())
+```
+
+在自己電腦上，存成 `app.py` 後執行 `flask run --debug`。
+--- task
+做投票 API：`GET /polls/<name>` 回傳 `{"name": 名稱, "votes": 票數}`，沒有就 404 並回傳 `{"error": "找不到"}`；`POST /polls` 收 `{"name": ...}` 建立，沒給名稱回 400，成功回 201；`POST /polls/<name>/vote` 加一票並回傳新的票數。
+--- start
+from flask import Flask, request
+app = Flask(__name__)
+polls = {}
+--- sol
+from flask import Flask, request
+app = Flask(__name__)
+polls = {}
+
+@app.post("/polls")
+def create():
+    data = request.get_json() or {}
+    if not data.get("name"):
+        return {"error": "需要 name"}, 400
+    polls[data["name"]] = 0
+    return {"name": data["name"], "votes": 0}, 201
+
+@app.get("/polls/<name>")
+def show(name):
+    if name not in polls:
+        return {"error": "找不到"}, 404
+    return {"name": name, "votes": polls[name]}
+
+@app.post("/polls/<name>/vote")
+def vote(name):
+    if name not in polls:
+        return {"error": "找不到"}, 404
+    polls[name] += 1
+    return {"name": name, "votes": polls[name]}
+--- hints
+回傳 (字典, 狀態碼) 就能指定狀態碼：return {"error": "找不到"}, 404
+資料先放在全域字典 polls，名稱對票數。
+--- setup
+_c = app.test_client()
+--- tests
+建立 ;; _c.post("/polls", json={"name": "午餐"}).status_code ==> 201
+沒給名稱 ;; _c.post("/polls", json={}).status_code ==> 400
+投票 ;; _c.post("/polls/午餐/vote").get_json()["votes"] ==> 1
+查詢 ;; _c.get("/polls/午餐").get_json() ==> {"name": "午餐", "votes": 1}
+找不到 ;; (_c.get("/polls/zz").status_code, _c.get("/polls/zz").get_json()) ==> (404, {"error": "找不到"})
+=== asyncio | 同時等很多事 | 單線蟲
+呼叫 10 個 API、每個等 1 秒，一個一個來要 10 秒。用 `asyncio` 一起等，只要 1 秒。
+
+```run
+import asyncio
+
+async def cook(name, sec):
+    await asyncio.sleep(sec)      # 等的時候去做別的
+    return f"{name}好了"
+
+async def main():
+    dishes = await asyncio.gather(cook("飯", 0.05), cook("湯", 0.02))
+    print(dishes)
+
+asyncio.run(main())
+```
+
+- `async def` 定義可以等待的函式，呼叫時要 `await`。
+- `gather` 一起跑，結果照你給的順序排。
+--- task
+寫 `run_all(jobs, limit)`：`jobs` 是一串 async 函式（不用參數），同時最多跑 `limit` 個，回傳照順序的結果；某個失敗就在那個位置放 `None`，不影響其他的。限制數量用 `asyncio.Semaphore(limit)` 搭配 `async with`。
+--- start
+import asyncio
+
+async def run_all(jobs, limit):
+    return [await job() for job in jobs]
+--- sol
+import asyncio
+
+async def run_all(jobs, limit):
+    sem = asyncio.Semaphore(limit)
+
+    async def one(job):
+        async with sem:
+            try:
+                return await job()
+            except Exception:
+                return None
+
+    return await asyncio.gather(*(one(j) for j in jobs))
+--- hints
+在裡面定義 async def one(job)，把 async with sem: 和 try 包進去。
+最後 return await asyncio.gather(*(one(j) for j in jobs))
+--- setup
+_now, _peak = [0], [0]
+def _job(v, bad=False):
+    async def f():
+        _now[0] += 1
+        _peak[0] = max(_peak[0], _now[0])
+        await asyncio.sleep(0.01)
+        _now[0] -= 1
+        if bad: raise ValueError("壞")
+        return v
+    return f
+--- tests
+結果照順序、失敗是 None ;; run_all([_job(1), _job(2, True), _job(3), _job(4)], 2) ==> [1, None, 3, 4]
+同時最多兩個，而且真的有同時跑 ;; _peak[0] ==> 2
+=== llm | 跟 AI 要資料 | 幻覺蟲
+黑客松作品幾乎都會接大型語言模型（LLM）。難的不是呼叫，是**把它回的文字變成程式能用的資料**。模型可能會：
+
+- 在 JSON 前後多講幾句話
+- 用 ```` ```json ```` 包起來
+- 少給欄位，或給錯型別
+
+所以要：抽出 JSON → 解析 → 檢查欄位 → 不對就再問一次。
+
+```
+from anthropic import Anthropic
+client = Anthropic()     # 金鑰從環境變數讀，不要寫在程式裡
+msg = client.messages.create(model="...", max_tokens=500,
+    messages=[{"role": "user", "content": prompt}])
+text = msg.content[0].text
+```
+--- task
+寫 `parse_reply(text)`：找出文字裡的第一個 JSON 物件（從第一個 `{` 到最後一個 `}`）並轉成字典，失敗回傳 `None`。再寫 `ask(model, prompt, need, tries=3)`：`model` 是一個函式，給它 prompt 會回傳文字。結果要包含 `need` 裡所有欄位才算成功；試完都不行就丟 `ValueError`。
+--- start
+import json
+
+def parse_reply(text):
+    return json.loads(text)
+
+def ask(model, prompt, need, tries=3):
+    return parse_reply(model(prompt))
+--- sol
+import json
+
+def parse_reply(text):
+    a, b = text.find("{"), text.rfind("}")
+    if a < 0 or b < a:
+        return None
+    try:
+        return json.loads(text[a:b + 1])
+    except json.JSONDecodeError:
+        return None
+
+def ask(model, prompt, need, tries=3):
+    for _ in range(tries):
+        data = parse_reply(model(prompt))
+        if data and all(k in data for k in need):
+            return data
+    raise ValueError("模型一直沒有給出正確格式")
+--- hints
+text.find("{") 找第一個、text.rfind("}") 找最後一個，切出 text[a:b+1]。
+檢查欄位：all(k in data for k in need)。
+--- setup
+_r = iter(["我不知道", '{"title": "A"}', '好的！```json\n{"title": "A", "score": 9}\n```', "x"])
+--- tests
+前後有廢話 ;; parse_reply('這是結果：{"a": 1} 希望有幫助') ==> {"a": 1}
+沒有 JSON ;; parse_reply("抱歉") ==> None
+壞掉的 JSON ;; parse_reply("{a: }") ==> None
+會重試到格式正確 ;; ask(lambda p: next(_r), "評分", ["title", "score"]) ==> {"title": "A", "score": 9}
+一直不行就丟錯 ;; raises(ValueError, ask, lambda p: "嗯", "x", ["a"])
+=== testing | 不怕改壞 | 地雷魔王
+半夜三點改程式，最怕改好一個、壞掉三個。**測試**就是用程式檢查程式：
+
+```run
+def add(a, b):
+    return a + b
+
+def test_add():
+    assert add(1, 2) == 3
+    assert add(-1, 1) == 0, "負數也要對"
+
+test_add()
+print("全部通過")
+```
+
+`assert 條件` 不成立就會停下來。真實專案用 `pytest`，會自動找到並執行所有 `test_` 開頭的函式。好的測試會檢查**邊界**：空的、零、負的、剛好在界線上。
+--- task
+反過來了：這次你寫測試來抓 bug。`shipping(total)` 規定滿 500 免運（回傳 0），不滿收 60，負數要丟 `ValueError`。寫 `check(shipping)`：傳進來的函式完全正確就回傳 `True`，有任何錯就回傳 `False`。遊戲會拿好幾個有 bug 的版本來考你。
+--- start
+def check(shipping):
+    return shipping(600) == 0
+--- sol
+def check(shipping):
+    try:
+        if [shipping(n) for n in (600, 500, 499, 0)] != [0, 0, 60, 60]:
+            return False
+    except ValueError:
+        return False
+    try:
+        shipping(-1)
+    except ValueError:
+        return True
+    return False
+--- hints
+界線最容易錯：500 和 499 都要試，0 也要。
+0 元不該丟錯，所以前面的檢查也要包 try，接到 ValueError 就回傳 False。
+負數要丟 ValueError：用 try 呼叫 shipping(-1)，有接到才算對。
+--- setup
+def _ok(t):
+    if t < 0: raise ValueError
+    return 0 if t >= 500 else 60
+def _b1(t):
+    if t < 0: raise ValueError
+    return 0 if t > 500 else 60
+def _b2(t): return 0 if t >= 500 else 60
+def _b3(t):
+    if t <= 0: raise ValueError
+    return 0 if t >= 500 else 60
+def _b4(t):
+    if t < 0: raise ValueError
+    return 0 if t >= 499 else 60
+--- tests
+正確的版本要通過 ;; check(_ok) ==> True
+抓到「剛好 500 沒免運」 ;; check(_b1) ==> False
+抓到「負數沒有丟錯」 ;; check(_b2) ==> False
+抓到「0 元也丟錯」 ;; check(_b3) ==> False
+抓到「499 就免運」 ;; check(_b4) ==> False
+### 黑客松決賽 | 不給教學，像比賽一樣做出成品
+=== final1 | 組隊配對系統 | 孤單魔王
+決賽關沒有新語法，只有需求。讀懂題目、拆成小步驟、先讓最簡單的情況會動，再處理例外。
+
+**黑客松心法：** 先寫資料長什麼樣子，再寫把它變來變去的函式，畫面最後做。
+--- task
+每位參賽者是 `{"name", "role", "skills"}`，role 是 `前端`、`後端`、`設計` 其中一種。寫 `make_teams(people)`：每隊要剛好三種角色各一人，照報名順序配。回傳 `{"teams": [...], "waiting": [...]}`，每隊是 `{"members": [前端, 後端, 設計的名字], "skills": 排序過不重複的技能}`；沒配到的人名放在 `waiting`（照報名順序）。
+--- start
+def make_teams(people):
+    pass
+--- sol
+ROLES = ["前端", "後端", "設計"]
+
+def make_teams(people):
+    pool = {r: [p for p in people if p["role"] == r] for r in ROLES}
+    n = min(len(v) for v in pool.values())
+    teams, used = [], set()
+    for i in range(n):
+        group = [pool[r][i] for r in ROLES]
+        used.update(p["name"] for p in group)
+        teams.append({
+            "members": [p["name"] for p in group],
+            "skills": sorted({s for p in group for s in p["skills"]}),
+        })
+    return {"teams": teams, "waiting": [p["name"] for p in people if p["name"] not in used]}
+--- hints
+先把人依角色分成三堆，隊伍數量就是最小那一堆的人數。
+第 i 隊就是每一堆的第 i 個人。
+沒被用到的人，照原本順序再走一遍挑出來。
+--- setup
+_p = [{"name": "A", "role": "後端", "skills": ["sql", "py"]}, {"name": "B", "role": "前端", "skills": ["css"]}, {"name": "C", "role": "後端", "skills": []}, {"name": "D", "role": "設計", "skills": ["figma", "css"]}]
+--- tests
+配出一隊 ;; make_teams(_p)["teams"] ==> [{"members": ["B", "A", "D"], "skills": ["css", "figma", "py", "sql"]}]
+剩下的人 ;; make_teams(_p)["waiting"] ==> ["C"]
+沒有人 ;; make_teams([]) ==> {"teams": [], "waiting": []}
+=== final2 | 短網址服務 | 長舌魔王
+一個完整的後端：資料庫 + API + 驗證。這種規模，熟練後大約一小時能做完。
+
+先列出三條路由，一條一條做，每做完一條就按執行。
+--- task
+用 Flask 和 sqlite3 做短網址服務：
+`POST /links` 收 `{"url": ...}`，網址不是 `http://` 或 `https://` 開頭回 400；成功回 201 和 `{"code": 代碼}`；同一個網址要給同一個代碼。
+`GET /<code>` 找到就把點擊數加一，回傳 `{"url": ...}`；找不到回 404。
+`GET /stats/<code>` 回傳 `{"url", "clicks"}`；找不到回 404。
+--- start
+import sqlite3
+from flask import Flask, request
+
+app = Flask(__name__)
+db = sqlite3.connect(":memory:")
+db.row_factory = sqlite3.Row
+--- sol
+import sqlite3
+from flask import Flask, request
+
+app = Flask(__name__)
+db = sqlite3.connect(":memory:")
+db.row_factory = sqlite3.Row
+db.execute("CREATE TABLE links(id INTEGER PRIMARY KEY, url TEXT UNIQUE, clicks INTEGER DEFAULT 0)")
+
+def find(code):
+    if not code.startswith("k") or not code[1:].isdigit():
+        return None
+    return db.execute("SELECT * FROM links WHERE id = ?", (int(code[1:]),)).fetchone()
+
+@app.post("/links")
+def create():
+    url = (request.get_json() or {}).get("url", "")
+    if not url.startswith(("http://", "https://")):
+        return {"error": "網址不正確"}, 400
+    row = db.execute("SELECT id FROM links WHERE url = ?", (url,)).fetchone()
+    if row:
+        return {"code": f"k{row['id']}"}, 201
+    cur = db.execute("INSERT INTO links(url) VALUES(?)", (url,))
+    db.commit()
+    return {"code": f"k{cur.lastrowid}"}, 201
+
+@app.get("/stats/<code>")
+def stats(code):
+    row = find(code)
+    if not row:
+        return {"error": "找不到"}, 404
+    return {"url": row["url"], "clicks": row["clicks"]}
+
+@app.get("/<code>")
+def go(code):
+    row = find(code)
+    if not row:
+        return {"error": "找不到"}, 404
+    db.execute("UPDATE links SET clicks = clicks + 1 WHERE id = ?", (row["id"],))
+    db.commit()
+    return {"url": row["url"]}
+--- hints
+代碼可以直接用資料庫的 id 加一個字母，例如 k1，不用自己亂數。
+新增前先 SELECT 看看網址是不是已經有了。
+fetchone() 找不到會回傳 None。
+startswith 可以一次給兩種：url.startswith(("http://", "https://"))
+--- setup
+_c = app.test_client()
+_code = (_c.post("/links", json={"url": "https://a.com"}).get_json() or {}).get("code")
+--- tests
+建立成功 ;; _c.post("/links", json={"url": "https://b.com"}).status_code ==> 201
+同網址同代碼 ;; _c.post("/links", json={"url": "https://a.com"}).get_json()["code"] == _code
+擋掉壞網址 ;; _c.post("/links", json={"url": "javascript:alert(1)"}).status_code ==> 400
+沒給網址 ;; _c.post("/links", json={}).status_code ==> 400
+點兩次 ;; [_c.get("/" + _code).get_json()["url"] for _ in range(2)] ==> ["https://a.com", "https://a.com"]
+統計正確 ;; _c.get("/stats/" + _code).get_json() ==> {"url": "https://a.com", "clicks": 2}
+找不到 ;; (_c.get("/zzz").status_code, _c.get("/stats/k99").status_code) ==> (404, 404)
+=== final3 | AI 客服分派 | 總決賽魔王
+最後一關，把 AI、非同步、資料整理接在一起。過了這關，你就有能力在黑客松負責後端。
+
+--- task
+`model(prompt)` 是 async 函式，回傳文字。寫 async 函式 `triage(tickets, model)`：每張票是 `{"id", "text"}`，**同時**問模型，prompt 裡要包含票的內容。模型應該回 JSON：`{"team": ..., "urgent": true/false}`，team 只能是 `帳務`、`技術`、`其他`。格式錯、team 不在名單、或模型出錯，就當作 `{"team": "其他", "urgent": False}`。
+回傳字典：每個 team 對應票的 id 串列，緊急的排前面，其他維持原順序；沒有票的 team 不要出現。
+--- start
+import asyncio
+import json
+
+async def triage(tickets, model):
+    pass
+--- sol
+import asyncio
+import json
+
+TEAMS = {"帳務", "技術", "其他"}
+
+async def classify(ticket, model):
+    try:
+        text = await model(f"請分類這張客服單，只回 JSON（team, urgent）：{ticket['text']}")
+        data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+        if data["team"] in TEAMS:
+            return ticket["id"], data["team"], bool(data.get("urgent"))
+    except Exception:
+        pass
+    return ticket["id"], "其他", False
+
+async def triage(tickets, model):
+    results = await asyncio.gather(*(classify(t, model) for t in tickets))
+    out = {}
+    for id, team, urgent in sorted(results, key=lambda r: not r[2]):
+        out.setdefault(team, []).append(id)
+    return out
+--- hints
+先寫一個 async 函式處理一張票，任何錯誤都回傳預設值。
+用 asyncio.gather 同時處理全部。
+sorted 是穩定的：key=lambda r: not r[2] 會把緊急的移到前面，其他順序不變。
+out.setdefault(team, []).append(id) 可以省掉檢查。
+--- setup
+_live = [0, 0]
+async def _m(p):
+    _live[0] += 1; _live[1] = max(_live)
+    await asyncio.sleep(0.01)
+    _live[0] -= 1
+    if "退款" in p: return '好的 {"team": "帳務", "urgent": true}'
+    if "發票" in p: return '{"team": "帳務", "urgent": false}'
+    if "當機" in p: return '```json\n{"team": "技術", "urgent": true}\n```'
+    if "壞掉" in p: raise RuntimeError("模型過載")
+    if "奇怪" in p: return '{"team": "行銷", "urgent": true}'
+    return "我不確定"
+_t = [{"id": 1, "text": "發票抬頭"}, {"id": 2, "text": "我要退款"}, {"id": 3, "text": "當機了"}, {"id": 4, "text": "壞掉"}, {"id": 5, "text": "奇怪的事"}, {"id": 6, "text": "哈囉"}]
+--- tests
+分派正確 ;; triage(_t, _m) ==> {"帳務": [2, 1], "技術": [3], "其他": [4, 5, 6]}
+真的有同時問 ;; _live[1] >= 6
+沒有票 ;; triage([], _m) ==> {}

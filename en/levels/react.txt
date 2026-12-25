@@ -1,0 +1,822 @@
+### The Brick Room | Components and data
+=== jsx | Writing the screen as a function | Brick Bug
+React's idea is simple: **screen = function(data)**. A component is a function that returns something that looks like HTML, called **JSX**.
+
+```jsx
+export default function App() {
+  const name = "Slink";
+  return (
+    <main className="card">
+      <h1>Hi, {name}</h1>
+      <p>This is day {1 + 1}</p>
+    </main>
+  );
+}
+```
+
+- `{ }` can hold any JavaScript expression.
+- `class` is written `className`, and `for` is written `htmlFor`.
+- You can only return **one** outermost element. If you do not want an extra wrapper, use `<>...</>`.
+- Component names must start with a capital letter.
+--- task
+Write `App`: using the variables `team = "Snakes"` and `members = 4`, draw an `<h1>` that says "Snakes" and a `<p className="count">` that says "4 people". The number must come from the variable.
+--- start
+export default function App() {
+  const team = "Snakes";
+  const members = 4;
+  return <h1></h1>;
+}
+--- sol
+export default function App() {
+  const team = "Snakes";
+  const members = 4;
+  return (
+    <>
+      <h1>{team}</h1>
+      <p className="count">{members} people</p>
+    </>
+  );
+}
+--- hints
+Wrap the two elements in <> and </>.
+{members} people
+--- tests
+Heading ;; text("h1") ==> "Snakes"
+Number of people ;; text("p.count") ==> "4 people"
+Number comes from the variable ;; /\{\s*members\s*\}/.test(SRC)
+=== props | Bricks you can adjust | Mould Bug
+Components can take parameters called **props**, used like HTML attributes:
+
+```jsx
+function Badge({ text, color = "gray" }) {
+  return <span style={{ background: color }}>{text}</span>;
+}
+export default function App() {
+  return (
+    <div>
+      <Badge text="New" color="gold" />
+      <Badge text="Old" />
+    </div>
+  );
+}
+```
+
+- Text uses quotes, everything else uses braces: `count={3}`.
+- What sits between the tags is `children`.
+- Props are **read only**. Never change them inside the component.
+--- task
+Write `Card({ title, price, children })`: draw an `<article>` containing an `<h2>` with title, a `.price` showing "$price" (or "Free" if no price is given), and then `children`. `App` draws two: "Starter" with no price and the content "Good for beginners"; "Pro" with price 299 and the content "Good for experts".
+--- start
+function Card() {
+  return <article></article>;
+}
+export default function App() {
+  return (
+    <>
+      <Card />
+      <Card />
+    </>
+  );
+}
+--- sol
+function Card({ title, price, children }) {
+  return (
+    <article>
+      <h2>{title}</h2>
+      <p className="price">{price === undefined ? "Free" : `$${price}`}</p>
+      {children}
+    </article>
+  );
+}
+export default function App() {
+  return (
+    <>
+      <Card title="Starter">Good for beginners</Card>
+      <Card title="Pro" price={299}>Good for experts</Card>
+    </>
+  );
+}
+--- hints
+Decide with a ternary: condition ? A : B.
+<Card title="Pro" price={299}>Good for experts</Card>
+--- tests
+Two cards ;; $$("article h2").map(h => h.textContent) ==> ["Starter", "Pro"]
+Price ;; $$("article .price").map(p => p.textContent) ==> ["Free", "$299"]
+Content ;; $$("article").map(a => a.textContent.includes("Good for")) ==> [true, true]
+=== list | Lists and conditions | Keyless Bug
+Use `map` to turn an array into elements. Each needs a **unique and stable `key`**, which React uses to tell who is who:
+
+```jsx
+const fruits = [{ id: 1, name: "Apple", sold: true }, { id: 2, name: "Banana", sold: false }];
+export default function App() {
+  return (
+    <ul>
+      {fruits.map((f) => (
+        <li key={f.id}>{f.name} {f.sold && <b>Sold out</b>}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+- `condition && <thing>`: shown only if true. Careful with `number && ...`: when the number is 0, it prints 0.
+- When a list can grow, shrink or be sorted, do not use the index as key.
+--- task
+Write `Tasks({ tasks })`: if the array is empty show a `<p>` "All done!". Otherwise draw a `<ul>` where each `<li>` shows `title`, with the class `urgent` if `urgent` is true. Above it an `<h2>` shows "N to do".
+--- start
+function Tasks({ tasks }) {
+  return <ul></ul>;
+}
+export default function App() {
+  return (
+    <>
+      <div id="a"><Tasks tasks={[{ id: 1, title: "Make slides", urgent: true }, { id: 2, title: "Eat", urgent: false }]} /></div>
+      <div id="b"><Tasks tasks={[]} /></div>
+    </>
+  );
+}
+--- sol
+function Tasks({ tasks }) {
+  if (tasks.length === 0) return <p>All done!</p>;
+  return (
+    <>
+      <h2>{tasks.length} to do</h2>
+      <ul>
+        {tasks.map((t) => (
+          <li key={t.id} className={t.urgent ? "urgent" : undefined}>{t.title}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+export default function App() {
+  return (
+    <>
+      <div id="a"><Tasks tasks={[{ id: 1, title: "Make slides", urgent: true }, { id: 2, title: "Eat", urgent: false }]} /></div>
+      <div id="b"><Tasks tasks={[]} /></div>
+    </>
+  );
+}
+--- hints
+You can return early for the empty case, and the rest becomes much simpler.
+key goes on the outermost element returned by map.
+--- tests
+List content ;; $$("#a li").map(l => l.textContent) ==> ["Make slides", "Eat"]
+Urgent has the class ;; $$("#a li").map(l => l.classList.contains("urgent")) ==> [true, false]
+Count ;; text("#a h2") ==> "2 to do"
+When empty ;; [text("#b"), $$("#b ul").length] ==> ["All done!", 0]
+Has a key ;; /key=\{/.test(SRC)
+=== state | Components that remember | Forgetful Boss
+Changing an ordinary variable does not move the screen. Use **state**:
+
+```jsx
+import { useState } from "react";
+export default function App() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>Pressed {count} times</button>;
+}
+```
+
+- `useState(initial)` gives you "the current value" and "a function to update it". Call the update function and React redraws.
+- When the new value depends on the old one, use the function form `setCount((c) => c + 1)`, so fast presses are not lost.
+- `onClick={doIt}` passes the function. `onClick={doIt()}` runs it while drawing.
+- Hooks may only be called at the top level of a component, never inside an if or a loop.
+--- task
+Make a counter: `<output>` shows the number, starting at 0. The button "+1" adds one. "+3" works by **calling add-one three times in a row**. "Reset" goes back to 0 and is disabled when the number is 0.
+--- start
+import { useState } from "react";
+
+export default function App() {
+  let count = 0;
+  return (
+    <>
+      <output>{count}</output>
+      <button>+1</button>
+      <button>+3</button>
+      <button>Reset</button>
+    </>
+  );
+}
+--- sol
+import { useState } from "react";
+
+export default function App() {
+  const [count, setCount] = useState(0);
+  const inc = () => setCount((c) => c + 1);
+  return (
+    <>
+      <output>{count}</output>
+      <button onClick={inc}>+1</button>
+      <button onClick={() => { inc(); inc(); inc(); }}>+3</button>
+      <button onClick={() => setCount(0)} disabled={count === 0}>Reset</button>
+    </>
+  );
+}
+--- hints
+Calling setCount(count + 1) three times only adds 1, because count is the same all three times.
+setCount((c) => c + 1) adds up correctly.
+--- tests
+At the start ;; [text("output"), btn("Reset").disabled] ==> ["0", true]
+Add one ;; (await click(btn("+1")), text("output")) ==> "1"
+Add three ;; (await click(btn("+3")), text("output")) ==> "4"
+Reset ;; (await click(btn("Reset")), [text("output"), btn("Reset").disabled]) ==> ["0", true]
+### Interaction Zone | Forms and data flow
+=== input | Controlled inputs | Rebel Bug
+Letting state control what is in an input is called a **controlled component**:
+
+```jsx
+import { useState } from "react";
+export default function App() {
+  const [text, setText] = useState("");
+  return (
+    <label>
+      Comment <input value={text} onChange={(e) => setText(e.target.value)} />
+      {20 - text.length} characters left
+    </label>
+  );
+}
+```
+
+**If something can be worked out from other state, do not store it again.** Just calculate things like the characters left. Two copies will get out of step sooner or later.
+--- task
+Make a comment box: a `<textarea>` labelled "Comment", at most 20 characters. `.left` shows "N left", or "N too many" when over. "Send" is disabled when the content is blank or too long. After sending (the form's submit), add the comment to the `<ul>` below and clear the box.
+--- start
+import { useState } from "react";
+
+export default function App() {
+  const [text, setText] = useState("");
+  return (
+    <form>
+      <label>Comment <textarea /></label>
+      <p className="left"></p>
+      <button>Send</button>
+    </form>
+  );
+}
+--- sol
+import { useState } from "react";
+
+export default function App() {
+  const [text, setText] = useState("");
+  const [items, setItems] = useState([]);
+  const left = 20 - text.length;
+
+  function submit(e) {
+    e.preventDefault();
+    setItems([...items, { id: items.length, text }]);
+    setText("");
+  }
+  return (
+    <>
+      <form onSubmit={submit}>
+        <label>Comment <textarea value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <p className="left">{left >= 0 ? `${left} left` : `${-left} too many`}</p>
+        <button disabled={!text.trim() || left < 0}>Send</button>
+      </form>
+      <ul>{items.map((i) => <li key={i.id}>{i.text}</li>)}</ul>
+    </>
+  );
+}
+--- hints
+Work out how many are left. No extra state needed.
+To add to an array make a new one: setItems([...items, newItem]). Do not use push.
+In the form's onSubmit, start with e.preventDefault().
+--- tests
+At the start ;; [text(".left"), btn("Send").disabled] ==> ["20 left", true]
+Typing ;; (await type("textarea", "ok"), [text(".left"), btn("Send").disabled]) ==> ["18 left", false]
+Too long ;; (await type("textarea", "a".repeat(23)), [text(".left"), btn("Send").disabled]) ==> ["3 too many", true]
+Send ;; (await type("textarea", "Nice"), await submit("form"), [$$("li").map(l => l.textContent), $("textarea").value]) ==> [["Nice"], ""]
+No page reload ;; RELOAD ==> 0
+=== lift | Moving state up | Talking Past Each Other Bug
+When two components need the same data, put the state in their **shared parent**. Pass data down through props, and pass a function down so the child can report back:
+
+```jsx
+import { useState } from "react";
+function Slider({ value, onChange }) {
+  return <input type="range" value={value} onChange={(e) => onChange(Number(e.target.value))} />;
+}
+export default function App() {
+  const [v, setV] = useState(30);
+  return <><Slider value={v} onChange={setV} /><p>{v}%</p></>;
+}
+```
+
+Data flows down, events go up. To update one item in an array, build a new array with `map` instead of changing it.
+--- task
+Make a shopping cart: `Product({ item, onChange })` shows the name, the quantity, and buttons whose `aria-label` is "Add name" and "Remove name". Remove is disabled at 0. `App` manages all quantities (tea $30, cake $90, both starting at 0), and `#total` shows "Total: $N".
+--- start
+import { useState } from "react";
+
+const START = [
+  { id: 1, name: "tea", price: 30, qty: 0 },
+  { id: 2, name: "cake", price: 90, qty: 0 },
+];
+
+function Product({ item, onChange }) {
+  return <li>{item.name}</li>;
+}
+export default function App() {
+  return <ul></ul>;
+}
+--- sol
+import { useState } from "react";
+
+const START = [
+  { id: 1, name: "tea", price: 30, qty: 0 },
+  { id: 2, name: "cake", price: 90, qty: 0 },
+];
+
+function Product({ item, onChange }) {
+  return (
+    <li>
+      {item.name}
+      <button aria-label={`Remove ${item.name}`} disabled={item.qty === 0} onClick={() => onChange(item.qty - 1)}>−</button>
+      <output>{item.qty}</output>
+      <button aria-label={`Add ${item.name}`} onClick={() => onChange(item.qty + 1)}>+</button>
+    </li>
+  );
+}
+export default function App() {
+  const [items, setItems] = useState(START);
+  const setQty = (id, qty) => setItems(items.map((i) => (i.id === id ? { ...i, qty } : i)));
+  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  return (
+    <>
+      <ul>{items.map((i) => <Product key={i.id} item={i} onChange={(qty) => setQty(i.id, qty)} />)}</ul>
+      <p id="total">Total: ${total}</p>
+    </>
+  );
+}
+--- hints
+Product should have no state of its own. When pressed, call onChange(new quantity).
+Calculate the total with reduce. Do not store it.
+--- tests
+At the start ;; [$$("li").length, text("#total"), btn("Remove tea").disabled] ==> [2, "Total: $0", true]
+Two teas and a cake ;; (await click(btn("Add tea")), await click(btn("Add tea")), await click(btn("Add cake")), text("#total")) ==> "Total: $150"
+Remove ;; (await click(btn("Remove tea")), text("#total")) ==> "Total: $120"
+Original data is untouched ;; START.map(i => i.qty) ==> [0, 0]
+=== effect | Staying in sync with the outside | Infinite Loop Boss
+When a component must stay in sync with something **outside** React (network, timers, browser APIs), use `useEffect`:
+
+```jsx
+import { useState, useEffect } from "react";
+export default function App() {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSec((s) => s + 1), 1000);
+    return () => clearInterval(id);        // clean up on leaving
+  }, []);                                  // dependency list
+  return <p>{sec} s</p>;
+}
+```
+
+- Dependency list `[]`: runs once when it appears. `[id]`: runs again when id changes. **Left out: runs on every redraw**, which often becomes an infinite loop.
+- The returned function runs before the next run and when the component goes away.
+- Anything you can simply calculate does not need an effect.
+--- task
+`User({ id })` gets data from `https://api.dojo.test/users/ID`. Show "Loading…" while loading, the name in an `<h2>` on success, and "User not found" on failure (including 404). Fetch again when id changes, and **an old result must never replace a newer one**. `App` is already written.
+--- start
+import { useState, useEffect } from "react";
+
+function User({ id }) {
+  return <p>Loading…</p>;
+}
+export default function App() {
+  const [id, setId] = useState(1);
+  return (
+    <>
+      <button onClick={() => setId(1)}>One</button>
+      <button onClick={() => setId(2)}>Two</button>
+      <button onClick={() => setId(99)}>Ninety-nine</button>
+      <div id="user"><User id={id} /></div>
+    </>
+  );
+}
+--- sol
+import { useState, useEffect } from "react";
+
+function User({ id }) {
+  const [state, setState] = useState({ status: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+    setState({ status: "loading" });
+    fetch(`https://api.dojo.test/users/${id}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((user) => alive && setState({ status: "ok", user }))
+      .catch(() => alive && setState({ status: "error" }));
+    return () => { alive = false; };
+  }, [id]);
+
+  if (state.status === "loading") return <p>Loading…</p>;
+  if (state.status === "error") return <p>User not found</p>;
+  return <h2>{state.user.name}</h2>;
+}
+export default function App() {
+  const [id, setId] = useState(1);
+  return (
+    <>
+      <button onClick={() => setId(1)}>One</button>
+      <button onClick={() => setId(2)}>Two</button>
+      <button onClick={() => setId(99)}>Ninety-nine</button>
+      <div id="user"><User id={id} /></div>
+    </>
+  );
+}
+--- hints
+Use let alive = true; inside the effect and set it to false in the clean-up. Then ignore results that come back later.
+The dependency list is [id].
+The effect function itself cannot be async. Use .then, or define an async function inside.
+--- tests
+Gets the first person ;; (await wait(300), text("#user")) ==> "Slink"
+Shows loading when switching ;; (await click(btn("Two")), text("#user")) ==> "Loading…"
+Gets the second person ;; (await wait(300), text("#user")) ==> "Coco"
+Not found ;; (await click(btn("Ninety-nine")), await wait(300), text("#user")) ==> "User not found"
+Fast switching ends on the last one ;; (await click(btn("Ninety-nine")), await click(btn("One")), await wait(400), text("#user")) ==> "Slink"
+Cleans up ;; /return\s*\(\)\s*=>|AbortController/.test(SRC)
+### Expert Zone | Tidying complex programs
+=== custom | Your own Hook | Copy-Paste Bug
+When two components share the same logic, pull it out into a **custom Hook**: a function whose name starts with `use` and which can use other Hooks.
+
+```jsx
+import { useState } from "react";
+function useToggle(start = false) {
+  const [on, setOn] = useState(start);
+  return [on, () => setOn((v) => !v)];
+}
+export default function App() {
+  const [open, toggle] = useToggle();
+  return <button onClick={toggle}>{open ? "Open" : "Closed"}</button>;
+}
+```
+
+Every component that calls a Hook has **its own** state. What is shared is the logic, not the data.
+--- task
+Write `useLocalStorage(key, initial)`, used like `useState`: read from `localStorage` the first time (JSON format; use initial if missing or broken) and save when the value changes. Return `[value, setValue]`, and also support `setValue((v) => ...)`. `App` is already written.
+--- start
+import { useState, useEffect } from "react";
+
+localStorage.setItem("visits", "41");
+localStorage.setItem("name", "{broken");
+
+function useLocalStorage(key, initial) {
+  return useState(initial);
+}
+export default function App() {
+  const [name, setName] = useLocalStorage("name", "Guest");
+  const [visits, setVisits] = useLocalStorage("visits", 0);
+  return (
+    <>
+      <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <button onClick={() => setVisits((v) => v + 1)}>{visits} visits</button>
+    </>
+  );
+}
+--- sol
+import { useState, useEffect } from "react";
+
+localStorage.setItem("visits", "41");
+localStorage.setItem("name", "{broken");
+
+function useLocalStorage(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+  return [value, setValue];
+}
+export default function App() {
+  const [name, setName] = useLocalStorage("name", "Guest");
+  const [visits, setVisits] = useLocalStorage("visits", 0);
+  return (
+    <>
+      <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+      <button onClick={() => setVisits((v) => v + 1)}>{visits} visits</button>
+    </>
+  );
+}
+--- hints
+useState can take a function: useState(() => readIt()). It only runs the first time.
+JSON.parse(null) gives null, so add ?? initial.
+--- tests
+Reads the saved value ;; text("button") ==> "41 visits"
+Uses the default when broken ;; $("input").value ==> "Guest"
+Changes are saved ;; (await click("button"), [text("button"), localStorage.getItem("visits")]) ==> ["42 visits", "42"]
+Text is saved too ;; (await type("input", "Amy"), JSON.parse(localStorage.getItem("name"))) ==> "Amy"
+=== reducer | State machine | Tangled Bug
+With many actions, collect "how it changes" in one function, the **reducer**: it takes the old state and an action and returns the new state. It never touches the screen, so it is easy to test.
+
+```jsx
+import { useReducer } from "react";
+function reducer(state, action) {
+  switch (action.type) {
+    case "add": return { ...state, n: state.n + action.by };
+    default: return state;
+  }
+}
+export default function App() {
+  const [state, dispatch] = useReducer(reducer, { n: 0 });
+  return <button onClick={() => dispatch({ type: "add", by: 5 })}>{state.n}</button>;
+}
+```
+--- task
+Make a scoreboard with undo. The state is `{ score, past }`, where `past` holds earlier scores. Write `reducer`: `{type: "add", points}` adds points and remembers the old score; `{type: "undo"}` goes back to the previous score (no change if there is none). On screen: `<output>` for the score, buttons "Goal" for 2, "Three-pointer" for 3, and "Undo" (disabled when there is nothing to undo).
+--- start
+import { useReducer } from "react";
+
+export function reducer(state, action) {
+  return state;
+}
+export default function App() {
+  return <output>0</output>;
+}
+--- sol
+import { useReducer } from "react";
+
+export function reducer(state, action) {
+  switch (action.type) {
+    case "add":
+      return { score: state.score + action.points, past: [...state.past, state.score] };
+    case "undo":
+      if (state.past.length === 0) return state;
+      return { score: state.past.at(-1), past: state.past.slice(0, -1) };
+    default:
+      return state;
+  }
+}
+export default function App() {
+  const [state, dispatch] = useReducer(reducer, { score: 0, past: [] });
+  return (
+    <>
+      <output>{state.score}</output>
+      <button onClick={() => dispatch({ type: "add", points: 2 })}>Goal</button>
+      <button onClick={() => dispatch({ type: "add", points: 3 })}>Three-pointer</button>
+      <button onClick={() => dispatch({ type: "undo" })} disabled={state.past.length === 0}>Undo</button>
+    </>
+  );
+}
+--- hints
+past: [...state.past, state.score] puts the old score at the end.
+Undo: the score is the last item in past, and past loses its last item.
+--- tests
+Reducer adds points ;; reducer({ score: 5, past: [1] }, { type: "add", points: 2 }) ==> { score: 7, past: [1, 5] }
+Reducer with nothing to undo ;; reducer({ score: 5, past: [] }, { type: "undo" }) ==> { score: 5, past: [] }
+At the start ;; [text("output"), btn("Undo").disabled] ==> ["0", true]
+Scoring ;; (await click(btn("Goal")), await click(btn("Three-pointer")), text("output")) ==> "5"
+Undo twice ;; (await click(btn("Undo")), await click(btn("Undo")), [text("output"), btn("Undo").disabled]) ==> ["0", true]
+=== context | No more passing down | Telephone Game Bug
+For data that many levels need (theme, logged-in user, language), hand it over directly with **Context**:
+
+```jsx
+import { createContext, useContext } from "react";
+const Theme = createContext("light");
+function Button() {
+  return <button className={useContext(Theme)}>Press me</button>;
+}
+export default function App() {
+  return <Theme.Provider value="dark"><Button /></Theme.Provider>;
+}
+```
+
+Do not put everything in Context: when the value changes, every component using it redraws. For one or two levels, props are fine.
+--- task
+Make a login state: `AuthProvider` manages `user` (null at first) and provides `{ user, login(name), logout() }`. `useAuth()` gets it, and **must throw when used outside the Provider**, with a message containing `AuthProvider`. `Header`: when logged out show a "Log in" button (logs in as `Slink`); when logged in show "Hi, Slink" and "Log out". `Page`: show "Members only" when logged in, otherwise "Please log in".
+--- start
+import { createContext, useContext, useState } from "react";
+
+function Header() {
+  return <header></header>;
+}
+function Page() {
+  return <main></main>;
+}
+export default function App() {
+  return (
+    <>
+      <Header />
+      <Page />
+    </>
+  );
+}
+--- sol
+import { createContext, useContext, useState } from "react";
+
+const AuthContext = createContext(null);
+
+function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const value = { user, login: setUser, logout: () => setUser(null) };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+function useAuth() {
+  const auth = useContext(AuthContext);
+  if (!auth) throw new Error("useAuth must be used inside AuthProvider");
+  return auth;
+}
+function Header() {
+  const { user, login, logout } = useAuth();
+  return (
+    <header>
+      {user ? <>Hi, {user} <button onClick={logout}>Log out</button></> : <button onClick={() => login("Slink")}>Log in</button>}
+    </header>
+  );
+}
+function Page() {
+  const { user } = useAuth();
+  return <main>{user ? "Members only" : "Please log in"}</main>;
+}
+export default function App() {
+  return (
+    <AuthProvider>
+      <Header />
+      <Page />
+    </AuthProvider>
+  );
+}
+--- hints
+createContext(null): if useAuth gets null, you are outside the Provider, so throw.
+In App, wrap Header and Page in <AuthProvider>.
+--- tests
+Not logged in yet ;; [text("main"), !!btn("Log in")] ==> ["Please log in", true]
+Log in ;; (await click(btn("Log in")), [text("main"), text("header").includes("Hi, Slink")]) ==> ["Members only", true]
+Log out ;; (await click(btn("Log out")), text("main")) ==> "Please log in"
+Throws when used outside ;; (() => { try { ReactDOMServerLike(); } catch (e) { return e.message; } function ReactDOMServerLike() { let m = ""; class Trap extends React.Component { state = {}; static getDerivedStateFromError(e) { m = e.message; return { x: 1 }; } render() { return this.state.x ? null : React.createElement(Header); } } const d = document.createElement("div"); ReactDOM.flushSync(() => ReactDOM.createRoot(d).render(React.createElement(Trap))); throw new Error(m); } })().includes("AuthProvider")
+=== memo | No wasted work | Overworked Bug
+When a component redraws, every line inside it runs again. Only really slow calculations need to be remembered:
+
+```jsx
+import { useMemo, useState, useRef } from "react";
+export default function App() {
+  const [n, setN] = useState(3);
+  const box = useRef(null);                                   // get the real element
+  const total = useMemo(() => { let s = 0; for (let i = 0; i < n * 1e5; i++) s += i; return s; }, [n]);
+  return <><input ref={box} defaultValue="x" /><button onClick={() => { setN(n + 1); box.current.focus(); }}>{total}</button></>;
+}
+```
+
+- `useMemo(calculate, [dependencies])`: reuses the last result if the dependencies have not changed.
+- `useRef`: remembers a value, and **changing it does not redraw**. It can also give you a DOM element.
+
+Write it clearly first, and only add these after measuring that it is slow. Do not wrap everything in `useMemo`.
+--- task
+`slowSort` (given) is slow. Make it run only when `list` or the sort direction changes, not while typing. After "Clear" is pressed, the search box must be empty and have focus. The "Reverse" button switches the sort direction.
+--- start
+import { useState, useMemo, useRef } from "react";
+
+const list = ["tea", "coffee", "juice"];
+let sorts = 0;
+function slowSort(items, desc) {
+  sorts++;
+  const out = [...items].sort((a, b) => a.length - b.length || a.localeCompare(b, "zh"));
+  return desc ? out.reverse() : out;
+}
+
+export default function App() {
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(false);
+  const sorted = slowSort(list, desc);
+  return (
+    <>
+      <input aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button>Clear</button>
+      <button onClick={() => setDesc(!desc)}>Reverse</button>
+      <ul>{sorted.filter((x) => x.includes(q)).map((x) => <li key={x}>{x}</li>)}</ul>
+    </>
+  );
+}
+--- sol
+import { useState, useMemo, useRef } from "react";
+
+const list = ["tea", "coffee", "juice"];
+let sorts = 0;
+function slowSort(items, desc) {
+  sorts++;
+  const out = [...items].sort((a, b) => a.length - b.length || a.localeCompare(b, "zh"));
+  return desc ? out.reverse() : out;
+}
+
+export default function App() {
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(false);
+  const box = useRef(null);
+  const sorted = useMemo(() => slowSort(list, desc), [desc]);
+  return (
+    <>
+      <input ref={box} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button onClick={() => { setQ(""); box.current.focus(); }}>Clear</button>
+      <button onClick={() => setDesc(!desc)}>Reverse</button>
+      <ul>{sorted.filter((x) => x.includes(q)).map((x) => <li key={x}>{x}</li>)}</ul>
+    </>
+  );
+}
+--- hints
+useMemo(() => slowSort(list, desc), [desc])
+Put the ref on the input, and box.current is that element.
+--- tests
+Typing does not recalculate ;; await (async () => { const n = sorts; await type("input", "t"); await type("input", "co"); return [sorts - n, $$("li").map(l => l.textContent)]; })() ==> [0, ["coffee"]]
+Clears and gets focus ;; (btn("Reverse").focus(), await click(btn("Clear")), [$("input").value, document.activeElement === $("input"), $$("li").length]) ==> ["", true, 3]
+Reversing recalculates ;; (await click(btn("Reverse")), text("li:last-child")) ==> "tea"
+=== final | Voting app | Grand Brick Boss | tsx
+The last level writes React in **TypeScript**, the most common combination in the industry today. Only a few things are added: props have types, `useState<Type>()`, and event types such as `React.FormEvent`.
+
+```tsx
+type Props = { label: string; onPick?: () => void };
+function Chip({ label, onPick }: Props) {
+  return <button onClick={onPick}>{label}</button>;
+}
+export default function App() {
+  return <Chip label="Pick me" />;
+}
+```
+--- task
+Make live voting:
+1. A form adds options (label "New option"). Blank or repeated ones (compared after trimming) are not added, and a `role="alert"` shows "Option cannot be blank" or "Already there". On success clear the input and the error.
+2. Start with "tea" and "coffee", both with 0 votes. Each is an `<li>` with a button "Vote for name", a `<meter>` (value is the share of votes from 0 to 1, or 0 when there are no votes) and the text "Votes: N".
+3. More votes come first. Ties keep the order they were added.
+4. `#total` shows "Total votes: N".
+5. The type check must pass. Do not use `any`.
+--- start
+import { useState } from "react";
+
+type Option = { name: string; votes: number };
+
+export default function App() {
+  const [options, setOptions] = useState<Option[]>([
+    { name: "tea", votes: 0 },
+    { name: "coffee", votes: 0 },
+  ]);
+  return <ul></ul>;
+}
+--- sol
+import { useState } from "react";
+
+type Option = { name: string; votes: number };
+type RowProps = { option: Option; total: number; onVote: () => void };
+
+function Row({ option, total, onVote }: RowProps) {
+  return (
+    <li>
+      <button onClick={onVote}>Vote for {option.name}</button>
+      <meter value={total ? option.votes / total : 0} aria-label={`Share for ${option.name}`} />
+      Votes: {option.votes}
+    </li>
+  );
+}
+
+export default function App() {
+  const [options, setOptions] = useState<Option[]>([
+    { name: "tea", votes: 0 },
+    { name: "coffee", votes: 0 },
+  ]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  const total = options.reduce((s, o) => s + o.votes, 0);
+  const sorted = [...options].sort((a, b) => b.votes - a.votes);
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    const name = text.trim();
+    if (!name) return setError("Option cannot be blank");
+    if (options.some((o) => o.name === name)) return setError("Already there");
+    setOptions([...options, { name, votes: 0 }]);
+    setText("");
+    setError("");
+  }
+  const vote = (name: string) =>
+    setOptions((all) => all.map((o) => (o.name === name ? { ...o, votes: o.votes + 1 } : o)));
+
+  return (
+    <main>
+      <form onSubmit={add}>
+        <label>New option <input value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <button>Add</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <ul>{sorted.map((o) => <Row key={o.name} option={o} total={total} onVote={() => vote(o.name)} />)}</ul>
+      <p id="total">Total votes: {total}</p>
+    </main>
+  );
+}
+--- hints
+Copy before sorting: [...options].sort(...). sort changes the original array.
+Calculate the total, the order and the shares. Do not keep them in state.
+Do 2 and 4 first. Once that works, add the form.
+--- tests
+At the start ;; [$$("li").length, text("#total"), $("meter").value] ==> [2, "Total votes: 0", 0]
+Moves up after a vote ;; (await click(btn("Vote for coffee")), [text("li").includes("coffee"), text("li").includes("Votes: 1"), $("meter").value]) ==> [true, true, 1]
+Adds an option ;; (await type("input", " juice "), await submit("form"), [$$("li").length, $("input").value]) ==> [3, ""]
+Warns about repeats ;; (await type("input", "tea "), await submit("form"), [text('[role="alert"]'), $$("li").length]) ==> ["Already there", 3]
+Warns about blanks ;; (await type("input", "  "), await submit("form"), text('[role="alert"]')) ==> "Option cannot be blank"
+Error goes away after success ;; (await type("input", "water"), await submit("form"), $$('[role="alert"]').filter(e => e.textContent).length) ==> 0
+Total votes ;; (await click(btn("Vote for tea")), await click(btn("Vote for tea")), [text("#total"), text("li").includes("tea")]) ==> ["Total votes: 3", true]
+No any ;; !/:\s*any\b|<any>|as any/.test(SRC)

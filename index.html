@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>程式破關遊戲廳</title>
+<meta name="claude:search" content="A playable programming arcade in Traditional Chinese and English (one-click switch) with 22 level-clearing games: Python, SQL, HTML, CSS, JavaScript, TypeScript, React, front end, backend, full stack, machine learning, AI basics, Swift, C, C++, Java, C#, Linux, Git, algorithms, security and DevOps. The player writes real code that runs in the page, passes tests to defeat bug monsters, earns stars and reviews old levels. Bright yellow and blue poster look with a snake hero. Like Codecademy or freeCodeCamp as a game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <a href="#" class="home" aria-label="回到遊戲廳"><svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><path d="M8 38c0-8 14-4 14-12S8 22 8 14 18 6 26 8" fill="none" stroke="#2f6ea3" stroke-width="8" stroke-linecap="round"/><ellipse cx="32" cy="12" rx="12" ry="9" fill="#2f6ea3"/><circle cx="35" cy="9" r="3.4" fill="#fff"/><circle cx="36" cy="9" r="1.6" fill="#132233"/><path d="M43 14l5 1-3 2" fill="none" stroke="#ff6b4a" stroke-width="1.8"/></svg><b>遊戲廳</b></a>
+  <nav><a href="#review"><span id="nr">複習</span><i id="due" hidden></i></a><a href="#hackathon" id="ng">黑客松攻略</a><a href="#options" id="ns">設定</a></nav>
+  <span id="rank"></span>
+  <button id="lang" type="button" lang="en">English</button>
+  <claude-share></claude-share>
+</header>
+<main id="app"><p class="wait">遊戲廳開門中……</p></main>
+<dialog id="win"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="kernel.js"></script>
+<script src="courses.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

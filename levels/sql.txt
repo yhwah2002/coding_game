@@ -1,0 +1,480 @@
+### 查詢港 | 把資料問出來
+=== select | 問資料庫一個問題 | 迷霧蟲
+資料庫就像很多張表格。**SQL** 是問它問題的語言，全世界的公司都在用。
+
+```run
+SELECT name, city FROM users;
+```
+
+- `SELECT` 後面放要看的**欄位**，`*` 代表全部。
+- `FROM` 後面放**哪張表**。
+- 用 `AS` 可以幫欄位換名字。
+--- task
+從 `products` 查出 `name` 和 `price`，再多一欄：價格加 5% 的稅（`price * 1.05`），取名 `with_tax`。
+--- start
+SELECT * FROM products;
+--- sol
+SELECT name, price, price * 1.05 AS with_tax FROM products;
+--- hints
+欄位用逗號隔開，最後一個後面不要加逗號。
+算式可以直接寫：price * 1.05 AS with_tax
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+新欄位叫 with_tax ;; COLS.includes('with_tax')
+=== where | 只留下想要的 | 濾網蟲
+`WHERE` 是篩選條件：
+
+```run
+SELECT name, price FROM products
+WHERE price < 1000 AND category = '周邊';
+```
+
+- 文字用**單引號**。等於是一個 `=`，不等於是 `<>`。
+- 用 `AND`、`OR`、`NOT` 組合，混用時加括號。
+- `BETWEEN 10 AND 20`（含頭尾）、`IN ('a', 'b')`、`LIKE '筆%'`（`%` 代表任何文字）。
+--- task
+查出住在台北或台中，而且未滿 30 歲的使用者 `name`、`city`、`age`。
+--- start
+SELECT name, city, age FROM users;
+--- sol
+SELECT name, city, age FROM users WHERE city IN ('台北', '台中') AND age < 30;
+--- hints
+city IN ('台北', '台中') 比寫兩次 OR 清楚。
+再接 AND age < 30。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== null | 空的不等於空 | 幽靈蟲
+`NULL` 代表「不知道」，它跟誰比都不成立，連 `NULL = NULL` 都不是真的。
+
+```run
+SELECT name FROM users WHERE city = NULL;      -- 什麼都沒有
+SELECT name FROM users WHERE city IS NULL;     -- 這才對
+SELECT name, COALESCE(city, '未填') AS city FROM users;
+```
+
+`COALESCE(a, b)` 會給你第一個不是 NULL 的值。
+--- task
+查出所有**不住台北**的人的 `name` 和 `city`，沒填城市的也要算進來，並顯示成 `未填`。
+--- start
+SELECT name, city FROM users WHERE city <> '台北';
+--- sol
+SELECT name, COALESCE(city, '未填') AS city FROM users WHERE city <> '台北' OR city IS NULL;
+--- hints
+city <> '台北' 會漏掉 NULL 的人。
+條件加上 OR city IS NULL，顯示用 COALESCE。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== order | 排好隊 | 插隊蟲
+```run
+SELECT name, price FROM products
+ORDER BY price DESC, name
+LIMIT 3;
+```
+
+- `DESC` 由大到小，`ASC` 由小到大（預設）。
+- 可以排好幾個欄位，前面一樣才比後面。
+- `LIMIT 3 OFFSET 6` 是跳過 6 筆再拿 3 筆，**分頁**就是這樣做的。
+- 沒寫 `ORDER BY` 的話，順序沒有保證。
+--- task
+商品照價格由高到低排，每頁 2 筆，查出**第 2 頁**的 `name` 和 `price`。
+--- start
+SELECT name, price FROM products;
+--- sol
+SELECT name, price FROM products ORDER BY price DESC LIMIT 2 OFFSET 2;
+--- hints
+第 2 頁要跳過前面 1 頁，也就是 2 筆。
+ORDER BY price DESC LIMIT 2 OFFSET 2
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== group | 分堆再計算 | 堆積魔王
+把同一類的放一堆，再對每一堆計算：
+
+```run
+SELECT city, COUNT(*) AS n, AVG(age) AS avg_age
+FROM users
+GROUP BY city;
+```
+
+- 聚合函式有 `COUNT`、`SUM`、`AVG`、`MIN`、`MAX`。
+- `WHERE` 在分堆**之前**篩，`HAVING` 在分堆**之後**篩。
+
+執行順序：FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT。
+--- task
+查每個 `category` 的商品數量 `n` 和平均價格 `avg_price`，只看**超過 1 種商品**的分類，照平均價格由高到低排。
+--- start
+SELECT category FROM products GROUP BY category;
+--- sol
+SELECT category, COUNT(*) AS n, AVG(price) AS avg_price FROM products GROUP BY category HAVING COUNT(*) > 1 ORDER BY avg_price DESC;
+--- hints
+數量的條件要在分堆之後，所以用 HAVING COUNT(*) > 1。
+ORDER BY 可以直接用你取的名字 avg_price。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+### 連結島 | 把好幾張表接起來
+=== join | 牽線 | 孤島蟲
+好的資料庫不會重複存同樣的東西。訂單只記 `user_id`，要看名字就把兩張表**接起來**：
+
+```run
+SELECT orders.id, users.name, orders.qty
+FROM orders
+JOIN users ON users.id = orders.user_id;
+```
+
+表名太長可以取小名：`FROM orders o JOIN users u ON u.id = o.user_id`。
+--- task
+查每筆訂單的 `使用者名稱`、`商品名稱`、小計 `subtotal`（價格乘數量），照訂單 id 排。欄位取名 `user`、`product`、`subtotal`。
+--- start
+SELECT o.id
+FROM orders o;
+--- sol
+SELECT u.name AS user, p.name AS product, p.price * o.qty AS subtotal FROM orders o JOIN users u ON u.id = o.user_id JOIN products p ON p.id = o.product_id ORDER BY o.id;
+--- hints
+可以接兩次 JOIN：一次接 users、一次接 products。
+兩張表都有 name，所以要寫 u.name AS user。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== left | 一個都不能少 | 漏網蟲
+`JOIN` 只留下兩邊都對得上的。要保留左邊**全部**，用 `LEFT JOIN`，右邊沒有的會是 NULL：
+
+```run
+SELECT u.name, o.id AS order_id
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id;
+```
+
+想知道「有幾筆」時用 `COUNT(o.id)`，它不會把 NULL 算進去；`COUNT(*)` 會算成 1。
+--- task
+查**每一位**使用者的 `name` 和訂單數 `orders`，沒買過的要顯示 0，照訂單數由多到少、再照名稱排。
+--- start
+SELECT u.name, COUNT(*) AS orders
+FROM users u
+JOIN orders o ON o.user_id = u.id
+GROUP BY u.id;
+--- sol
+SELECT u.name, COUNT(o.id) AS orders FROM users u LEFT JOIN orders o ON o.user_id = u.id GROUP BY u.id ORDER BY orders DESC, u.name;
+--- hints
+把 JOIN 換成 LEFT JOIN。
+COUNT(*) 要改成 COUNT(o.id)，沒買過的人才會是 0。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== subquery | 問題裡的問題 | 俄羅斯娃娃蟲
+查詢可以放在另一個查詢裡：
+
+```run
+SELECT name, price FROM products
+WHERE price > (SELECT AVG(price) FROM products);
+```
+
+太長就用 `WITH` 先取名字，像先把步驟寫下來，讀起來清楚很多：
+
+```run
+WITH spent AS (
+  SELECT o.user_id, SUM(p.price * o.qty) AS total
+  FROM orders o JOIN products p ON p.id = o.product_id
+  GROUP BY o.user_id
+)
+SELECT * FROM spent;
+```
+--- task
+查出總消費**高於平均總消費**的使用者 `name` 和 `total`（平均只算有買過的人）。用 `WITH`。
+--- start
+WITH spent AS (
+  SELECT user_id, 0 AS total FROM orders GROUP BY user_id
+)
+SELECT * FROM spent;
+--- sol
+WITH spent AS (SELECT o.user_id, SUM(p.price * o.qty) AS total FROM orders o JOIN products p ON p.id = o.product_id GROUP BY o.user_id) SELECT u.name, s.total FROM spent s JOIN users u ON u.id = s.user_id WHERE s.total > (SELECT AVG(total) FROM spent);
+--- hints
+spent 可以被用兩次：一次當表，一次算平均。
+WHERE s.total > (SELECT AVG(total) FROM spent)
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+有用 WITH ;; /\bwith\b/i.test(SRC)
+=== case | 在查詢裡做判斷 | 變色蟲
+`CASE` 就是 SQL 的 if：
+
+```run
+SELECT name,
+  CASE WHEN price >= 1000 THEN '貴' ELSE '便宜' END AS level
+FROM products;
+```
+
+搭配 `SUM` 可以把直的變橫的，做報表超好用：
+
+```run
+SELECT SUM(CASE WHEN category = '周邊' THEN 1 ELSE 0 END) AS 周邊數
+FROM products;
+```
+--- task
+把訂單依月份（`substr(day, 1, 7)`）分組，欄位為 `month`、一般訂單數 `small`（小計未滿 1000）、大單數 `big`（小計 1000 以上），照月份排。
+--- start
+SELECT substr(day, 1, 7) AS month
+FROM orders
+GROUP BY month;
+--- sol
+SELECT substr(o.day, 1, 7) AS month, SUM(CASE WHEN p.price * o.qty < 1000 THEN 1 ELSE 0 END) AS small, SUM(CASE WHEN p.price * o.qty >= 1000 THEN 1 ELSE 0 END) AS big FROM orders o JOIN products p ON p.id = o.product_id GROUP BY month ORDER BY month;
+--- hints
+小計需要商品價格，先 JOIN products。
+SUM(CASE WHEN 條件 THEN 1 ELSE 0 END) 就是「符合條件的有幾筆」。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+=== window | 看著鄰居排名次 | 天梯魔王
+**視窗函式**可以在不合併列的情況下，對一群列做計算：
+
+```run
+SELECT name, category, price,
+  RANK() OVER (PARTITION BY category ORDER BY price DESC) AS rk
+FROM products;
+```
+
+- `PARTITION BY`：各組分開算。
+- `ROW_NUMBER()` 連續編號、`RANK()` 同名次會跳號。
+- `SUM(x) OVER (ORDER BY day)` 是累計。
+- `LAG(x) OVER (ORDER BY day)` 是上一列的值。
+
+視窗函式不能直接寫在 `WHERE`，要先包一層。
+--- task
+查出**每個分類最貴**的商品 `category`、`name`、`price`，照分類排。用視窗函式。
+--- start
+SELECT category, name, price
+FROM products;
+--- sol
+SELECT category, name, price FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY category ORDER BY price DESC) AS rn FROM products) WHERE rn = 1 ORDER BY category;
+--- hints
+先在裡面那層算出編號 rn。
+外面那層再 WHERE rn = 1。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT
+有用視窗函式 ;; /over\s*\(/i.test(SRC)
+### 鑄造廠 | 設計和修改資料
+=== write | 新增、修改、刪除 | 手滑蟲
+```run
+INSERT INTO users(name, city, age) VALUES ('海豚', '花蓮', 20);
+UPDATE users SET city = '台南' WHERE id = 2;
+DELETE FROM users WHERE id = 5;
+SELECT * FROM users;
+```
+
+**`UPDATE` 和 `DELETE` 沒寫 `WHERE`，會改到整張表。**先用同樣的條件 `SELECT` 看看會影響誰，再動手。
+--- task
+做三件事：新增商品 `耳機`（990 元、周邊）；所有`文具`漲價 10 元；刪除 `2026-01-04` 之前的訂單。
+--- start
+-- 三句，每句用分號結尾
+
+--- sol
+INSERT INTO products(name, price, category) VALUES ('耳機', 990, '周邊');
+UPDATE products SET price = price + 10 WHERE category = '文具';
+DELETE FROM orders WHERE day < '2026-01-04';
+--- hints
+SET price = price + 10 可以用原本的值來算。
+日期存成 2026-01-03 這種格式時，可以直接用 < 比較。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+有耳機 ;; SELECT price, category FROM products WHERE name = '耳機'
+只有文具漲價 ;; SELECT name, price FROM products ORDER BY id
+舊訂單刪掉了 ;; SELECT id FROM orders ORDER BY id
+=== schema | 設計一張好表 | 垃圾蟲
+建表時就把規則寫進去，壞資料根本進不來：
+
+```run
+CREATE TABLE members(
+  id INTEGER PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
+  team_id INTEGER REFERENCES users(id)
+);
+```
+
+**一對多**：在「多」的那邊放外鍵。**多對多**（一個學生修很多課、一堂課有很多學生）：再開一張中間表，放兩個外鍵。
+--- task
+設計活動報名：
+`events(id, title 必填, capacity 必須大於 0)`；
+`signups(id, event_id 參考 events, email 必填)`，而且**同一個活動不能用同一個 email 報名兩次**。
+--- start
+CREATE TABLE events(
+  id INTEGER PRIMARY KEY
+);
+--- sol
+CREATE TABLE events(
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  capacity INTEGER CHECK (capacity > 0)
+);
+CREATE TABLE signups(
+  id INTEGER PRIMARY KEY,
+  event_id INTEGER REFERENCES events(id),
+  email TEXT NOT NULL,
+  UNIQUE (event_id, email)
+);
+--- hints
+兩個欄位合起來不能重複：在最後加一行 UNIQUE (event_id, email)。
+外鍵：event_id INTEGER REFERENCES events(id)
+--- setup
+SELECT 1;
+--- tests
+可以新增活動 ;; fails("INSERT INTO events(id, title, capacity) VALUES (1, '黑客松', 100)") ==> false
+標題必填 ;; fails("INSERT INTO events(capacity) VALUES (5)")
+人數要大於 0 ;; fails("INSERT INTO events(title, capacity) VALUES ('x', 0)")
+可以報名 ;; fails("INSERT INTO signups(event_id, email) VALUES (1, 'a@b.c')") ==> false
+不能重複報名 ;; fails("INSERT INTO signups(event_id, email) VALUES (1, 'a@b.c')")
+活動要存在 ;; fails("INSERT INTO signups(event_id, email) VALUES (99, 'z@b.c')")
+=== index | 讓查詢飛起來 | 樹懶蟲
+沒有**索引**，資料庫要從頭翻到尾；有索引就像書後面的索引頁，直接翻到那一頁。
+
+```run
+EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = '台北';
+```
+
+出現 `SCAN` 是整張表翻一遍，`SEARCH ... USING INDEX` 是用到索引。
+
+- 常放在 `WHERE`、`JOIN`、`ORDER BY` 的欄位適合建索引。
+- 索引會讓寫入變慢、占空間，不要每欄都建。
+- 對欄位用函式（`WHERE lower(name) = ...`）通常會用不到索引。
+--- task
+`orders` 常常要查「某個使用者、某一天之後的訂單」。建立一個叫 `idx_orders_user_day` 的索引，讓這個查詢用得到，把兩個欄位都放進去。
+--- start
+-- CREATE INDEX 名字 ON 表(欄位, 欄位);
+
+--- sol
+CREATE INDEX idx_orders_user_day ON orders(user_id, day);
+--- hints
+順序有差：用「等於」比的欄位放前面，用範圍比的放後面。
+CREATE INDEX idx_orders_user_day ON orders(user_id, day);
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢用到你的索引 ;; plan("SELECT * FROM orders WHERE user_id = 1 AND day > '2026-01-01'").includes('idx_orders_user_day')
+兩個欄位都用上 ;; /user_id=\? AND day>\?/.test(plan("SELECT * FROM orders WHERE user_id = 1 AND day > '2026-01-01'"))
+=== tx | 全部成功或全部不算 | 半途蟲
+轉帳要做兩件事：A 扣錢、B 加錢。中間停電怎麼辦？用**交易**把它們綁在一起：
+
+```run
+BEGIN;
+UPDATE products SET price = 1 WHERE id = 1;
+ROLLBACK;                 -- 後悔了，全部當作沒發生
+SELECT price FROM products WHERE id = 1;
+```
+
+`COMMIT` 才會真的生效。
+--- task
+`accounts` 裡小蛇（id 1）轉 300 給阿貓（id 2），並在 `transfers(from_id, to_id, amount)` 留紀錄。三個動作放在同一個交易裡。
+--- start
+UPDATE accounts SET balance = balance - 300 WHERE id = 1;
+--- sol
+BEGIN;
+UPDATE accounts SET balance = balance - 300 WHERE id = 1;
+UPDATE accounts SET balance = balance + 300 WHERE id = 2;
+INSERT INTO transfers(from_id, to_id, amount) VALUES (1, 2, 300);
+COMMIT;
+--- hints
+BEGIN; 開始，COMMIT; 結束。
+--- setup
+CREATE TABLE accounts(id INTEGER PRIMARY KEY, name TEXT, balance INTEGER CHECK (balance >= 0)); INSERT INTO accounts VALUES(1,'小蛇',1000),(2,'阿貓',50); CREATE TABLE transfers(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, amount INTEGER);
+--- tests
+餘額正確 ;; SELECT id, balance FROM accounts ORDER BY id
+有紀錄 ;; SELECT from_id, to_id, amount FROM transfers
+包在交易裡 ;; /begin[\s\S]*insert[\s\S]*commit/i.test(SRC)
+=== final | 老闆要看報表 | 報表魔王
+最後一關把學到的都用上。拆解方法：先決定**一列代表什麼**，再想需要哪些表，最後才寫欄位。
+--- task
+老闆要一份**會員報表**，每位使用者一列，欄位依序是：
+`name`、`orders`（訂單數）、`total`（總消費，沒買過是 0）、`last_day`（最後購買日，沒買過是 `從未購買`）、`rk`（總消費名次，最高是 1，用 `RANK()`）。照名次、再照名稱排。
+--- start
+SELECT u.name
+FROM users u;
+--- sol
+WITH s AS (SELECT u.name, COUNT(o.id) AS orders, COALESCE(SUM(p.price * o.qty), 0) AS total, COALESCE(MAX(o.day), '從未購買') AS last_day FROM users u LEFT JOIN orders o ON o.user_id = u.id LEFT JOIN products p ON p.id = o.product_id GROUP BY u.id) SELECT *, RANK() OVER (ORDER BY total DESC) AS rk FROM s ORDER BY rk, name;
+--- hints
+一列是一位使用者，所以從 users 開始，兩次都用 LEFT JOIN。
+先用 WITH 算好前四欄，外面再加名次。
+沒買過的 SUM 是 NULL，用 COALESCE(..., 0)。
+--- setup
+CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER);
+INSERT INTO users VALUES(1,'小蛇','台北',22),(2,'阿貓','台中',19),(3,'大熊','台北',35),(4,'狐狸','高雄',28),(5,'企鵝',NULL,41);
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER, category TEXT);
+INSERT INTO products VALUES(1,'鍵盤',1200,'周邊'),(2,'滑鼠',600,'周邊'),(3,'筆電',32000,'電腦'),(4,'貼紙',30,'文具'),(5,'筆記本',80,'文具');
+CREATE TABLE orders(id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), product_id INTEGER REFERENCES products(id), qty INTEGER, day TEXT);
+INSERT INTO orders VALUES(1,1,1,1,'2026-01-03'),(2,1,4,10,'2026-01-03'),(3,2,2,1,'2026-01-05'),(4,3,3,1,'2026-02-01'),(5,3,1,2,'2026-02-02'),(6,1,5,3,'2026-02-14'),(7,4,4,5,'2026-02-14');
+--- tests
+查詢結果正確 ;; RESULT

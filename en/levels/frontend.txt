@@ -1,0 +1,603 @@
+### The Stage | Making web pages move
+=== dom | Grabbing things on the page | Stone Statue Bug
+The browser turns HTML into a tree called the **DOM**. With JavaScript you can find elements in it and change them:
+
+```
+const title = document.querySelector("h1");   // selects like CSS, finds the first
+title.textContent = "New title";
+title.classList.add("big");                   // adds a class; also remove, toggle
+document.querySelectorAll("li").forEach((li) => { li.hidden = true; });
+```
+
+- If nothing is found you get `null`, and using that causes an error.
+- `textContent` puts in text and is safe. `innerHTML` is run as HTML, so **never put what users typed in there**.
+--- files
+@@ index.html
+<h1>Loading</h1><p id="hint" hidden>Hint: try the button</p><ul><li class="todo">Sign up</li><li class="todo">Find a team</li><li>Eat</li></ul>
+@@ style.css
+.done { text-decoration: line-through; color: gray; }
+--- task
+Change the `h1` to "To-do list", make `#hint` appear, and add the class `done` to every `.todo`.
+--- start
+const title = document.querySelector("h1");
+--- sol
+const title = document.querySelector("h1");
+title.textContent = "To-do list";
+document.querySelector("#hint").hidden = false;
+document.querySelectorAll(".todo").forEach((li) => li.classList.add("done"));
+--- hints
+hidden is a property: element.hidden = false.
+querySelectorAll gives you a group. Use forEach to add the class one by one.
+--- tests
+Heading changed ;; text("h1") ==> "To-do list"
+Hint appeared ;; visible("#hint")
+To-dos are crossed off ;; $$(".todo").every(l => l.classList.contains("done"))
+Eat is not affected ;; $("li:last-child").classList.contains("done") ==> false
+=== events | What happens when pressed | Mute Bug
+`addEventListener` lets you do something when an event happens:
+
+```
+let count = 0;
+const btn = document.querySelector("button");
+btn.addEventListener("click", () => {
+  count += 1;
+  btn.textContent = `Pressed ${count} times`;
+});
+```
+
+- Common events: `click`, `input` (on every letter), `submit`, `keydown`.
+- Your function receives an event object: `event.key` is which key, `event.target` is what triggered it.
+- Pass the function's name without brackets: `addEventListener("click", save)`.
+--- files
+@@ index.html
+<p>Quantity: <output id="n">1</output></p><button id="minus" aria-label="Less">−</button> <button id="plus" aria-label="More">+</button>
+--- task
+Make a quantity picker: `#plus` adds one, `#minus` takes one away, from 1 to 5. Disable minus at 1 and plus at 5 (`btn.disabled = true`). It must be right from the start too.
+--- start
+let n = 1;
+--- sol
+let n = 1;
+const plus = document.querySelector("#plus");
+const minus = document.querySelector("#minus");
+
+function render() {
+  document.querySelector("#n").textContent = n;
+  minus.disabled = n === 1;
+  plus.disabled = n === 5;
+}
+plus.addEventListener("click", () => { n += 1; render(); });
+minus.addEventListener("click", () => { n -= 1; render(); });
+render();
+--- hints
+Write a render() that draws the current n on the page, and call it after every change.
+minus.disabled = n === 1; puts the result of the check straight in.
+--- tests
+Minus is disabled at first ;; [$("#minus").disabled, $("#plus").disabled] ==> [true, false]
+Add one ;; (await click("#plus"), text("#n")) ==> "2"
+Stops at 5 ;; (await click("#plus"), await click("#plus"), await click("#plus"), await click("#plus"), [text("#n"), $("#plus").disabled]) ==> ["5", true]
+Take one away ;; (await click("#minus"), [text("#n"), $("#plus").disabled]) ==> ["4", false]
+=== form | Stopping the form | Reload Bug
+When a form is sent, the browser **reloads the whole page** by default. To handle it yourself, stop that first:
+
+```
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form));   // collected by name
+  console.log(data);
+  form.reset();
+});
+```
+
+Listen for the form's `submit`, not the button's `click`, so pressing Enter works too.
+--- files
+@@ index.html
+<form><label>Name <input name="name"></label> <label>Email <input name="email"></label> <button>Sign up</button></form><p id="msg" role="status"></p>
+--- task
+Sending must not reload the page. If the name is empty after trimming, `#msg` shows "Please enter your name". If the email has no `@`, it shows "Email looks wrong" (check the name first). If both are right, show "name, you are signed up!" and clear the form.
+--- start
+const form = document.querySelector("form");
+--- sol
+const form = document.querySelector("form");
+const msg = document.querySelector("#msg");
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { name, email } = Object.fromEntries(new FormData(form));
+  if (!name.trim()) {
+    msg.textContent = "Please enter your name";
+  } else if (!email.includes("@")) {
+    msg.textContent = "Email looks wrong";
+  } else {
+    msg.textContent = `${name.trim()}, you are signed up!`;
+    form.reset();
+  }
+});
+--- hints
+The first line is event.preventDefault().
+Object.fromEntries(new FormData(form)) gives you { name, email }.
+--- tests
+No name ;; (await submit("form"), text("#msg")) ==> "Please enter your name"
+Only spaces is not enough ;; (await type('[name="name"]', "  "), await submit("form"), text("#msg")) ==> "Please enter your name"
+Wrong email ;; (await type('[name="name"]', "Amy"), await type('[name="email"]', "abc"), await submit("form"), text("#msg")) ==> "Email looks wrong"
+Success ;; (await type('[name="email"]', "a@b.co"), await submit("form"), text("#msg")) ==> "Amy, you are signed up!"
+Form is cleared ;; [$('[name="name"]').value, $('[name="email"]').value] ==> ["", ""]
+No page reload ;; RELOAD ==> 0
+=== list | From data to screen | Multiplying Boss
+The most important idea in building interfaces: **the data is the truth, and the screen only shows it**. Change the data, then redraw.
+
+```
+function render() {
+  ul.replaceChildren(...items.map((item) => {
+    const li = document.createElement("li");
+    li.textContent = item.name;
+    return li;
+  }));
+}
+```
+
+You do not need a listener on every button in a list. Listen on the outer `<ul>` and see which one was pressed. This is **event delegation**:
+
+```
+ul.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  remove(Number(btn.dataset.id));
+});
+```
+--- files
+@@ index.html
+<form><input name="title" aria-label="To-do"><button>Add</button></form><ul></ul><p id="left"></p>
+--- task
+Make a to-do list: sending the form adds an item (blanks do not count, and the input is cleared afterwards). Each `<li>` shows the text and a "Delete" button. `#left` shows "Items: N" (0 at the start). If a user types `<b>Hi</b>` it must show exactly like that, not in bold.
+--- start
+let todos = [];
+let nextId = 1;
+const form = document.querySelector("form");
+const ul = document.querySelector("ul");
+--- sol
+let todos = [];
+let nextId = 1;
+const form = document.querySelector("form");
+const ul = document.querySelector("ul");
+
+function render() {
+  ul.replaceChildren(...todos.map((t) => {
+    const li = document.createElement("li");
+    li.textContent = t.title + " ";
+    const btn = document.createElement("button");
+    btn.textContent = "Delete";
+    btn.dataset.id = t.id;
+    li.append(btn);
+    return li;
+  }));
+  document.querySelector("#left").textContent = `Items: ${todos.length}`;
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = form.elements.title.value.trim();
+  if (!title) return;
+  todos.push({ id: nextId++, title });
+  form.reset();
+  render();
+});
+
+ul.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  todos = todos.filter((t) => t.id !== Number(btn.dataset.id));
+  render();
+});
+render();
+--- hints
+The input's value: form.elements.title.value (form.title is the form's own property, so you would get the wrong thing).
+Put text in with textContent, and HTML will not run.
+dataset.id is text, so use Number() before comparing.
+--- tests
+0 items at the start ;; text("#left") ==> "Items: 0"
+Add two items ;; (await type('[name="title"]', "sign up"), await submit("form"), await type('[name="title"]', "find a team"), await submit("form"), [$$("li").length, text("#left"), $('[name="title"]').value]) ==> [2, "Items: 2", ""]
+Blanks do not count ;; (await type('[name="title"]', "  "), await submit("form"), $$("li").length) ==> 2
+Delete the first ;; (await click(btn("Delete")), [$$("li").length, text("li").includes("find a team"), text("#left")]) ==> [1, true, "Items: 1"]
+HTML is shown as typed ;; (await type('[name="title"]', "<b>Hi</b>"), await submit("form"), [!!$("li b"), text("li:last-child").includes("<b>Hi</b>")]) ==> [false, true]
+### Backstage | Where data comes from and where it goes
+=== storage | Still there after a refresh | Goldfish Bug
+`localStorage` keeps text in the browser on this device:
+
+```
+localStorage.setItem("theme", "dark");
+localStorage.getItem("theme");        // null if never saved
+localStorage.setItem("todos", JSON.stringify(todos));   // turn objects into text first
+const saved = JSON.parse(localStorage.getItem("todos") ?? "[]");
+```
+
+Do not store passwords or keys. Any script on the page can read them.
+--- files
+@@ index.html
+<button id="toggle">Dark mode</button><textarea aria-label="Draft"></textarea>
+@@ style.css
+[data-theme="dark"] { background: #222; color: white; }
+--- task
+`#toggle` switches between dark and light: `document.documentElement.dataset.theme` is `"dark"` or `"light"` (light by default), saved in `theme`. The `textarea` is saved to `draft` on every input. Write a function `boot()` that reads the saved values and applies them to the page, and call it once at the start.
+--- start
+function boot() {
+}
+boot();
+--- sol
+const area = document.querySelector("textarea");
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("theme", theme);
+}
+function boot() {
+  setTheme(localStorage.getItem("theme") ?? "light");
+  area.value = localStorage.getItem("draft") ?? "";
+}
+document.querySelector("#toggle").addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+area.addEventListener("input", () => localStorage.setItem("draft", area.value));
+boot();
+--- hints
+localStorage.getItem("theme") ?? "light"
+Put the listeners outside boot, or each call adds another one.
+--- tests
+Light by default ;; document.documentElement.dataset.theme ==> "light"
+Switches and saves ;; (await click("#toggle"), [document.documentElement.dataset.theme, localStorage.getItem("theme")]) ==> ["dark", "dark"]
+Draft is saved ;; (await type("textarea", "Hi"), localStorage.getItem("draft")) ==> "Hi"
+Restored when opened again ;; ($("textarea").value = "", document.documentElement.dataset.theme = "", boot(), [$("textarea").value, document.documentElement.dataset.theme]) ==> ["Hi", "dark"]
+Switches back ;; (await click("#toggle"), document.documentElement.dataset.theme) ==> "light"
+=== fetch | Four states | Spinning Bug
+When getting data from the network, the screen has **four looks**. Beginners often build only one:
+
+1. Loading
+2. Success
+3. Success, but there is no data
+4. Failure (with a way to try again)
+
+```
+async function load() {
+  status.textContent = "Loading…";
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    show(await res.json());
+    status.textContent = "";
+  } catch {
+    status.textContent = "Could not load. Please try again";
+  }
+}
+```
+--- files
+@@ index.html
+<form><input name="city" aria-label="City" value="Taipei"><button>Get weather</button></form><p id="status" role="status"></p><h2 id="temp"></h2>
+--- task
+When the form is sent, look up `https://api.dojo.test/weather?city=CITY` (use `encodeURIComponent`). While loading, `#status` shows "Loading…" and the button is disabled. On success, `#temp` shows the returned `temp` like "27°" and `#status` is cleared. On 404 show "No such city". On other failures show "Something went wrong. Please try again". On failure `#temp` must be empty, and the button must always come back in the end.
+--- start
+const form = document.querySelector("form");
+--- sol
+const form = document.querySelector("form");
+const status_ = document.querySelector("#status");
+const temp = document.querySelector("#temp");
+const button = form.querySelector("button");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const city = form.elements.city.value;
+  button.disabled = true;
+  status_.textContent = "Loading…";
+  temp.textContent = "";
+  try {
+    const res = await fetch(`https://api.dojo.test/weather?city=${encodeURIComponent(city)}`);
+    if (res.status === 404) {
+      status_.textContent = "No such city";
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    temp.textContent = `${data.temp}°`;
+    status_.textContent = "";
+  } catch {
+    status_.textContent = "Something went wrong. Please try again";
+  } finally {
+    button.disabled = false;
+  }
+});
+--- hints
+Turn the button back on in finally. It runs whether it worked or not.
+Clear temp at the very start, so an old result does not stay.
+--- tests
+Loading ;; (submit("form"), await wait(0), [text("#status"), $("button").disabled]) ==> ["Loading…", true]
+Success ;; (await wait(300), [/^-?\d+(\.\d+)?°$/.test(text("#temp")), text("#status"), $("button").disabled]) ==> [true, "", false]
+Not found ;; (await type('[name="city"]', "Mars"), await submit("form"), await wait(300), [text("#status"), text("#temp"), $("button").disabled]) ==> ["No such city", "", false]
+Encodes the city ;; /encodeURIComponent|URLSearchParams|searchParams/.test(SRC)
+=== search | Search as you type | Racing Boss
+Searching while typing has two traps:
+
+1. **Typing too fast**: one lookup per letter. Debounce it: only search after a 0.2 second pause.
+2. **An old answer arrives after a new one**: you search "a", then "ab". If the answer for "a" is slower, it replaces the right one.
+
+For the second, give each search a number, and throw away the answer if it is no longer the latest:
+
+```
+let latest = 0;
+async function search(q) {
+  const id = ++latest;
+  const data = await api(q);
+  if (id !== latest) return;     // there is a newer search
+  render(data);
+}
+```
+--- files
+@@ index.html
+<input id="q" aria-label="Search"><ul></ul><p id="empty" hidden>Nothing found</p>
+--- task
+`api(q)` (given) returns an array of names, and shorter words are slower. When typing in `#q`: search only after a 50 ms pause; if it is empty after trimming, clear the list and do not search; put the results in `<li>`; show `#empty` when there are none; an old result must never replace a newer one.
+--- start
+let calls = 0;
+async function api(q) {
+  calls++;
+  await new Promise((r) => setTimeout(r, q.length === 1 ? 250 : 20));
+  return ["tea", "teacake", "green tea", "coffee"].filter((x) => x.includes(q));
+}
+const input = document.querySelector("#q");
+--- sol
+let calls = 0;
+async function api(q) {
+  calls++;
+  await new Promise((r) => setTimeout(r, q.length === 1 ? 250 : 20));
+  return ["tea", "teacake", "green tea", "coffee"].filter((x) => x.includes(q));
+}
+const input = document.querySelector("#q");
+const empty = document.querySelector("#empty");
+let latest = 0;
+let timer;
+
+function render(names) {
+  document.querySelector("ul").replaceChildren(...names.map((n) => {
+    const li = document.createElement("li");
+    li.textContent = n;
+    return li;
+  }));
+}
+async function search(q) {
+  const id = ++latest;
+  if (!q) {
+    render([]);
+    empty.hidden = true;
+    return;
+  }
+  const names = await api(q);
+  if (id !== latest) return;
+  render(names);
+  empty.hidden = names.length > 0;
+}
+input.addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => search(input.value.trim()), 50);
+});
+--- hints
+Debounce: clearTimeout(timer); timer = setTimeout(..., 50);
+Add one to the number when clearing too, or an old result still on its way will come back.
+--- tests
+Fast typing searches once ;; (type("#q", "gre"), type("#q", "green"), await wait(120), [calls, $$("li").map(l => l.textContent)]) ==> [1, ["green tea"]]
+No results ;; (await type("#q", "cola"), await wait(120), [$$("li").length, visible("#empty")]) ==> [0, true]
+Old does not replace new ;; (await type("#q", "tea"), await wait(80), await type("#q", "teac"), await wait(400), $$("li").map(l => l.textContent)) ==> ["teacake"]
+Clearing ;; (await type("#q", "tea"), await wait(80), await type("#q", " "), await wait(400), [$$("li").length, visible("#empty")]) ==> [0, false]
+### The Workshop | Building common components
+=== dialog | Windows that pop up | Pop-up Bug
+Browsers have a built-in `<dialog>`. `showModal()` takes care of dimming the background, keeping focus inside and closing with Esc:
+
+```
+dialog.showModal();
+dialog.close("ok");              // can carry a result
+dialog.returnValue;              // "ok"
+dialog.addEventListener("close", () => { ... });
+```
+
+Ask for confirmation before dangerous actions (deleting, paying). Say what the button does, such as "Delete", not just "OK".
+--- files
+@@ index.html
+<ul><li>report.pdf <button data-name="report.pdf">Delete</button></li><li>photo.jpg <button data-name="photo.jpg">Delete</button></li></ul>
+<dialog aria-labelledby="t"><h2 id="t"></h2><button id="cancel">Cancel</button> <button id="yes">Delete file</button></dialog>
+--- task
+"Delete" in the list opens the dialog with the heading "Delete FILENAME?". "Cancel" closes it and changes nothing. "Delete file" closes it and removes that row.
+--- start
+const dialog = document.querySelector("dialog");
+--- sol
+const dialog = document.querySelector("dialog");
+let target = null;
+
+document.querySelector("ul").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-name]");
+  if (!btn) return;
+  target = btn.closest("li");
+  document.querySelector("#t").textContent = `Delete ${btn.dataset.name}?`;
+  dialog.showModal();
+});
+document.querySelector("#cancel").addEventListener("click", () => dialog.close());
+document.querySelector("#yes").addEventListener("click", () => {
+  target.remove();
+  dialog.close();
+});
+--- hints
+When opening, keep the li to delete in a variable. Remove it only on confirmation.
+--- tests
+Opens and shows the file name ;; (await click('[data-name="photo.jpg"]'), [$("dialog").open, text("#t")]) ==> [true, "Delete photo.jpg?"]
+It is a real dialog ;; $("dialog").matches(":modal")
+Cancel deletes nothing ;; (await click("#cancel"), [$("dialog").open, $$("li").length]) ==> [false, 2]
+Confirm deletes the right one ;; (await click('[data-name="photo.jpg"]'), await click("#yes"), [$("dialog").open, $$("li").length, text("li").includes("report")]) ==> [false, 1, true]
+=== tabs | Tabs that work with a keyboard | Mouse Tyrant Bug
+Common components have agreed keyboard behaviour. For tabs: left and right arrows switch, and only the current one can be reached with the Tab key.
+
+- Tab buttons: `role="tab"`, `aria-selected="true"` or `"false"`, and `tabIndex = -1` when not selected
+- Content: `role="tabpanel"`, `hidden` when not selected
+
+`element.focus()` moves the focus.
+--- files
+@@ index.html
+<div role="tablist" aria-label="Docs"><button role="tab" aria-controls="p0">Install</button><button role="tab" aria-controls="p1">Use</button><button role="tab" aria-controls="p2">Questions</button></div>
+<div role="tabpanel" id="p0">npm install</div><div role="tabpanel" id="p1">npm start</div><div role="tabpanel" id="p2">Try restarting</div>
+--- task
+The first one is selected at the start. Clicking selects that one. The right and left keys (`ArrowRight`, `ArrowLeft`) select the next and previous, wrapping round at the ends, and focus moves along. Update `aria-selected`, `tabIndex` and the content's `hidden`.
+--- start
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+--- sol
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function select(i, focus = true) {
+  tabs.forEach((tab, k) => {
+    const on = k === i;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+  });
+  if (focus) tabs[i].focus();
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => select(i));
+  tab.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") select((i + 1) % tabs.length);
+    if (e.key === "ArrowLeft") select((i - 1 + tabs.length) % tabs.length);
+  });
+});
+select(0, false);
+--- hints
+Write a select(i) and put every update inside it.
+Wrap round with the remainder: (i + 1) % tabs.length. For left, add the length before taking the remainder.
+--- tests
+First one at the start ;; [$$('[role="tab"]').map(t => t.getAttribute("aria-selected")), visible("#p0"), visible("#p1")] ==> [["true", "false", "false"], true, false]
+Click the second ;; (await click('[aria-controls="p1"]'), [visible("#p0"), visible("#p1")]) ==> [false, true]
+Right to the third, focus follows ;; (await key('[aria-controls="p1"]', "ArrowRight"), [visible("#p2"), document.activeElement.getAttribute("aria-controls")]) ==> [true, "p2"]
+Right again wraps to the first ;; (await key('[aria-controls="p2"]', "ArrowRight"), visible("#p0")) ==> true
+Left wraps to the last ;; (await key('[aria-controls="p0"]', "ArrowLeft"), visible("#p2")) ==> true
+Only the selected one can be tabbed to ;; $$('[role="tab"]').map(t => t.tabIndex) ==> [-1, -1, 0]
+=== canvas | Drawing it yourself | Paintbrush Bug
+`<canvas>` is a drawing board where you can paint pixel by pixel. Games and charts use it a lot:
+
+```
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "teal";
+ctx.fillRect(10, 20, 50, 80);     // x, y, width, height
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+```
+
+Note that **y grows downwards** and the top left corner is (0, 0). For animation use `requestAnimationFrame(drawNextFrame)`.
+
+To a screen reader a canvas is blank. Use `role="img"` and `aria-label` to say what it shows.
+--- files
+@@ index.html
+<canvas width="300" height="100"></canvas>
+--- task
+Write `chart(values)`: clear the canvas and draw each value as a `teal` bar. Bars sit on the bottom. The largest value is 100 high and the others are in proportion. Slot width = canvas width ÷ number of values, and each bar is the slot width minus 10 (at the left of its slot). Also set `aria-label` in the form "Bar chart: 3, 6, 2". Finish by calling `chart([3, 6, 2])`.
+--- start
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+--- sol
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+
+function chart(values) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "teal";
+  const max = Math.max(...values);
+  const slot = canvas.width / values.length;
+  values.forEach((v, i) => {
+    const h = (v / max) * canvas.height;
+    ctx.fillRect(i * slot, canvas.height - h, slot - 10, h);
+  });
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", `Bar chart: ${values.join(", ")}`);
+}
+chart([3, 6, 2]);
+--- hints
+To sit on the bottom, y is the canvas height - the bar height.
+The x of bar i is i * slot.
+--- tests
+First bar is 50 high ;; [ctx.getImageData(10, 60, 1, 1).data[1] > 100, ctx.getImageData(10, 40, 1, 1).data[3]] ==> [true, 0]
+Second is the tallest ;; ctx.getImageData(150, 3, 1, 1).data[3] ==> 255
+There are gaps between bars ;; ctx.getImageData(95, 90, 1, 1).data[3] ==> 0
+Has a text description ;; attr("canvas", "aria-label") ==> "Bar chart: 3, 6, 2"
+Clears before redrawing ;; (chart([1, 2]), ctx.getImageData(10, 40, 1, 1).data[3]) ==> 0
+=== final | A small spending tracker | Frontend Grand Boss
+A complete little project: form, list, sums, saving, filtering. The approach is the same: "change the data → save it → redraw".
+--- files
+@@ index.html
+<h1>Spending</h1>
+<form><label>Item <input name="title"></label><label>Amount <input name="amount" type="number"></label><label>Category <select name="cat"><option>Food</option><option>Transport</option></select></label><button>Add</button></form>
+<label>Filter <select id="filter"><option value="">All</option><option>Food</option><option>Transport</option></select></label>
+<ul></ul><p>Total $<strong id="total"></strong></p><p id="empty">No records yet</p>
+--- task
+1. Adding: the item must not be empty after trimming and the amount must be above 0, otherwise nothing is added. Clear the form afterwards. The newest is at the top.
+2. Each `<li>` shows the item, the amount, and a button whose `aria-label` is "Delete ITEM".
+3. `#filter` filters by category. `#total` counts only what is visible, with thousands separators (`toLocaleString()`).
+4. `#empty` appears only when no records are visible.
+5. After every change, save the array to `records` in `localStorage`. The function `boot()` reads it and redraws, treating broken content as empty.
+--- start
+let records = [];
+
+function boot() {
+}
+boot();
+--- sol
+let records = [];
+const form = document.querySelector("form");
+const filter = document.querySelector("#filter");
+
+function render() {
+  const shown = records.filter((r) => !filter.value || r.cat === filter.value);
+  document.querySelector("ul").replaceChildren(...shown.map((r) => {
+    const li = document.createElement("li");
+    li.textContent = `${r.title} $${r.amount.toLocaleString()} `;
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+    btn.dataset.id = r.id;
+    btn.setAttribute("aria-label", `Delete ${r.title}`);
+    li.append(btn);
+    return li;
+  }));
+  document.querySelector("#total").textContent = shown.reduce((s, r) => s + r.amount, 0).toLocaleString();
+  document.querySelector("#empty").hidden = shown.length > 0;
+}
+function commit(next) {
+  records = next;
+  localStorage.setItem("records", JSON.stringify(records));
+  render();
+}
+function boot() {
+  try {
+    records = JSON.parse(localStorage.getItem("records") ?? "[]");
+  } catch {
+    records = [];
+  }
+  render();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(form));
+  const title = d.title.trim();
+  const amount = Number(d.amount);
+  if (!title || !(amount > 0)) return;
+  const id = Math.max(0, ...records.map((r) => r.id)) + 1;
+  commit([{ id, title, amount, cat: d.cat }, ...records]);
+  form.reset();
+});
+document.querySelector("ul").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (btn) commit(records.filter((r) => r.id !== Number(btn.dataset.id)));
+});
+filter.addEventListener("change", render);
+boot();
+--- hints
+Write render() first: filter → draw the list → work out the total → decide about the empty message.
+Write a commit(newArray) that replaces the data, saves and redraws. Doing all three together means you never forget one.
+Check the amount with !(amount > 0), which blocks NaN too.
+--- tests
+Empty at the start ;; [visible("#empty"), text("#total")] ==> [true, "0"]
+Add two, newest on top ;; (await type('[name="title"]', "lunch"), await type('[name="amount"]', "1200"), await submit("form"), await type('[name="title"]', "metro"), await type('[name="amount"]', "30"), await type('[name="cat"]', "Transport"), await submit("form"), [$$("li").length, text("li").includes("metro"), text("#total"), visible("#empty")]) ==> [2, true, "1,230", false]
+Blocks bad data ;; (await type('[name="title"]', " "), await type('[name="amount"]', "5"), await submit("form"), await type('[name="title"]', "x"), await type('[name="amount"]', "-5"), await submit("form"), $$("li").length) ==> 2
+Filter ;; (await type("#filter", "Transport"), [$$("li").length, text("#total")]) ==> [1, "30"]
+Still there when reopened ;; (await type("#filter", ""), records = [], boot(), $$("li").length) ==> 2
+Delete ;; (await click('[aria-label="Delete lunch"]'), [$$("li").length, JSON.parse(localStorage.getItem("records")).length]) ==> [1, 1]
+A broken save does not crash it ;; (localStorage.setItem("records", "{oops"), boot(), visible("#empty")) ==> true

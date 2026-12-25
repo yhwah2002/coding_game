@@ -1,0 +1,771 @@
+### 工坊 | 比 C 更順手
+=== start | 帶著工具箱的 C | 螺絲蟲
+**C++** 用在遊戲引擎、瀏覽器、機器人、競賽程式：又快、又有豐富的標準函式庫。
+
+```run
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string name = "小蛇";
+    int level = 1;
+    auto hp = 72.5;                 // auto：讓編譯器判斷型別
+    level += 1;
+    std::cout << name << " 升到 " << level << " 級，剩 " << hp << " 血\n";
+}
+```
+
+- `std::cout <<` 輸出，`std::cin >>` 讀輸入。
+- `std::` 是標準函式庫的命名空間。練習題常寫 `using namespace std;` 省字，大型專案裡不建議。
+- `string` 可以用 `+` 接、用 `==` 比，不用像 C 那麼累。
+--- task
+從輸入讀一個名字和兩個整數（用 `cin >> name >> a >> b`），印出 `名字：總和`，下一行印平均，要有小數，例如 `Amy：15` 和 `7.5`。
+--- stdin
+Amy 7 8
+--- start
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string name;
+    int a, b;
+
+}
+--- sol
+#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string name;
+    int a, b;
+    cin >> name >> a >> b;
+    cout << name << "：" << a + b << "\n";
+    cout << (a + b) / 2.0 << "\n";
+}
+--- hints
+除以 2.0（不是 2）才會保留小數。
+--- tests
+總和 ;; js: LINES[0] ==> "Amy：15"
+平均 ;; js: LINES[1] ==> "7.5"
+換一組輸入 ;; js: await rerun("Bob 1 2") ==> ["Bob：3", "1.5"]
+=== refs | 參考與 const | 替身蟲
+C 要用指標才能改外面的變數，C++ 有更乾淨的**參考（reference）**：`&` 代表「就是那個本人，只是換個名字」。
+
+```run
+#include <iostream>
+#include <string>
+using namespace std;
+
+void heal(int& hp, int n = 5) { hp += n; }           // 會改到本人，n 有預設值
+int count(const string& s) { return s.size(); }      // 只看不改，也不用複製
+
+int main() {
+    int hp = 10;
+    heal(hp);
+    cout << hp << " " << count("snake") << "\n";
+}
+```
+
+傳參數的習慣：小東西直接傳值；大東西只讀用 `const T&`；要改才用 `T&`。
+
+同名但參數不同的函式可以並存，叫**多載**。
+--- task
+寫 `void swapInts(int& a, int& b)`；`string repeat(const string& s, int n = 2)` 回傳重複 n 次；兩個多載 `int area(int side)` 和 `int area(int w, int h)`。
+--- start
+#include <iostream>
+#include <string>
+using namespace std;
+
+void swapInts(int a, int b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <string>
+using namespace std;
+
+void swapInts(int& a, int& b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+string repeat(const string& s, int n = 2) {
+    string out;
+    for (int i = 0; i < n; i++) out += s;
+    return out;
+}
+int area(int side) { return side * side; }
+int area(int w, int h) { return w * h; }
+
+int main() {
+    int x = 1, y = 2;
+    swapInts(x, y);
+    cout << x << y << repeat("嘿") << area(3) << "\n";
+}
+--- hints
+少了 & 就只會交換副本。
+--- tests
+交換 ;; js: await printed('int x = 5, y = 8; swapInts(x, y); cout << x << " " << y;') ==> ["8 5"]
+重複 ;; repeat("ab", 3) ==> "ababab"
+預設兩次 ;; repeat("嘿") ==> "嘿嘿"
+多載 ;; js: await printed('cout << area(3) << " " << area(2, 5);') ==> ["9 10"]
+參數是 const 參考 ;; js: /const\s+string\s*&/.test(SRC)
+=== vector | 會長大的陣列 | 積木蟲
+`vector` 就是你在 C 手工做的那個會變長的陣列，記憶體自動處理：
+
+```run
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    vector<int> v = {3, 1, 2};
+    v.push_back(9);
+    sort(v.begin(), v.end());
+    for (int x : v) cout << x << " ";      // 一個一個拿
+    for (int& x : v) x *= 10;              // 要改就加 &
+    cout << v.size() << " " << v.back() << "\n";
+}
+```
+
+`v[i]` 不檢查範圍，`v.at(i)` 會檢查並丟錯。
+--- task
+寫 `vector<int> evens(const vector<int>& v)` 只留偶數。寫 `double average(const vector<int>& v)`，空的回傳 0。寫 `int secondMax(vector<int> v)`：第二大的**不同**數字，沒有就回傳 -1（用 `sort` 和反向走訪即可）。
+--- start
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+vector<int> evens(const vector<int>& v) {
+    vector<int> out;
+    for (int x : v) {
+        if (x % 2 == 0) out.push_back(x);
+    }
+    return out;
+}
+double average(const vector<int>& v) {
+    if (v.empty()) return 0;
+    double sum = 0;
+    for (int x : v) sum += x;
+    return sum / v.size();
+}
+int secondMax(vector<int> v) {
+    sort(v.begin(), v.end());
+    for (int i = (int)v.size() - 1; i > 0; i--) {
+        if (v[i - 1] != v[i]) return v[i - 1];
+    }
+    return -1;
+}
+
+int main() {
+    cout << average({1, 2}) << "\n";
+}
+--- hints
+sum 用 double，除出來才有小數。
+排序後從後面往前，遇到第一個跟最大值不同的就是答案。
+v.size() 是無號數，減 1 前先轉成 int，不然空的時候會變成超大的數。
+--- tests
+偶數 ;; js: await printed('for (int x : evens({1, 2, 3, 4})) cout << x << ",";') ==> ["2,4,"]
+平均 ;; js: await printed('cout << average({1, 2}) << " " << average({});') ==> ["1.5 0"]
+第二大 ;; js: await printed('cout << secondMax({5, 9, 9, 1}) << " " << secondMax({4, 4}) << " " << secondMax({});') ==> ["5 -1 -1"]
+=== map | 查得飛快 | 字典蟲
+| 容器 | 用途 | 查詢 |
+|---|---|---|
+| `map` | 鍵 → 值，自動排序 | O(log n) |
+| `unordered_map` | 鍵 → 值，沒有順序 | 約 O(1) |
+| `set` | 不重複，自動排序 | O(log n) |
+
+```run
+#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+int main() {
+    map<string, int> stock = {{"tea", 3}};
+    stock["cake"] += 2;                       // 不存在會先變 0
+    if (stock.count("tea")) cout << "有茶\n";
+    for (const auto& [name, n] : stock) cout << name << "=" << n << " ";
+    cout << "\n";
+}
+```
+
+小心：`m[key]` 光是讀取也會**新增**不存在的鍵，查詢請用 `count` 或 `find`。
+--- task
+讀入所有單字（`while (cin >> w)`），印出每個字和次數，依次數由多到少、一樣多照字母順序，每行 `字 次數`。提示：把 map 放進 `vector<pair<string, int>>` 再 `sort`，比較函式用 lambda：`[](const auto& a, const auto& b) { return ...; }`。
+--- stdin
+go rust go cpp cpp go java
+--- start
+#include <iostream>
+#include <map>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    map<string, int> counts;
+    string w;
+}
+--- sol
+#include <iostream>
+#include <map>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    map<string, int> counts;
+    string w;
+    while (cin >> w) counts[w]++;
+    vector<pair<string, int>> v(counts.begin(), counts.end());
+    sort(v.begin(), v.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    for (const auto& [word, n] : v) cout << word << " " << n << "\n";
+}
+--- hints
+vector<pair<string, int>> v(counts.begin(), counts.end()); 可以直接把 map 倒進去。
+pair 用 .first 和 .second 拿兩個值。
+--- tests
+排序正確 ;; js: LINES ==> ["go 3", "cpp 2", "java 1", "rust 1"]
+換一組 ;; js: await rerun("b a b") ==> ["b 2", "a 1"]
+### 鑄造場 | 類別與資源
+=== classes | 自己保護自己 | 外殼蟲
+```run
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Hero {
+public:
+    Hero(string name, int hp) : name(name), hp(hp) {}     // 初始化列表
+    void hurt(int n) { hp = max(0, hp - n); }
+    int getHp() const { return hp; }                      // const：保證不改到自己
+private:
+    string name;
+    int hp;
+};
+int main() {
+    Hero h("小蛇", 10);
+    h.hurt(3);
+    cout << h.getHp() << "\n";
+    try { throw invalid_argument("不行"); }
+    catch (const exception& e) { cout << e.what() << "\n"; }
+}
+```
+
+`private` 的東西外面碰不到，這樣資料只會照你的規則改變。`struct` 和 `class` 幾乎一樣，差在預設是公開。
+--- task
+寫類別 `Account`：建構子收戶名，餘額從 0 開始且是 `private`；`deposit(int)` 和 `withdraw(int)`：金額 0 以下丟 `invalid_argument("金額不對")`，餘額不夠丟 `runtime_error("餘額不足")`；`int balance() const`；`string owner() const`。
+--- start
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Account {
+public:
+    int money = 0;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <string>
+#include <stdexcept>
+using namespace std;
+
+class Account {
+public:
+    Account(string owner) : name(owner), money(0) {}
+
+    void deposit(int n) {
+        check(n);
+        money += n;
+    }
+    void withdraw(int n) {
+        check(n);
+        if (n > money) throw runtime_error("餘額不足");
+        money -= n;
+    }
+    int balance() const { return money; }
+    string owner() const { return name; }
+
+private:
+    string name;
+    int money;
+
+    void check(int n) const {
+        if (n <= 0) throw invalid_argument("金額不對");
+    }
+};
+
+int main() {
+    Account a("Amy");
+    a.deposit(100);
+    cout << a.owner() << " " << a.balance() << "\n";
+}
+--- hints
+檢查金額兩個地方都要，抽成 private 的小函式。
+--- tests
+存提款 ;; js: await printed('Account a("Amy"); a.deposit(100); a.withdraw(30); cout << a.owner() << a.balance();') ==> ["Amy70"]
+餘額不足 ;; js: await printed('Account a("A"); try { a.withdraw(1); } catch (const exception& e) { cout << e.what() << a.balance(); }') ==> ["餘額不足0"]
+金額不對 ;; js: await printed('Account a("A"); try { a.deposit(-5); } catch (const invalid_argument& e) { cout << e.what(); }') ==> ["金額不對"]
+外面碰不到餘額 ;; js: /private/.test(cc('void hack() { } int zz = []{ Account a("A"); return a.money; }();')) ==> true
+=== raii | 用完自動收 | 忘關燈魔王
+C++ 最重要的觀念 **RAII**：東西在**建構子**拿到，在**解構子**歸還。物件一離開大括號就自動清乾淨，中途丟例外也一樣。
+
+```run
+#include <iostream>
+#include <memory>
+#include <string>
+using namespace std;
+
+struct Door {
+    string name;
+    Door(string n) : name(n) { cout << "開" << name << "\n"; }
+    ~Door() { cout << "關" << name << "\n"; }
+};
+int main() {
+    Door a("A");
+    auto b = make_unique<Door>("B");     // 智慧指標：自動 delete
+    cout << b->name << "\n";
+}
+```
+
+- `unique_ptr`：只有一個主人，用 `move` 轉讓。
+- `shared_ptr`：很多人共用，最後一個離開才清掉。
+- 現代 C++ 幾乎**不用寫 `new` 和 `delete`**。
+--- task
+寫 `class Timer`：建構子收 `vector<string>& log` 和名稱，加入 `"開始 名稱"`；解構子加入 `"結束 名稱"`。寫 `unique_ptr<Item> makeItem(string name, int price)`，`Item` 有這兩個欄位。寫 `int total(const vector<unique_ptr<Item>>& items)`。全程不能出現 `new` 和 `delete`。
+--- start
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Item {
+    string name;
+    int price;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Item {
+    string name;
+    int price;
+    Item(string n, int p) : name(n), price(p) {}
+};
+
+class Timer {
+public:
+    Timer(vector<string>& log, string name) : log(log), name(name) {
+        log.push_back("開始 " + name);
+    }
+    ~Timer() { log.push_back("結束 " + name); }
+
+private:
+    vector<string>& log;
+    string name;
+};
+
+unique_ptr<Item> makeItem(string name, int price) {
+    return make_unique<Item>(name, price);
+}
+int total(const vector<unique_ptr<Item>>& items) {
+    int sum = 0;
+    for (const auto& it : items) sum += it->price;
+    return sum;
+}
+
+int main() {
+    vector<string> log;
+    {
+        Timer t(log, "下載");
+        log.push_back("工作中");
+    }
+    for (const auto& s : log) cout << s << "\n";
+}
+--- hints
+成員是參考（vector<string>& log），就必須在初始化列表設定。
+解構子叫 ~Timer()，不用自己呼叫。
+--- tests
+離開範圍就結束 ;; js: await printed('vector<string> log; { Timer t(log, "A"); log.push_back("做事"); } for (const auto& s : log) cout << s << ",";') ==> ["開始 A,做事,結束 A,"]
+丟例外也會結束 ;; js: await printed('vector<string> log; try { Timer t(log, "B"); throw 1; } catch (int) {} cout << log.back();') ==> ["結束 B"]
+智慧指標 ;; js: await printed('vector<unique_ptr<Item>> v; v.push_back(makeItem("茶", 30)); v.push_back(makeItem("糕", 90)); cout << total(v) << v[1]->name;') ==> ["120糕"]
+沒有 new 和 delete ;; js: !/\bnew\b|\bdelete\b/.test(SRC) && /make_unique/.test(SRC)
+=== poly | 同一句話，不同反應 | 變形蟲
+**虛擬函式**讓同一個呼叫，依照物件真正的型別做不同的事：
+
+```run
+#include <iostream>
+#include <memory>
+#include <vector>
+using namespace std;
+
+struct Animal {
+    virtual ~Animal() = default;          // 有虛擬函式就要有虛擬解構子
+    virtual string sound() const = 0;     // = 0：小孩一定要自己寫
+};
+struct Dog : Animal { string sound() const override { return "汪"; } };
+struct Cat : Animal { string sound() const override { return "喵"; } };
+
+int main() {
+    vector<unique_ptr<Animal>> zoo;
+    zoo.push_back(make_unique<Dog>());
+    zoo.push_back(make_unique<Cat>());
+    for (const auto& a : zoo) cout << a->sound();
+    cout << "\n";
+}
+```
+
+`override` 會幫你檢查名稱有沒有打錯，一定要寫。
+--- task
+寫抽象類別 `Shape`：`virtual double area() const = 0`、`virtual string name() const = 0`。做 `Rect(double w, double h)`（名稱「長方形」）和 `Circle(double r)`（名稱「圓形」，圓周率用 3.14）。寫 `string biggest(const vector<unique_ptr<Shape>>& shapes)` 回傳面積最大的名稱，空的回傳 `"沒有"`。
+--- start
+#include <iostream>
+#include <memory>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <memory>
+#include <vector>
+#include <string>
+using namespace std;
+
+class Shape {
+public:
+    virtual ~Shape() = default;
+    virtual double area() const = 0;
+    virtual string name() const = 0;
+};
+class Rect : public Shape {
+public:
+    Rect(double w, double h) : w(w), h(h) {}
+    double area() const override { return w * h; }
+    string name() const override { return "長方形"; }
+
+private:
+    double w, h;
+};
+class Circle : public Shape {
+public:
+    Circle(double r) : r(r) {}
+    double area() const override { return 3.14 * r * r; }
+    string name() const override { return "圓形"; }
+
+private:
+    double r;
+};
+string biggest(const vector<unique_ptr<Shape>>& shapes) {
+    string best = "沒有";
+    double top = 0;
+    for (const auto& s : shapes) {
+        if (s->area() > top) {
+            top = s->area();
+            best = s->name();
+        }
+    }
+    return best;
+}
+
+int main() {
+    vector<unique_ptr<Shape>> v;
+    v.push_back(make_unique<Rect>(2, 3));
+    v.push_back(make_unique<Circle>(2));
+    cout << biggest(v) << "\n";
+}
+--- hints
+class Rect : public Shape，記得 public，不然外面不知道它是一種 Shape。
+--- tests
+圓形較大 ;; js: await printed('vector<unique_ptr<Shape>> v; v.push_back(make_unique<Rect>(2, 3)); v.push_back(make_unique<Circle>(2)); cout << biggest(v);') ==> ["圓形"]
+長方形較大 ;; js: await printed('vector<unique_ptr<Shape>> v; v.push_back(make_unique<Rect>(20, 3)); v.push_back(make_unique<Circle>(2)); cout << biggest(v);') ==> ["長方形"]
+空的 ;; js: await printed('vector<unique_ptr<Shape>> v; cout << biggest(v);') ==> ["沒有"]
+有用 override ;; js: (SRC.match(/\boverride\b/g) || []).length >= 4
+### 競技場 | 又快又漂亮
+=== templates | 一份模具，各種材料 | 模具蟲
+**樣板（template）**讓你寫一次，各種型別都能用：
+
+```run
+#include <iostream>
+#include <string>
+using namespace std;
+
+template <typename T>
+T biggest(T a, T b) { return a > b ? a : b; }
+
+int main() {
+    cout << biggest(3, 7) << " " << biggest<string>("a", "b") << "\n";
+}
+```
+
+編譯器會替每種用到的型別各做一份，執行時完全沒有額外的代價。`vector<T>` 就是這樣做的。
+--- task
+寫樣板類別 `Stack<T>`：`void push(const T& x)`、`T pop()`（空的丟 `out_of_range("空的")`）、`bool empty() const`、`int size() const`，內部用 `vector<T>`。再寫樣板函式 `template <typename T> bool contains(const vector<T>& v, const T& x)`。
+--- start
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+template <typename T>
+class Stack {
+public:
+    void push(const T& x) { data.push_back(x); }
+    T pop() {
+        if (data.empty()) throw out_of_range("空的");
+        T x = data.back();
+        data.pop_back();
+        return x;
+    }
+    bool empty() const { return data.empty(); }
+    int size() const { return data.size(); }
+
+private:
+    vector<T> data;
+};
+
+template <typename T>
+bool contains(const vector<T>& v, const T& x) {
+    for (const T& y : v) {
+        if (y == x) return true;
+    }
+    return false;
+}
+
+int main() {
+    Stack<int> s;
+    s.push(1);
+    cout << s.pop() << "\n";
+}
+--- hints
+vector 的 pop_back 不會回傳值，要先用 back() 拿。
+--- tests
+整數 ;; js: await printed('Stack<int> s; s.push(1); s.push(2); cout << s.pop() << s.size() << s.empty();') ==> ["210"]
+字串 ;; js: await printed('Stack<string> s; s.push("a"); s.push("b"); cout << s.pop() << s.pop() << s.empty();') ==> ["ba1"]
+空的 ;; js: await printed('Stack<int> s; try { s.pop(); } catch (const out_of_range& e) { cout << e.what(); }') ==> ["空的"]
+找東西 ;; js: await printed('vector<int> v = {1, 2}; cout << contains(v, 2) << contains(v, 5);') ==> ["10"]
+=== lambda | 隨手寫個函式 | 飛鏢蟲
+**lambda** 是沒有名字的小函式，`[ ]` 裡寫要帶進去的外面變數：
+
+```run
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <numeric>
+using namespace std;
+
+int main() {
+    vector<int> v = {5, 2, 8, 1};
+    int limit = 3;
+    cout << count_if(v.begin(), v.end(), [limit](int x) { return x > limit; }) << "\n";
+    cout << accumulate(v.begin(), v.end(), 0) << "\n";
+    sort(v.begin(), v.end(), [](int a, int b) { return a > b; });
+    cout << v[0] << "\n";
+}
+```
+
+- `[limit]` 複製進來、`[&limit]` 用參考（會改到本人）、`[&]` 全部用參考。
+- 常用演算法：`sort`、`find_if`、`count_if`、`any_of`、`all_of`、`accumulate`、`max_element`。
+--- task
+`struct Player { string name; int score; bool active; }`。寫：
+`vector<Player> ranking(vector<Player> ps)`：只留 active，分數高的在前，同分照名字；
+`int totalScore(const vector<Player>& ps)` 用 `accumulate`；
+`function<int()> counter(int step)`：回傳一個函式，每次呼叫加 step 並回傳（用 `mutable`：`[n = 0, step]() mutable { ... }`）。
+--- start
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <numeric>
+#include <functional>
+using namespace std;
+
+struct Player {
+    string name;
+    int score;
+    bool active;
+};
+
+int main() {
+}
+--- sol
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <numeric>
+#include <functional>
+using namespace std;
+
+struct Player {
+    string name;
+    int score;
+    bool active;
+};
+
+vector<Player> ranking(vector<Player> ps) {
+    vector<Player> out;
+    for (const auto& p : ps) {
+        if (p.active) out.push_back(p);
+    }
+    sort(out.begin(), out.end(), [](const Player& a, const Player& b) {
+        return a.score != b.score ? a.score > b.score : a.name < b.name;
+    });
+    return out;
+}
+int totalScore(const vector<Player>& ps) {
+    return accumulate(ps.begin(), ps.end(), 0, [](int sum, const Player& p) { return sum + p.score; });
+}
+function<int()> counter(int step) {
+    return [n = 0, step]() mutable {
+        n += step;
+        return n;
+    };
+}
+
+int main() {
+    auto next = counter(5);
+    next();
+    cout << next() << "\n";
+}
+--- hints
+accumulate 可以給第四個參數：怎麼把下一個加進目前的結果。
+比較函式：分數不同就比分數，一樣就比名字。
+--- tests
+排行榜 ;; js: await printed('vector<Player> ps = {{"b", 5, true}, {"a", 5, true}, {"c", 9, false}, {"d", 7, true}}; for (const auto& p : ranking(ps)) cout << p.name;') ==> ["dab"]
+總分 ;; js: await printed('vector<Player> ps = {{"b", 5, true}, {"c", 9, false}}; cout << totalScore(ps);') ==> ["14"]
+計數器各自獨立 ;; js: await printed('auto a = counter(5); auto b = counter(1); a(); a(); cout << a() << " " << b();') ==> ["15 1"]
+=== final | 地下城演算法 | 鋼鐵大魔王
+競賽題的標準形式：讀輸入、算答案、印出來。用上 `queue`、`vector`、`priority_queue`。
+
+```run
+#include <iostream>
+#include <queue>
+using namespace std;
+int main() {
+    queue<pair<int, int>> q;
+    q.push({0, 3});
+    auto [r, c] = q.front();
+    q.pop();
+    cout << r << c << q.empty() << "\n";
+}
+```
+--- task
+第一行是列數和行數，接著是地圖：`S` 起點、`E` 出口、`#` 牆、`.` 路、`*` 寶藏。印兩行：
+第一行：從 S 到 E 最少幾步（上下左右），走不到印 `-1`。
+第二行：從 S 出發，**走得到**的寶藏總共幾個。
+--- stdin
+4 5
+S.#.*
+..#.#
+*...E
+###.*
+--- start
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int rows, cols;
+    cin >> rows >> cols;
+    vector<string> grid(rows);
+    for (auto& line : grid) cin >> line;
+
+}
+--- sol
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int rows, cols;
+    cin >> rows >> cols;
+    vector<string> grid(rows);
+    for (auto& line : grid) cin >> line;
+
+    vector<vector<int>> dist(rows, vector<int>(cols, -1));
+    queue<pair<int, int>> q;
+    for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+            if (grid[r][c] == 'S') {
+                q.push({r, c});
+                dist[r][c] = 0;
+            }
+        }
+    }
+    int steps = -1, treasure = 0;
+    int dr[] = {1, -1, 0, 0};
+    int dc[] = {0, 0, 1, -1};
+    while (!q.empty()) {
+        auto [r, c] = q.front();
+        q.pop();
+        if (grid[r][c] == 'E') steps = dist[r][c];
+        if (grid[r][c] == '*') treasure++;
+        for (int i = 0; i < 4; i++) {
+            int nr = r + dr[i], nc = c + dc[i];
+            if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+            if (grid[nr][nc] == '#' || dist[nr][nc] != -1) continue;
+            dist[nr][nc] = dist[r][c] + 1;
+            q.push({nr, nc});
+        }
+    }
+    cout << steps << "\n" << treasure << "\n";
+}
+--- hints
+dist 全部先放 -1，既是「沒走過」的記號，也能記步數。
+四個方向放在 dr、dc 兩個陣列，用迴圈跑。
+先檢查有沒有超出地圖，再看是不是牆。
+--- tests
+範例 ;; js: LINES ==> ["6", "3"]
+走不到 ;; js: await rerun("2 3", "S#E", "*#*") ==> ["-1", "1"]
+直線 ;; js: await rerun("1 4", "S*.E") ==> ["3", "1"]

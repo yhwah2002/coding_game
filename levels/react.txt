@@ -1,0 +1,822 @@
+### 積木間 | 元件與資料
+=== jsx | 把畫面寫成函式 | 積木蟲
+React 的想法很簡單：**畫面 = 函式(資料)**。一個元件就是一個函式，回傳看起來像 HTML 的東西，叫 **JSX**。
+
+```jsx
+export default function App() {
+  const name = "小蛇";
+  return (
+    <main className="card">
+      <h1>嗨，{name}</h1>
+      <p>今天是第 {1 + 1} 天</p>
+    </main>
+  );
+}
+```
+
+- `{ }` 裡可以放任何 JavaScript 算式。
+- `class` 要寫成 `className`，`for` 要寫成 `htmlFor`。
+- 只能回傳**一個**最外層元素，不想多包一層就用 `<>...</>`。
+- 元件名稱一定要大寫開頭。
+--- task
+寫 `App`：用變數 `team = "蛇隊"` 和 `members = 4`，畫出 `<h1>` 寫「蛇隊」，`<p className="count">` 寫「共 4 人」。數字要從變數來。
+--- start
+export default function App() {
+  const team = "蛇隊";
+  const members = 4;
+  return <h1></h1>;
+}
+--- sol
+export default function App() {
+  const team = "蛇隊";
+  const members = 4;
+  return (
+    <>
+      <h1>{team}</h1>
+      <p className="count">共 {members} 人</p>
+    </>
+  );
+}
+--- hints
+兩個元素要用 <> 和 </> 包起來。
+共 {members} 人
+--- tests
+標題 ;; text("h1") ==> "蛇隊"
+人數 ;; text("p.count") ==> "共 4 人"
+數字來自變數 ;; /\{\s*members\s*\}/.test(SRC)
+=== props | 可以調整的積木 | 模具蟲
+元件可以收參數，叫 **props**，用起來像 HTML 屬性：
+
+```jsx
+function Badge({ text, color = "gray" }) {
+  return <span style={{ background: color }}>{text}</span>;
+}
+export default function App() {
+  return (
+    <div>
+      <Badge text="新" color="gold" />
+      <Badge text="舊" />
+    </div>
+  );
+}
+```
+
+- 文字用引號，其他用大括號：`count={3}`。
+- 夾在標籤中間的內容是 `children`。
+- props **只能讀**，不可以在元件裡改它。
+--- task
+寫 `Card({ title, price, children })`：畫 `<article>`，裡面 `<h2>` 是 title、`.price` 顯示「$價格」，沒給 price 時顯示「免費」，再放 `children`。`App` 畫兩張：「入門」不給價格、內容「適合新手」；「進階」價格 299、內容「適合老手」。
+--- start
+function Card() {
+  return <article></article>;
+}
+export default function App() {
+  return (
+    <>
+      <Card />
+      <Card />
+    </>
+  );
+}
+--- sol
+function Card({ title, price, children }) {
+  return (
+    <article>
+      <h2>{title}</h2>
+      <p className="price">{price === undefined ? "免費" : `$${price}`}</p>
+      {children}
+    </article>
+  );
+}
+export default function App() {
+  return (
+    <>
+      <Card title="入門">適合新手</Card>
+      <Card title="進階" price={299}>適合老手</Card>
+    </>
+  );
+}
+--- hints
+判斷用三元：條件 ? A : B。
+<Card title="進階" price={299}>適合老手</Card>
+--- tests
+兩張卡片 ;; $$("article h2").map(h => h.textContent) ==> ["入門", "進階"]
+價格 ;; $$("article .price").map(p => p.textContent) ==> ["免費", "$299"]
+內容 ;; $$("article").map(a => a.textContent.includes("適合")) ==> [true, true]
+=== list | 清單與條件 | 沒鑰匙蟲
+用 `map` 把陣列變成一串元素，每個都要有**不重複又固定的 `key`**，React 靠它認出誰是誰：
+
+```jsx
+const fruits = [{ id: 1, name: "蘋果", sold: true }, { id: 2, name: "香蕉", sold: false }];
+export default function App() {
+  return (
+    <ul>
+      {fruits.map((f) => (
+        <li key={f.id}>{f.name} {f.sold && <b>售完</b>}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+- `條件 && <東西>`：成立才顯示。小心 `數字 && ...`，數字是 0 會把 0 印出來。
+- 清單會增減或排序時，不要用索引當 key。
+--- task
+寫 `Tasks({ tasks })`：陣列是空的就顯示 `<p>`「全部完成！」；否則畫 `<ul>`，每個 `<li>` 顯示 `title`，`urgent` 是 true 的加上 class `urgent`。上面 `<h2>` 顯示「待辦 N 項」。
+--- start
+function Tasks({ tasks }) {
+  return <ul></ul>;
+}
+export default function App() {
+  return (
+    <>
+      <div id="a"><Tasks tasks={[{ id: 1, title: "寫簡報", urgent: true }, { id: 2, title: "吃飯", urgent: false }]} /></div>
+      <div id="b"><Tasks tasks={[]} /></div>
+    </>
+  );
+}
+--- sol
+function Tasks({ tasks }) {
+  if (tasks.length === 0) return <p>全部完成！</p>;
+  return (
+    <>
+      <h2>待辦 {tasks.length} 項</h2>
+      <ul>
+        {tasks.map((t) => (
+          <li key={t.id} className={t.urgent ? "urgent" : undefined}>{t.title}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+export default function App() {
+  return (
+    <>
+      <div id="a"><Tasks tasks={[{ id: 1, title: "寫簡報", urgent: true }, { id: 2, title: "吃飯", urgent: false }]} /></div>
+      <div id="b"><Tasks tasks={[]} /></div>
+    </>
+  );
+}
+--- hints
+空的情況可以最前面就 return，後面會簡單很多。
+key 放在 map 回傳的最外層元素上。
+--- tests
+清單內容 ;; $$("#a li").map(l => l.textContent) ==> ["寫簡報", "吃飯"]
+緊急的有 class ;; $$("#a li").map(l => l.classList.contains("urgent")) ==> [true, false]
+數量 ;; text("#a h2") ==> "待辦 2 項"
+空的時候 ;; [text("#b"), $$("#b ul").length] ==> ["全部完成！", 0]
+有給 key ;; /key=\{/.test(SRC)
+=== state | 會記住的元件 | 健忘魔王
+一般變數改了，畫面不會動。要用 **state**：
+
+```jsx
+import { useState } from "react";
+export default function App() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>按了 {count} 次</button>;
+}
+```
+
+- `useState(初始值)` 給你「現在的值」和「更新的函式」。呼叫更新函式，React 就重畫。
+- 新的值要根據舊的算時，用函式寫法 `setCount((c) => c + 1)`，連按才不會漏。
+- `onClick={做事}` 是給函式；寫成 `onClick={做事()}` 會在畫的時候就執行。
+- Hook 只能在元件最上層呼叫，不可以放進 if 或迴圈。
+--- task
+做計數器：`<output>` 顯示數字，從 0 開始；按鈕「+1」加一；「+3」用**連續呼叫三次加一**完成；「歸零」變回 0。數字是 0 時「歸零」要停用。
+--- start
+import { useState } from "react";
+
+export default function App() {
+  let count = 0;
+  return (
+    <>
+      <output>{count}</output>
+      <button>+1</button>
+      <button>+3</button>
+      <button>歸零</button>
+    </>
+  );
+}
+--- sol
+import { useState } from "react";
+
+export default function App() {
+  const [count, setCount] = useState(0);
+  const inc = () => setCount((c) => c + 1);
+  return (
+    <>
+      <output>{count}</output>
+      <button onClick={inc}>+1</button>
+      <button onClick={() => { inc(); inc(); inc(); }}>+3</button>
+      <button onClick={() => setCount(0)} disabled={count === 0}>歸零</button>
+    </>
+  );
+}
+--- hints
+setCount(count + 1) 連叫三次只會加 1，因為三次的 count 都一樣。
+用 setCount((c) => c + 1) 就能正確累加。
+--- tests
+一開始 ;; [text("output"), btn("歸零").disabled] ==> ["0", true]
+加一 ;; (await click(btn("+1")), text("output")) ==> "1"
+加三 ;; (await click(btn("+3")), text("output")) ==> "4"
+歸零 ;; (await click(btn("歸零")), [text("output"), btn("歸零").disabled]) ==> ["0", true]
+### 互動區 | 表單與資料流
+=== input | 受控輸入框 | 叛逆蟲
+讓 state 控制輸入框的內容，叫**受控元件**：
+
+```jsx
+import { useState } from "react";
+export default function App() {
+  const [text, setText] = useState("");
+  return (
+    <label>
+      留言 <input value={text} onChange={(e) => setText(e.target.value)} />
+      還可以打 {20 - text.length} 字
+    </label>
+  );
+}
+```
+
+**能從別的 state 算出來的，就不要再存一份。**像剩餘字數，直接算就好，存兩份遲早會不同步。
+--- task
+做留言框：`<textarea>` 標籤是「留言」，最多 20 字。`.left` 顯示「剩 N 字」；超過時變成「超過 N 字」。內容是空白或超過時，「送出」停用。送出後（表單的 submit）把留言加進下面的 `<ul>`，並清空輸入框。
+--- start
+import { useState } from "react";
+
+export default function App() {
+  const [text, setText] = useState("");
+  return (
+    <form>
+      <label>留言 <textarea /></label>
+      <p className="left"></p>
+      <button>送出</button>
+    </form>
+  );
+}
+--- sol
+import { useState } from "react";
+
+export default function App() {
+  const [text, setText] = useState("");
+  const [items, setItems] = useState([]);
+  const left = 20 - text.length;
+
+  function submit(e) {
+    e.preventDefault();
+    setItems([...items, { id: items.length, text }]);
+    setText("");
+  }
+  return (
+    <>
+      <form onSubmit={submit}>
+        <label>留言 <textarea value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <p className="left">{left >= 0 ? `剩 ${left} 字` : `超過 ${-left} 字`}</p>
+        <button disabled={!text.trim() || left < 0}>送出</button>
+      </form>
+      <ul>{items.map((i) => <li key={i.id}>{i.text}</li>)}</ul>
+    </>
+  );
+}
+--- hints
+剩幾個字用算的，不需要另外的 state。
+加進陣列要做新的：setItems([...items, 新的])，不要用 push。
+表單的 onSubmit 裡先 e.preventDefault()。
+--- tests
+一開始 ;; [text(".left"), btn("送出").disabled] ==> ["剩 20 字", true]
+打字 ;; (await type("textarea", "你好"), [text(".left"), btn("送出").disabled]) ==> ["剩 18 字", false]
+超過 ;; (await type("textarea", "a".repeat(23)), [text(".left"), btn("送出").disabled]) ==> ["超過 3 字", true]
+送出 ;; (await type("textarea", "讚"), await submit("form"), [$$("li").map(l => l.textContent), $("textarea").value]) ==> [["讚"], ""]
+沒有重新載入 ;; RELOAD ==> 0
+=== lift | 把 state 往上搬 | 各說各話蟲
+兩個元件要用同一份資料，就把 state 放到**共同的上層**，用 props 往下傳資料、往下傳函式讓小孩通知：
+
+```jsx
+import { useState } from "react";
+function Slider({ value, onChange }) {
+  return <input type="range" value={value} onChange={(e) => onChange(Number(e.target.value))} />;
+}
+export default function App() {
+  const [v, setV] = useState(30);
+  return <><Slider value={v} onChange={setV} /><p>{v}%</p></>;
+}
+```
+
+資料往下流、事件往上傳。更新陣列裡的一項，用 `map` 做新的陣列，不要直接改。
+--- task
+做購物車：`Product({ item, onChange })` 顯示名稱、數量，和 `aria-label` 為「增加 名稱」「減少 名稱」的按鈕，數量 0 時減少要停用。`App` 管理全部數量（茶 30 元、蛋糕 90 元，都從 0 開始），`#total` 顯示「總共 N 元」。
+--- start
+import { useState } from "react";
+
+const START = [
+  { id: 1, name: "茶", price: 30, qty: 0 },
+  { id: 2, name: "蛋糕", price: 90, qty: 0 },
+];
+
+function Product({ item, onChange }) {
+  return <li>{item.name}</li>;
+}
+export default function App() {
+  return <ul></ul>;
+}
+--- sol
+import { useState } from "react";
+
+const START = [
+  { id: 1, name: "茶", price: 30, qty: 0 },
+  { id: 2, name: "蛋糕", price: 90, qty: 0 },
+];
+
+function Product({ item, onChange }) {
+  return (
+    <li>
+      {item.name}
+      <button aria-label={`減少 ${item.name}`} disabled={item.qty === 0} onClick={() => onChange(item.qty - 1)}>−</button>
+      <output>{item.qty}</output>
+      <button aria-label={`增加 ${item.name}`} onClick={() => onChange(item.qty + 1)}>+</button>
+    </li>
+  );
+}
+export default function App() {
+  const [items, setItems] = useState(START);
+  const setQty = (id, qty) => setItems(items.map((i) => (i.id === id ? { ...i, qty } : i)));
+  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  return (
+    <>
+      <ul>{items.map((i) => <Product key={i.id} item={i} onChange={(qty) => setQty(i.id, qty)} />)}</ul>
+      <p id="total">總共 {total} 元</p>
+    </>
+  );
+}
+--- hints
+Product 不要有自己的 state，按下時呼叫 onChange(新的數量)。
+總金額用 reduce 直接算，不用存。
+--- tests
+一開始 ;; [$$("li").length, text("#total"), btn("減少 茶").disabled] ==> [2, "總共 0 元", true]
+加兩杯茶一塊蛋糕 ;; (await click(btn("增加 茶")), await click(btn("增加 茶")), await click(btn("增加 蛋糕")), text("#total")) ==> "總共 150 元"
+減少 ;; (await click(btn("減少 茶")), text("#total")) ==> "總共 120 元"
+沒有改到原本的資料 ;; START.map(i => i.qty) ==> [0, 0]
+=== effect | 跟外面的世界同步 | 無限迴圈魔王
+元件要跟 React **外面**的東西同步時（網路、計時器、瀏覽器 API），用 `useEffect`：
+
+```jsx
+import { useState, useEffect } from "react";
+export default function App() {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSec((s) => s + 1), 1000);
+    return () => clearInterval(id);        // 離開時收拾
+  }, []);                                  // 相依清單
+  return <p>{sec} 秒</p>;
+}
+```
+
+- 相依清單 `[]`：只在出現時跑一次。`[id]`：id 改變時重跑。**沒寫：每次重畫都跑**，常常變無限迴圈。
+- 回傳的函式會在下次重跑之前和元件消失時執行。
+- 能直接算出來的東西，不需要 effect。
+--- task
+`User({ id })` 從 `https://api.dojo.test/users/編號` 拿資料。載入中顯示「載入中…」，成功顯示 `<h2>` 名字，失敗（含 404）顯示「找不到使用者」。id 改變時重新拿，而且**舊的結果不能蓋掉新的**。`App` 已經寫好。
+--- start
+import { useState, useEffect } from "react";
+
+function User({ id }) {
+  return <p>載入中…</p>;
+}
+export default function App() {
+  const [id, setId] = useState(1);
+  return (
+    <>
+      <button onClick={() => setId(1)}>一號</button>
+      <button onClick={() => setId(2)}>二號</button>
+      <button onClick={() => setId(99)}>九十九號</button>
+      <div id="user"><User id={id} /></div>
+    </>
+  );
+}
+--- sol
+import { useState, useEffect } from "react";
+
+function User({ id }) {
+  const [state, setState] = useState({ status: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+    setState({ status: "loading" });
+    fetch(`https://api.dojo.test/users/${id}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((user) => alive && setState({ status: "ok", user }))
+      .catch(() => alive && setState({ status: "error" }));
+    return () => { alive = false; };
+  }, [id]);
+
+  if (state.status === "loading") return <p>載入中…</p>;
+  if (state.status === "error") return <p>找不到使用者</p>;
+  return <h2>{state.user.name}</h2>;
+}
+export default function App() {
+  const [id, setId] = useState(1);
+  return (
+    <>
+      <button onClick={() => setId(1)}>一號</button>
+      <button onClick={() => setId(2)}>二號</button>
+      <button onClick={() => setId(99)}>九十九號</button>
+      <div id="user"><User id={id} /></div>
+    </>
+  );
+}
+--- hints
+effect 裡用 let alive = true;，收拾時設成 false，之後回來的結果就不理它。
+相依清單放 [id]。
+effect 的函式本身不能是 async，用 .then，或在裡面另外定義 async 函式。
+--- tests
+拿到第一位 ;; (await wait(300), text("#user")) ==> "小蛇"
+換人時先顯示載入中 ;; (await click(btn("二號")), text("#user")) ==> "載入中…"
+拿到第二位 ;; (await wait(300), text("#user")) ==> "阿貓"
+找不到 ;; (await click(btn("九十九號")), await wait(300), text("#user")) ==> "找不到使用者"
+快速切換以最後為準 ;; (await click(btn("九十九號")), await click(btn("一號")), await wait(400), text("#user")) ==> "小蛇"
+有收拾 ;; /return\s*\(\)\s*=>|AbortController/.test(SRC)
+### 高手區 | 整理複雜的程式
+=== custom | 自己的 Hook | 複製貼上蟲
+兩個元件有一樣的邏輯，就抽成**自訂 Hook**：名字用 `use` 開頭的函式，裡面可以用其他 Hook。
+
+```jsx
+import { useState } from "react";
+function useToggle(start = false) {
+  const [on, setOn] = useState(start);
+  return [on, () => setOn((v) => !v)];
+}
+export default function App() {
+  const [open, toggle] = useToggle();
+  return <button onClick={toggle}>{open ? "開" : "關"}</button>;
+}
+```
+
+每個元件呼叫 Hook 都有**自己的** state，共用的是邏輯，不是資料。
+--- task
+寫 `useLocalStorage(key, initial)`，用法像 `useState`：第一次從 `localStorage` 讀（JSON 格式，沒有或壞掉就用 initial），值改變時存回去。回傳 `[value, setValue]`，也要支援 `setValue((v) => ...)`。`App` 已經寫好。
+--- start
+import { useState, useEffect } from "react";
+
+localStorage.setItem("visits", "41");
+localStorage.setItem("name", "{壞掉");
+
+function useLocalStorage(key, initial) {
+  return useState(initial);
+}
+export default function App() {
+  const [name, setName] = useLocalStorage("name", "訪客");
+  const [visits, setVisits] = useLocalStorage("visits", 0);
+  return (
+    <>
+      <input aria-label="名字" value={name} onChange={(e) => setName(e.target.value)} />
+      <button onClick={() => setVisits((v) => v + 1)}>來過 {visits} 次</button>
+    </>
+  );
+}
+--- sol
+import { useState, useEffect } from "react";
+
+localStorage.setItem("visits", "41");
+localStorage.setItem("name", "{壞掉");
+
+function useLocalStorage(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+  return [value, setValue];
+}
+export default function App() {
+  const [name, setName] = useLocalStorage("name", "訪客");
+  const [visits, setVisits] = useLocalStorage("visits", 0);
+  return (
+    <>
+      <input aria-label="名字" value={name} onChange={(e) => setName(e.target.value)} />
+      <button onClick={() => setVisits((v) => v + 1)}>來過 {visits} 次</button>
+    </>
+  );
+}
+--- hints
+useState 可以給函式：useState(() => 讀取)，只會在第一次執行。
+JSON.parse(null) 會得到 null，所以接 ?? initial。
+--- tests
+讀到存過的值 ;; text("button") ==> "來過 41 次"
+壞掉的用預設值 ;; $("input").value ==> "訪客"
+改變會存起來 ;; (await click("button"), [text("button"), localStorage.getItem("visits")]) ==> ["來過 42 次", "42"]
+文字也會存 ;; (await type("input", "Amy"), JSON.parse(localStorage.getItem("name"))) ==> "Amy"
+=== reducer | 狀態機 | 糾結蟲
+動作很多時，把「怎麼變」集中到一個函式 **reducer**：收舊狀態和動作，回傳新狀態。好處是它不碰畫面，很好測試。
+
+```jsx
+import { useReducer } from "react";
+function reducer(state, action) {
+  switch (action.type) {
+    case "add": return { ...state, n: state.n + action.by };
+    default: return state;
+  }
+}
+export default function App() {
+  const [state, dispatch] = useReducer(reducer, { n: 0 });
+  return <button onClick={() => dispatch({ type: "add", by: 5 })}>{state.n}</button>;
+}
+```
+--- task
+做可以復原的計分板。狀態是 `{ score, past }`，`past` 是以前的分數。寫 `reducer`：`{type: "add", points}` 加分並記住舊分數；`{type: "undo"}` 回到上一個分數（沒有就不變）。畫面：`<output>` 分數、按鈕「進球」加 2、「三分球」加 3、「復原」（沒得復原時停用）。
+--- start
+import { useReducer } from "react";
+
+export function reducer(state, action) {
+  return state;
+}
+export default function App() {
+  return <output>0</output>;
+}
+--- sol
+import { useReducer } from "react";
+
+export function reducer(state, action) {
+  switch (action.type) {
+    case "add":
+      return { score: state.score + action.points, past: [...state.past, state.score] };
+    case "undo":
+      if (state.past.length === 0) return state;
+      return { score: state.past.at(-1), past: state.past.slice(0, -1) };
+    default:
+      return state;
+  }
+}
+export default function App() {
+  const [state, dispatch] = useReducer(reducer, { score: 0, past: [] });
+  return (
+    <>
+      <output>{state.score}</output>
+      <button onClick={() => dispatch({ type: "add", points: 2 })}>進球</button>
+      <button onClick={() => dispatch({ type: "add", points: 3 })}>三分球</button>
+      <button onClick={() => dispatch({ type: "undo" })} disabled={state.past.length === 0}>復原</button>
+    </>
+  );
+}
+--- hints
+past: [...state.past, state.score] 把舊分數接在後面。
+復原：分數是 past 的最後一個，past 切掉最後一個。
+--- tests
+reducer 加分 ;; reducer({ score: 5, past: [1] }, { type: "add", points: 2 }) ==> { score: 7, past: [1, 5] }
+reducer 沒得復原 ;; reducer({ score: 5, past: [] }, { type: "undo" }) ==> { score: 5, past: [] }
+一開始 ;; [text("output"), btn("復原").disabled] ==> ["0", true]
+得分 ;; (await click(btn("進球")), await click(btn("三分球")), text("output")) ==> "5"
+復原兩次 ;; (await click(btn("復原")), await click(btn("復原")), [text("output"), btn("復原").disabled]) ==> ["0", true]
+=== context | 不用一層一層傳 | 傳話蟲
+很多層都要用的資料（主題、登入的人、語言），用 **Context** 直接給：
+
+```jsx
+import { createContext, useContext } from "react";
+const Theme = createContext("light");
+function Button() {
+  return <button className={useContext(Theme)}>按我</button>;
+}
+export default function App() {
+  return <Theme.Provider value="dark"><Button /></Theme.Provider>;
+}
+```
+
+不要什麼都放 Context：值一變，所有用到的元件都會重畫。只差一兩層的話，用 props 就好。
+--- task
+做登入狀態：`AuthProvider` 管理 `user`（一開始 null），提供 `{ user, login(name), logout() }`；`useAuth()` 拿到它，**在 Provider 外面用要丟錯**，訊息含 `AuthProvider`。`Header`：沒登入顯示「登入」按鈕（登入成 `小蛇`）；登入後顯示「嗨，小蛇」和「登出」。`Page`：登入後才顯示「會員內容」，否則「請先登入」。
+--- start
+import { createContext, useContext, useState } from "react";
+
+function Header() {
+  return <header></header>;
+}
+function Page() {
+  return <main></main>;
+}
+export default function App() {
+  return (
+    <>
+      <Header />
+      <Page />
+    </>
+  );
+}
+--- sol
+import { createContext, useContext, useState } from "react";
+
+const AuthContext = createContext(null);
+
+function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const value = { user, login: setUser, logout: () => setUser(null) };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+function useAuth() {
+  const auth = useContext(AuthContext);
+  if (!auth) throw new Error("useAuth 要放在 AuthProvider 裡面");
+  return auth;
+}
+function Header() {
+  const { user, login, logout } = useAuth();
+  return (
+    <header>
+      {user ? <>嗨，{user} <button onClick={logout}>登出</button></> : <button onClick={() => login("小蛇")}>登入</button>}
+    </header>
+  );
+}
+function Page() {
+  const { user } = useAuth();
+  return <main>{user ? "會員內容" : "請先登入"}</main>;
+}
+export default function App() {
+  return (
+    <AuthProvider>
+      <Header />
+      <Page />
+    </AuthProvider>
+  );
+}
+--- hints
+createContext(null)，useAuth 拿到 null 就代表在 Provider 外面，丟錯。
+App 裡用 <AuthProvider> 把 Header 和 Page 包起來。
+--- tests
+還沒登入 ;; [text("main"), !!btn("登入")] ==> ["請先登入", true]
+登入 ;; (await click(btn("登入")), [text("main"), text("header").includes("嗨，小蛇")]) ==> ["會員內容", true]
+登出 ;; (await click(btn("登出")), text("main")) ==> "請先登入"
+外面用會丟錯 ;; (() => { try { ReactDOMServerLike(); } catch (e) { return e.message; } function ReactDOMServerLike() { let m = ""; class Trap extends React.Component { state = {}; static getDerivedStateFromError(e) { m = e.message; return { x: 1 }; } render() { return this.state.x ? null : React.createElement(Header); } } const d = document.createElement("div"); ReactDOM.flushSync(() => ReactDOM.createRoot(d).render(React.createElement(Trap))); throw new Error(m); } })().includes("AuthProvider")
+=== memo | 別白做工 | 過勞蟲
+元件重畫時，裡面的每一行都會重跑。真的很慢的計算才需要記住：
+
+```jsx
+import { useMemo, useState, useRef } from "react";
+export default function App() {
+  const [n, setN] = useState(3);
+  const box = useRef(null);                                   // 拿到真正的元素
+  const total = useMemo(() => { let s = 0; for (let i = 0; i < n * 1e5; i++) s += i; return s; }, [n]);
+  return <><input ref={box} defaultValue="x" /><button onClick={() => { setN(n + 1); box.current.focus(); }}>{total}</button></>;
+}
+```
+
+- `useMemo(計算, [相依])`：相依沒變就用上次的結果。
+- `useRef`：記住一個值，**改它不會重畫**；也能拿到 DOM 元素。
+
+先寫清楚，量過真的慢再加，不要到處都包 `useMemo`。
+--- task
+`slowSort`（已給）很慢。讓它只在 `list` 或排序方向改變時才執行，打字時不要重算。按「清空」後，搜尋框要變空而且拿到焦點。排序方向用「反過來」按鈕切換。
+--- start
+import { useState, useMemo, useRef } from "react";
+
+const list = ["茶", "咖啡", "果汁"];
+let sorts = 0;
+function slowSort(items, desc) {
+  sorts++;
+  const out = [...items].sort((a, b) => a.length - b.length || a.localeCompare(b, "zh"));
+  return desc ? out.reverse() : out;
+}
+
+export default function App() {
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(false);
+  const sorted = slowSort(list, desc);
+  return (
+    <>
+      <input aria-label="搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button>清空</button>
+      <button onClick={() => setDesc(!desc)}>反過來</button>
+      <ul>{sorted.filter((x) => x.includes(q)).map((x) => <li key={x}>{x}</li>)}</ul>
+    </>
+  );
+}
+--- sol
+import { useState, useMemo, useRef } from "react";
+
+const list = ["茶", "咖啡", "果汁"];
+let sorts = 0;
+function slowSort(items, desc) {
+  sorts++;
+  const out = [...items].sort((a, b) => a.length - b.length || a.localeCompare(b, "zh"));
+  return desc ? out.reverse() : out;
+}
+
+export default function App() {
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(false);
+  const box = useRef(null);
+  const sorted = useMemo(() => slowSort(list, desc), [desc]);
+  return (
+    <>
+      <input ref={box} aria-label="搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button onClick={() => { setQ(""); box.current.focus(); }}>清空</button>
+      <button onClick={() => setDesc(!desc)}>反過來</button>
+      <ul>{sorted.filter((x) => x.includes(q)).map((x) => <li key={x}>{x}</li>)}</ul>
+    </>
+  );
+}
+--- hints
+useMemo(() => slowSort(list, desc), [desc])
+把 ref 放到 input 上，box.current 就是那個元素。
+--- tests
+打字不重算 ;; await (async () => { const n = sorts; await type("input", "茶"); await type("input", "咖"); return [sorts - n, $$("li").map(l => l.textContent)]; })() ==> [0, ["咖啡"]]
+清空並拿到焦點 ;; (btn("反過來").focus(), await click(btn("清空")), [$("input").value, document.activeElement === $("input"), $$("li").length]) ==> ["", true, 3]
+反過來會重算 ;; (await click(btn("反過來")), text("li:last-child")) ==> "茶"
+=== final | 投票 App | 積木大魔王 | tsx
+最後一關用 **TypeScript** 寫 React，這是現在業界最常見的組合。只多了幾件事：props 要有型別、`useState<型別>()`、事件型別像 `React.FormEvent`。
+
+```tsx
+type Props = { label: string; onPick?: () => void };
+function Chip({ label, onPick }: Props) {
+  return <button onClick={onPick}>{label}</button>;
+}
+export default function App() {
+  return <Chip label="選我" />;
+}
+```
+--- task
+做即時投票：
+1. 表單新增選項（標籤「新選項」）：空白或重複（去空白後比較）不加入，並在 `role="alert"` 顯示「選項不能空白」或「已經有了」；成功就清空輸入框和錯誤。
+2. 一開始有「茶」和「咖啡」，都是 0 票。每項一個 `<li>`，有按鈕「投給 名稱」，和 `<meter>`（value 是得票率 0 到 1，總票數 0 時是 0），加上文字「N 票」。
+3. 票數多的排前面，一樣多保持加入順序。
+4. `#total` 顯示「共 N 票」。
+5. 型別檢查要通過，不用 `any`。
+--- start
+import { useState } from "react";
+
+type Option = { name: string; votes: number };
+
+export default function App() {
+  const [options, setOptions] = useState<Option[]>([
+    { name: "茶", votes: 0 },
+    { name: "咖啡", votes: 0 },
+  ]);
+  return <ul></ul>;
+}
+--- sol
+import { useState } from "react";
+
+type Option = { name: string; votes: number };
+type RowProps = { option: Option; total: number; onVote: () => void };
+
+function Row({ option, total, onVote }: RowProps) {
+  return (
+    <li>
+      <button onClick={onVote}>投給 {option.name}</button>
+      <meter value={total ? option.votes / total : 0} aria-label={`${option.name}得票率`} />
+      {option.votes} 票
+    </li>
+  );
+}
+
+export default function App() {
+  const [options, setOptions] = useState<Option[]>([
+    { name: "茶", votes: 0 },
+    { name: "咖啡", votes: 0 },
+  ]);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+
+  const total = options.reduce((s, o) => s + o.votes, 0);
+  const sorted = [...options].sort((a, b) => b.votes - a.votes);
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    const name = text.trim();
+    if (!name) return setError("選項不能空白");
+    if (options.some((o) => o.name === name)) return setError("已經有了");
+    setOptions([...options, { name, votes: 0 }]);
+    setText("");
+    setError("");
+  }
+  const vote = (name: string) =>
+    setOptions((all) => all.map((o) => (o.name === name ? { ...o, votes: o.votes + 1 } : o)));
+
+  return (
+    <main>
+      <form onSubmit={add}>
+        <label>新選項 <input value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <button>新增</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <ul>{sorted.map((o) => <Row key={o.name} option={o} total={total} onVote={() => vote(o.name)} />)}</ul>
+      <p id="total">共 {total} 票</p>
+    </main>
+  );
+}
+--- hints
+排序前先複製：[...options].sort(...)，sort 會改到原本的陣列。
+總票數、排序、得票率都用算的，不用存成 state。
+先做 2 和 4，會動了再加表單。
+--- tests
+一開始 ;; [$$("li").length, text("#total"), $("meter").value] ==> [2, "共 0 票", 0]
+投票後排到前面 ;; (await click(btn("投給 咖啡")), [text("li").includes("咖啡"), text("li").includes("1 票"), $("meter").value]) ==> [true, true, 1]
+新增選項 ;; (await type("input", " 果汁 "), await submit("form"), [$$("li").length, $("input").value]) ==> [3, ""]
+重複會提醒 ;; (await type("input", "茶 "), await submit("form"), [text('[role="alert"]'), $$("li").length]) ==> ["已經有了", 3]
+空白會提醒 ;; (await type("input", "  "), await submit("form"), text('[role="alert"]')) ==> "選項不能空白"
+成功後錯誤消失 ;; (await type("input", "水"), await submit("form"), $$('[role="alert"]').filter(e => e.textContent).length) ==> 0
+總票數 ;; (await click(btn("投給 茶")), await click(btn("投給 茶")), [text("#total"), text("li").includes("茶")]) ==> ["共 3 票", true]
+沒有用 any ;; !/:\s*any\b|<any>|as any/.test(SRC)

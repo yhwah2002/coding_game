@@ -1,0 +1,607 @@
+### The Coast | Swift's basic moves
+=== start | First flight | Fledgling Bug
+**Swift** is the language Apple uses for iPhone, iPad and Mac apps. It is concise to write and catches many mistakes before the program runs.
+
+```run
+let name = "Slink"          // constant, cannot change
+var level = 1             // variable, can change
+level += 1
+print("\(name) reached level \(level)")
+```
+
+- **Use `let` by default**, and `var` only for things that really change.
+- Put variables in strings with `\( )`.
+- Types are worked out for you. You can also write them: `var price: Double = 30`.
+- Whole numbers and decimals cannot be mixed directly. Convert: `Double(level) * 1.5`.
+--- task
+Declare the constants `slices` as 8 and `people` as 3. Work out `each` (slices per person, whole number), `left` (slices left over) and `average` (a Double, the average). Finally print `2 each, 2 left`, using the variables.
+--- start
+let slices = 8
+let people = 3
+--- sol
+let slices = 8
+let people = 3
+let each = slices / people
+let left = slices % people
+let average = Double(slices) / Double(people)
+print("\(each) each, \(left) left")
+--- hints
+A whole number divided by a whole number drops the decimals. % is the remainder.
+Convert both: Double(slices) / Double(people)
+--- tests
+Slices each ;; each ==> 2
+Slices left ;; left ==> 2
+Average is a decimal ;; average > 2.66 && average < 2.67
+Prints the right text ;; js: LINES[0] ==> "2 each, 2 left"
+Uses the variables ;; js: /\\\(each\)/.test(SRC)
+=== control | Forks and circles | Lost Flight Bug
+```run
+let score = 85
+if score >= 60 {
+    print("Passed")
+}
+switch score {
+case 90...: print("Great")
+case 60..<90: print("Fine")
+default: print("Keep going")
+}
+for i in 1...3 { print(i) }
+for name in ["A", "B"] { print(name) }
+```
+
+- `1...3` includes 3, `1..<3` does not.
+- A `switch` must cover every possibility, and needs no `break`.
+--- task
+Write `func fizz(_ n: Int) -> [String]`, which returns an array of strings from 1 to n: `"Fizz"` for multiples of 3, `"Buzz"` for multiples of 5, `"FizzBuzz"` for both, and otherwise the number as text, `String(i)`. Add with `result.append(...)`.
+--- start
+func fizz(_ n: Int) -> [String] {
+    var result: [String] = []
+
+    return result
+}
+--- sol
+func fizz(_ n: Int) -> [String] {
+    var result: [String] = []
+    for i in 1...n {
+        if i % 15 == 0 {
+            result.append("FizzBuzz")
+        } else if i % 3 == 0 {
+            result.append("Fizz")
+        } else if i % 5 == 0 {
+            result.append("Buzz")
+        } else {
+            result.append(String(i))
+        }
+    }
+    return result
+}
+--- hints
+Check for multiples of both 3 and 5 first.
+--- tests
+First five ;; fizz(5) ==> ["1", "2", "Fizz", "4", "Buzz"]
+Fifteenth ;; fizz(15)[14] ==> "FizzBuzz"
+Count ;; fizz(30).count ==> 30
+=== functions | Reads like a sentence | Nameless Bug
+In Swift you write the parameter names when calling a function, so it reads like a sentence:
+
+```run
+func greet(_ name: String, times: Int = 1) -> String {
+    String(repeating: "Hi, \(name)! ", count: times)
+}
+print(greet("Slink"))
+print(greet("Slink", times: 2))
+
+func move(from start: Int, to end: Int) -> Int { end - start }
+print(move(from: 3, to: 10))
+```
+
+- `_` means no name is needed when calling.
+- `from start`: it is called `from` outside and `start` inside.
+- With only one line, `return` can be left out.
+--- task
+Write `price`, called as `price(of: 100, quantity: 3)`. Both are `Int`, `quantity` defaults to 1, and there is also `discount: Double`, 0 by default (0.1 means 10% off). Return an `Int`, rounded with `Int((...).rounded())`.
+--- start
+func price() -> Int {
+    0
+}
+--- sol
+func price(of base: Int, quantity: Int = 1, discount: Double = 0) -> Int {
+    Int((Double(base * quantity) * (1 - discount)).rounded())
+}
+--- hints
+It is of outside and base inside: of base: Int.
+Convert to Double before multiplying: Double(base * quantity) * (1 - discount)
+--- tests
+Price only ;; price(of: 100) ==> 100
+Quantity ;; price(of: 100, quantity: 3) ==> 300
+Discount ;; price(of: 100, quantity: 3, discount: 0.1) ==> 270
+Rounding ;; price(of: 33, discount: 0.5) ==> 17
+=== optional | Maybe nothing | Void Boss
+In other languages, forgetting to check for empty values is the top cause of crashes. Swift solves it with types: `String?` means "maybe text, maybe `nil`", and **you cannot use it until you unwrap it**.
+
+```run
+let ages = ["Amy": 20]
+let a = ages["Bob"]            // Int?, may be missing
+if let a { print("Found", a) } else { print("Missing") }
+print(ages["Amy"] ?? 0)        // 0 if missing
+
+func half(_ text: String) -> Int? {
+    guard let n = Int(text) else { return nil }   // leave early if it does not fit
+    return n / 2
+}
+print(half("10") ?? -1, half("x") ?? -1)
+```
+
+`!` means "I promise it is there". If you are wrong it crashes, so use it rarely.
+--- task
+`users` is `[String: [String: String]]` (name → data). Write `func cityLength(_ name: String) -> Int?`: return nil if there is no such person or they have no `"city"`, otherwise the number of characters in the city. Write `func add(_ a: String, _ b: String) -> String`: if both are whole numbers return their sum as text, otherwise return `"not a number"`. Do not unwrap with `!`.
+--- start
+let users = ["Amy": ["city": "LA"], "Bob": [:]]
+
+func cityLength(_ name: String) -> Int? {
+    return nil
+}
+func add(_ a: String, _ b: String) -> String {
+    return ""
+}
+--- sol
+let users = ["Amy": ["city": "LA"], "Bob": [:]]
+
+func cityLength(_ name: String) -> Int? {
+    guard let user = users[name], let city = user["city"] else { return nil }
+    return city.count
+}
+func add(_ a: String, _ b: String) -> String {
+    guard let x = Int(a), let y = Int(b) else { return "not a number" }
+    return String(x + y)
+}
+--- hints
+One guard can unwrap several, separated by commas.
+You can also write users[name]?["city"]?.count.
+--- tests
+Has a city ;; cityLength("Amy") ?? -1 ==> 2
+No such person ;; cityLength("Zed") == nil
+No city ;; cityLength("Bob") == nil
+Adds ;; add("3", "4") ==> "7"
+Not a number ;; add("3", "x") ==> "not a number"
+No forced unwrapping ;; js: !/[\w\])]!(?!=)/.test(SRC)
+### The Clouds | Designing your own types
+=== collections | A flock at a time | Flock Bug
+```run
+let nums = [3, 1, 2]
+print(nums.map { $0 * 10 })
+print(nums.filter { $0 > 1 })
+print(nums.reduce(0, +))
+print(nums.sorted(by: >))
+print(["1", "x", "3"].compactMap { Int($0) })   // drop those that cannot convert
+
+var counts: [String: Int] = [:]
+for w in ["a", "b", "a"] { counts[w, default: 0] += 1 }
+print(counts["a"]!)
+```
+
+`{ $0 * 10 }` is a **closure**: a small piece of code you can pass around, where `$0` is the first argument.
+--- task
+Write `func topWords(_ text: String, _ n: Int) -> [String]`: split at spaces (`text.split(separator: " ")`), make everything lowercase, and return the n most frequent words, in alphabetical order when tied.
+--- start
+func topWords(_ text: String, _ n: Int) -> [String] {
+    return []
+}
+--- sol
+func topWords(_ text: String, _ n: Int) -> [String] {
+    var counts: [String: Int] = [:]
+    for w in text.lowercased().split(separator: " ") {
+        counts[String(w), default: 0] += 1
+    }
+    let sorted = counts.sorted { a, b in
+        a.value != b.value ? a.value > b.value : a.key < b.key
+    }
+    return Array(sorted.prefix(n)).map { $0.key }
+}
+--- hints
+After sorting a dictionary, each item has .key and .value.
+Sorting: if the counts differ compare counts, otherwise compare keys.
+Take the first n: prefix(n).
+--- tests
+Most frequent ;; topWords("go swift Go rust go swift", 2) ==> ["go", "swift"]
+Ties go by letter ;; topWords("b a c", 3) ==> ["a", "b", "c"]
+Empty string ;; topWords("", 3) ==> []
+=== structs | Copied, not shared | Shadow Clone Bug
+A **struct** is a **value type**: assigning it makes a copy, and the two do not affect each other. A **class** is a **reference type**: everyone holds the same one.
+
+```run
+struct Point { var x = 0 }
+var a = Point()
+var b = a
+b.x = 9
+print(a.x, b.x)          // 0 9
+
+class Box { var x = 0 }
+let c = Box()
+let d = c
+d.x = 9
+print(c.x, d.x)          // 9 9
+```
+
+- **Use a struct by default**, and a class only when state must be shared.
+- In a struct, methods that change it must be marked `mutating`.
+- A **computed property** stores nothing. It is worked out each time it is used.
+--- task
+Write `struct Cart`: `var items: [(name: String, price: Int, qty: Int)] = []`; `mutating func add(_ name: String, price: Int, qty: Int = 1)`; and the computed properties `total` (total amount) and `isFree` (free shipping when the total reaches 500).
+--- start
+struct Cart {
+    var items: [(name: String, price: Int, qty: Int)] = []
+}
+--- sol
+struct Cart {
+    var items: [(name: String, price: Int, qty: Int)] = []
+
+    var total: Int {
+        items.reduce(0) { $0 + $1.price * $1.qty }
+    }
+    var isFree: Bool { total >= 500 }
+
+    mutating func add(_ name: String, price: Int, qty: Int = 1) {
+        items.append((name: name, price: price, qty: qty))
+    }
+}
+var demo = Cart()
+demo.add("tea", price: 30, qty: 2)
+print(demo.total)
+--- hints
+A computed property: var total: Int { ... }, with no equals sign.
+reduce(0) { $0 + $1.price * $1.qty }
+--- setup
+var _c = Cart(); _c.add("tea", price: 30, qty: 2); _c.add("cake", price: 90)
+var _d = _c; _d.add("laptop", price: 1000)
+--- tests
+Total amount ;; _c.total ==> 150
+Not free yet ;; _c.isFree ==> false
+Copies do not affect each other ;; [_c.total, _d.total] ==> [150, 1150]
+Free shipping ;; _d.isFree ==> true
+Empty ;; Cart().total ==> 0
+=== enums | Only these possibilities | Choice Boss
+In Swift, each case of an **enum** can carry data, which makes it perfect for describing "states":
+
+```run
+enum LoadState {
+    case loading
+    case failed(String)
+    case loaded([String])
+}
+func title(_ s: LoadState) -> String {
+    switch s {
+    case .loading: return "Loading"
+    case .failed(let why): return "Failed: \(why)"
+    case .loaded(let items): return "\(items.count) items"
+    }
+}
+print(title(.failed("no network")))
+```
+
+A function with `throws` can throw errors. Call it with `try` and catch with `do / catch`.
+--- task
+Define `enum OrderError: Error { case empty, tooMany(Int) }` and `enum Payment { case cash, card(last4: String) }`.
+Write `func order(_ qty: Int) throws -> Int`: throw `.empty` for 0 or less, `.tooMany(qty)` above 10, otherwise return `qty * 30`.
+Write `func receipt(_ qty: Int, _ pay: Payment) -> String`: on success `"$90, cash"` or `"$90, card 1234"`; for `.empty`, `"Nothing ordered"`; for `.tooMany`, `"12 is too many"`.
+--- start
+enum Payment { case cash, card(last4: String) }
+--- sol
+enum Payment { case cash, card(last4: String) }
+enum OrderError: Error { case empty, tooMany(Int) }
+
+func order(_ qty: Int) throws -> Int {
+    if qty <= 0 { throw OrderError.empty }
+    if qty > 10 { throw OrderError.tooMany(qty) }
+    return qty * 30
+}
+func receipt(_ qty: Int, _ pay: Payment) -> String {
+    do {
+        let total = try order(qty)
+        switch pay {
+        case .cash: return "$\(total), cash"
+        case .card(let last4): return "$\(total), card \(last4)"
+        }
+    } catch OrderError.empty {
+        return "Nothing ordered"
+    } catch OrderError.tooMany(let n) {
+        return "\(n) is too many"
+    } catch {
+        return "Other error"
+    }
+}
+--- hints
+You can catch separately: catch OrderError.tooMany(let n) { ... }
+Finish with a catch without conditions for any other error.
+--- tests
+Cash ;; receipt(3, .cash) ==> "$90, cash"
+Card ;; receipt(3, .card(last4: "1234")) ==> "$90, card 1234"
+Nothing ordered ;; receipt(0, .cash) ==> "Nothing ordered"
+Too many ;; receipt(12, .cash) ==> "12 is too many"
+Works with try? ;; (try? order(99)) == nil
+=== protocols | An agreed set of skills | Costume Bug
+A **protocol** is an agreement: every type that follows it must have these things. Swift likes to combine abilities this way instead of inheriting on and on.
+
+```run
+protocol Shape { var area: Double { get } }
+extension Shape {
+    var label: String { "Area \(area)" }      // free for everyone who conforms
+}
+struct Square: Shape {
+    let side: Double
+    var area: Double { side * side }
+}
+print(Square(side: 3).label)
+```
+
+Common built-in protocols: `Equatable` (can use ==), `Comparable`, `Hashable`, `Codable` (to JSON), `Identifiable` (used by SwiftUI lists).
+--- task
+Define `protocol Playable` with `var title: String { get }` and `var seconds: Int { get }`. Use an extension to give it `duration` in the form `minutes:seconds`, with two digits for the seconds, such as `3:05` (use `String(format: "%d:%02d", a, b)`). Make `struct Song` and `struct Podcast` (which also has `host: String`; its title shows as `host: name` through a computed property, and the stored name is called `name`). Write the generic function `longest<T: Playable>(_ items: [T]) -> T?`.
+--- start
+protocol Playable {
+    var title: String { get }
+}
+--- sol
+import Foundation
+
+protocol Playable {
+    var title: String { get }
+    var seconds: Int { get }
+}
+extension Playable {
+    var duration: String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
+}
+struct Song: Playable {
+    let title: String
+    let seconds: Int
+}
+struct Podcast: Playable {
+    let host: String
+    let name: String
+    let seconds: Int
+    var title: String { "\(host): \(name)" }
+}
+func longest<T: Playable>(_ items: [T]) -> T? {
+    items.max { $0.seconds < $1.seconds }
+}
+--- hints
+max(by:) with a trailing closure: items.max { $0.seconds < $1.seconds }. An empty array gives nil.
+--- tests
+Song length ;; Song(title: "a", seconds: 185).duration ==> "3:05"
+Podcast title ;; Podcast(host: "Amy", name: "Code talk", seconds: 60).title ==> "Amy: Code talk"
+Podcasts have a length too ;; Podcast(host: "A", name: "b", seconds: 3600).duration ==> "60:00"
+The longest ;; longest([Song(title: "a", seconds: 5), Song(title: "b", seconds: 9)])?.title ?? "" ==> "b"
+Empty ;; longest([] as [Song]) == nil
+### Sky City | Building apps with SwiftUI
+=== view | Your first screen | White Screen Bug
+**SwiftUI** is a lot like React: the screen is a function of the data. The phone shows the result.
+
+```run
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Hi, Slink").font(.title)
+            Text("Time to code again").foregroundStyle(.secondary)
+        }
+        .padding()
+    }
+}
+```
+
+- `VStack` stacks vertically, `HStack` horizontally, `ZStack` on top of each other.
+- What follows, like `.font()` and `.padding()`, is a **modifier**, and **the order matters**: with padding before background, the background includes the padding.
+--- task
+Make a business card: a `VStack` with `Image(systemName: "person.fill")`, the name "Slink" with `.font(.title)`, "Python developer", and finally an `HStack` with two `Text`s: "Taipei" and "For hire".
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        Text("")
+    }
+}
+--- sol
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "person.fill")
+            Text("Slink").font(.title)
+            Text("Python developer").foregroundStyle(.secondary)
+            HStack {
+                Text("Taipei")
+                Text("For hire")
+            }
+        }
+        .padding()
+    }
+}
+--- hints
+The HStack goes at the end inside the VStack.
+--- tests
+Order of the text ;; js: ui.texts().filter(t => t !== 'person.fill') ==> ["Slink", "Python developer", "Taipei", "For hire"]
+Name is in title font ;; js: ui.mods("Slink").includes("font")
+Has the icon ;; js: ui.find("Image").length ==> 1
+Uses both layouts ;; js: [ui.find("VStack").length, ui.find("HStack").length] ==> [1, 1]
+=== state | A screen that moves | Frozen Bug
+When a variable marked `@State` changes, the screen updates by itself:
+
+```run
+import SwiftUI
+
+struct ContentView: View {
+    @State private var count = 0
+    @State private var name = ""
+
+    var body: some View {
+        VStack {
+            Text("Pressed \(count) times")
+            Button("Press me") { count += 1 }
+            TextField("Name", text: $name)
+            if !name.isEmpty { Text("Hi, \(name)") }
+        }
+    }
+}
+```
+
+`$name` is a **binding**: it hands both reading and writing to the text field. When passed to a child view, the child receives it with `@Binding`.
+--- task
+Make a tip calculator: `TextField("Amount", text: $amount)`; show `Tip N%`, starting at 10; the button "More" adds 5 and "Less" takes away 5, from 0 to 30; finally show `Total $N` (rounded), or "Enter an amount" when the amount is not a number.
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    @State private var amount = ""
+    @State private var tip = 10
+
+    var body: some View {
+        VStack {
+            TextField("Amount", text: $amount)
+        }
+    }
+}
+--- sol
+import SwiftUI
+
+struct ContentView: View {
+    @State private var amount = ""
+    @State private var tip = 10
+
+    var total: String {
+        guard let n = Double(amount) else { return "Enter an amount" }
+        return "Total $\(Int((n * Double(100 + tip) / 100).rounded()))"
+    }
+
+    var body: some View {
+        VStack {
+            TextField("Amount", text: $amount)
+            Text("Tip \(tip)%")
+            HStack {
+                Button("Less") { tip = max(tip - 5, 0) }
+                Button("More") { tip = min(tip + 5, 30) }
+            }
+            Text(total)
+        }
+        .padding()
+    }
+}
+--- hints
+Let a computed property total decide which sentence to show, and body stays clean.
+Keep it in range: min(tip + 5, 30), max(tip - 5, 0).
+--- tests
+At the start ;; js: [ui.texts().includes("Tip 10%"), ui.texts().includes("Enter an amount")] ==> [true, true]
+Enter an amount ;; js: (ui.input(0, "250"), ui.texts().includes("Total $275")) ==> true
+Raise the tip ;; js: (ui.tap("More"), [ui.texts().includes("Tip 15%"), ui.texts().includes("Total $288")]) ==> [true, true]
+At most 30 ;; js: (ui.tap("More"), ui.tap("More"), ui.tap("More"), ui.tap("More"), ui.texts().includes("Tip 30%")) ==> true
+At least 0 ;; js: (Array.from({ length: 8 }, () => ui.tap("Less")), ui.texts().includes("Tip 0%")) ==> true
+=== final | To-do app | Phoenix Grand Boss
+Put the model, state, list and separate components together, and this is what a real app looks like.
+
+```run
+import SwiftUI
+
+struct Fruit: Identifiable { let id: Int; let name: String }
+struct ContentView: View {
+    let fruits = [Fruit(id: 1, name: "Apple"), Fruit(id: 2, name: "Banana")]
+    var body: some View {
+        List {
+            ForEach(fruits) { f in Text(f.name) }
+        }
+    }
+}
+```
+
+This game runs on a practice Swift interpreter. After you clear it, paste the same code into Xcode on a Mac or Swift Playgrounds on an iPad.
+--- task
+Make a to-do app:
+1. `struct Todo: Identifiable` with `id: Int`, `title: String`, `done: Bool` (false by default).
+2. `TextField("New to-do", text:)` and a button "Add": add only if it is not empty after trimming (`.trimmingCharacters(in: .whitespaces)`), then clear the field.
+3. A `List` of every item, using a separate `struct TodoRow: View` that shows the title and a button: "Done" when unfinished, "Undo" when finished. Pressing it switches.
+4. Show `N left`, counting only the unfinished ones.
+5. A button "Clear done" that appears only when something is finished.
+--- start
+import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        VStack {
+            Text("0 left")
+        }
+    }
+}
+--- sol
+import SwiftUI
+
+struct Todo: Identifiable {
+    let id: Int
+    var title: String
+    var done = false
+}
+
+struct TodoRow: View {
+    let todo: Todo
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(todo.title)
+            Spacer()
+            Button(todo.done ? "Undo" : "Done") { toggle() }
+        }
+    }
+}
+
+struct ContentView: View {
+    @State private var todos: [Todo] = []
+    @State private var text = ""
+    @State private var nextId = 1
+
+    var left: Int { todos.filter { !$0.done }.count }
+
+    func add() {
+        let title = text.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { return }
+        todos.append(Todo(id: nextId, title: title))
+        nextId += 1
+        text = ""
+    }
+    func toggle(_ id: Int) {
+        if let i = todos.firstIndex(where: { $0.id == id }) {
+            todos[i].done.toggle()
+        }
+    }
+
+    var body: some View {
+        VStack {
+            HStack {
+                TextField("New to-do", text: $text)
+                Button("Add") { add() }
+            }
+            Text("\(left) left")
+            List {
+                ForEach(todos) { todo in
+                    TodoRow(todo: todo, toggle: { toggle(todo.id) })
+                }
+            }
+            if left < todos.count {
+                Button("Clear done") { todos.removeAll { $0.done } }
+            }
+        }
+        .padding()
+    }
+}
+--- hints
+TodoRow takes a todo and a closure let toggle: () -> Void, so the outside decides what pressing does.
+Find the position, then change it: todos.firstIndex(where: { $0.id == id })
+Clearing: todos.removeAll { $0.done }
+--- tests
+At the start ;; js: ui.texts().includes("0 left")
+Add two ;; js: (ui.input(0, " sign up "), ui.tap("Add"), ui.input(0, "find a team"), ui.tap("Add"), [ui.texts().includes("2 left"), ui.texts().includes("sign up"), ui.texts().includes("find a team")]) ==> [true, true, true]
+Blank is not added ;; js: (ui.input(0, "   "), ui.tap("Add"), ui.texts().includes("2 left")) ==> true
+No clear button while nothing is done ;; js: ui.find("Button").length ==> 3
+Finish one ;; js: (ui.tap("Done"), ui.texts().includes("1 left")) ==> true
+Clear the finished ;; js: (ui.tap("Clear done"), [ui.texts().includes("sign up"), ui.texts().includes("find a team"), ui.texts().includes("1 left")]) ==> [false, true, true]
+TodoRow is separate ;; js: /struct\s+TodoRow\s*:\s*View/.test(SRC) && ui.find("List").length ==> 1

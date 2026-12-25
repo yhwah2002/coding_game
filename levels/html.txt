@@ -1,0 +1,486 @@
+### 地基 | 網頁的骨架
+=== first | 第一個網頁 | 空白蟲
+**HTML** 描述「這裡有什麼」：這是標題、這是段落。樣子交給 CSS，動作交給 JavaScript。
+
+```run
+<h1>我的網站</h1>
+<p>這是<strong>重要</strong>的一段話。</p>
+```
+
+- 多數元素有開頭 `<p>` 和結尾 `</p>`，中間是內容。
+- `<h1>` 到 `<h6>` 是六層標題，一頁通常只有一個 `<h1>`。
+- 在程式裡按 Enter 不會換行，每段文字要自己包 `<p>`。
+--- task
+做一個自我介紹：一個 `<h1>` 寫你的名字，兩個 `<p>` 段落，其中一段用 `<strong>` 強調某個詞。
+--- start
+<h1></h1>
+--- sol
+<h1>小蛇</h1>
+<p>我正在學<strong>寫網頁</strong>。</p>
+<p>目標是參加黑客松。</p>
+--- hints
+標籤要成對：<p>內容</p>。
+<strong> 放在 <p> 裡面。
+--- tests
+有一個大標題 ;; $$("h1").length === 1 && text("h1").length > 0
+有兩段文字 ;; $$("p").filter(p => p.textContent.trim()).length >= 2
+有強調的詞 ;; $$("p strong").some(s => s.textContent.trim())
+=== document | 完整的一頁 | 骷髏蟲
+一個正式的網頁檔案，固定長這樣：
+
+```
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>分頁上的名字</title>
+</head>
+<body>
+  看得到的東西都在這裡
+</body>
+</html>
+```
+
+- `lang` 讓朗讀軟體用對的語言發音。
+- `charset` 沒寫，中文可能變亂碼。
+- `viewport` 沒寫，手機上字會小到看不見。**這行最常被忘記。**
+--- task
+寫一個完整的網頁：語言是 `zh-Hant`、有 charset 和 viewport、標題（title）是「我的作品集」，body 裡有 `<h1>`。
+--- start
+<!DOCTYPE html>
+<html>
+<head>
+</head>
+<body>
+</body>
+</html>
+--- sol
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的作品集</title>
+</head>
+<body>
+  <h1>我的作品集</h1>
+</body>
+</html>
+--- hints
+lang 寫在 <html lang="zh-Hant">。
+兩個 meta 都放在 head 裡，沒有結尾標籤。
+--- tests
+語言 ;; document.documentElement.lang ==> "zh-Hant"
+文字編碼 ;; document.characterSet === "UTF-8" && !!$("meta[charset]")
+手機設定 ;; ($("meta[name=viewport]")?.content ?? "").includes("width=device-width")
+分頁名稱 ;; document.title ==> "我的作品集"
+有大標題 ;; !!$("body h1")
+=== links | 連到全世界 | 斷鏈蟲
+```run
+<a href="https://developer.mozilla.org">MDN 文件</a>
+<a href="#contact">跳到聯絡方式</a>
+<h2 id="contact">聯絡方式</h2>
+```
+
+- `href` 可以是完整網址、同網站的 `/about`、同一頁的 `#id`、`mailto:信箱`。
+- 要開新分頁加 `target="_blank"`，同時加 `rel="noopener"`。
+- 連結的字要說明會去哪裡，不要寫「點這裡」。
+--- task
+做一個 `<nav>`，裡面有三個連結：「關於」跳到同一頁的 `#about`；「GitHub」到 `https://github.com`，開新分頁；「寫信給我」是 `mailto:hi@example.com`。頁面上要有 id 是 `about` 的區塊。
+--- start
+<nav>
+</nav>
+--- sol
+<nav>
+  <a href="#about">關於</a>
+  <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>
+  <a href="mailto:hi@example.com">寫信給我</a>
+</nav>
+<section id="about">
+  <h2>關於</h2>
+</section>
+--- hints
+href="#about" 會跳到 id="about" 的元素。
+新分頁：target="_blank" rel="noopener"
+--- tests
+關於連結和目的地 ;; !!$('nav a[href="#about"]') && !!$("#about")
+GitHub 開新分頁 ;; !!$('nav a[href^="https://github.com"][target="_blank"]')
+有加 rel ;; ($('a[target="_blank"]').rel || "").includes("noopener")
+寄信連結 ;; !!$('nav a[href="mailto:hi@example.com"]')
+每個連結都有字 ;; $$("nav a").length === 3 && $$("nav a").every(a => a.textContent.trim())
+=== images | 圖片與說明 | 盲點魔王
+```run
+<figure>
+  <img width="120" height="80" alt="一條綠色的蛇"
+    src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'><rect width='3' height='2' fill='seagreen'/></svg>">
+  <figcaption>我的吉祥物</figcaption>
+</figure>
+```
+
+- `alt` 是圖片的文字說明：圖壞掉會顯示，看不見的人靠它知道圖裡有什麼。
+- 純裝飾的圖寫 `alt=""`，朗讀軟體就會跳過。**不可以整個省略。**
+- 寫上 `width` 和 `height`，圖載入時版面才不會跳動。
+- `loading="lazy"` 讓很下面的圖等捲到才載入。
+--- task
+做兩張圖。第一張放在 `<figure>`，`src` 是 `team.jpg`，有意義的 `alt`、寬 300、高 200、延遲載入，下面有 `<figcaption>`。第二張是裝飾用的 `wave.svg`，讓朗讀軟體跳過它。
+--- start
+<img src="team.jpg">
+<img src="wave.svg">
+--- sol
+<figure>
+  <img src="team.jpg" alt="四位隊員在黑客松現場合照" width="300" height="200" loading="lazy">
+  <figcaption>我們的團隊</figcaption>
+</figure>
+<img src="wave.svg" alt="">
+--- hints
+figcaption 要放在 figure 裡面。
+裝飾圖是 alt=""，不是不寫 alt。
+--- tests
+圖片有說明 ;; ($('figure img[src="team.jpg"]')?.alt ?? "").trim().length > 3
+有寬高 ;; [attr('img[src="team.jpg"]', "width"), attr('img[src="team.jpg"]', "height")] ==> ["300", "200"]
+延遲載入 ;; attr('img[src="team.jpg"]', "loading") ==> "lazy"
+有圖片標題 ;; text("figure figcaption").length > 0
+裝飾圖的 alt 是空的 ;; attr('img[src="wave.svg"]', "alt") ==> ""
+### 整理術 | 讓內容有意義
+=== lists | 條列 | 散落蟲
+```run
+<ul><li>沒有順序</li><li>用圓點</li></ul>
+<ol><li>有順序</li><li>用數字</li></ol>
+<dl><dt>HTML</dt><dd>網頁的骨架</dd></dl>
+```
+
+清單可以包清單：把裡面的 `<ul>` 放在某個 `<li>` **裡面**，不是放在兩個 `<li>` 中間。
+--- task
+做一個 `<ol>` 是「參賽步驟」，有三步：報名、組隊、做作品。「做作品」底下再有一個 `<ul>`，列出「前端」和「後端」。
+--- start
+<h2>參賽步驟</h2>
+--- sol
+<h2>參賽步驟</h2>
+<ol>
+  <li>報名</li>
+  <li>組隊</li>
+  <li>做作品
+    <ul>
+      <li>前端</li>
+      <li>後端</li>
+    </ul>
+  </li>
+</ol>
+--- hints
+先寫完外層三個 li，再把 ul 放進第三個 li 裡面、文字的後面。
+--- tests
+三個步驟 ;; $$("ol > li").length ==> 3
+順序正確 ;; $$("ol > li").map(l => l.firstChild.textContent.trim()) ==> ["報名", "組隊", "做作品"]
+第三步裡有小清單 ;; $$("ol > li:nth-child(3) > ul > li").map(l => l.textContent.trim()) ==> ["前端", "後端"]
+=== semantic | 每個區塊都有名字 | 盒子怪
+全部用 `<div>` 也看得到，但機器不知道哪裡是選單、哪裡是正文。用**語意標籤**：
+
+| 標籤 | 放什麼 |
+|---|---|
+| `<header>` | 頁首 |
+| `<nav>` | 導覽連結 |
+| `<main>` | 主要內容，一頁一個 |
+| `<article>` | 單獨拿出來也看得懂的內容 |
+| `<section>` | 有標題的一段 |
+| `<aside>` | 附帶的東西 |
+| `<footer>` | 頁尾 |
+
+搜尋引擎、朗讀軟體、未來的你，都會感謝你。
+--- task
+把這個全是 div 的部落格改成語意標籤：頁首、導覽、主要內容（裡面兩篇 article，各有 `<h2>`）、頁尾。不要留下任何 `<div>`。
+--- start
+<div class="top">
+  <h1>小蛇的部落格</h1>
+  <div class="menu"><a href="/">首頁</a></div>
+</div>
+<div class="content">
+  <div class="post"><b>第一篇</b><p>今天開始學 HTML。</p></div>
+  <div class="post"><b>第二篇</b><p>標籤好多。</p></div>
+</div>
+<div class="bottom">© 小蛇</div>
+--- sol
+<header>
+  <h1>小蛇的部落格</h1>
+  <nav><a href="/">首頁</a></nav>
+</header>
+<main>
+  <article><h2>第一篇</h2><p>今天開始學 HTML。</p></article>
+  <article><h2>第二篇</h2><p>標籤好多。</p></article>
+</main>
+<footer>© 小蛇</footer>
+--- hints
+top → header、menu → nav、content → main、post → article、bottom → footer。
+<b> 只是變粗，標題要用 <h2>。
+--- tests
+頁首裡有標題和導覽 ;; !!$("header h1") && !!$("header nav a")
+只有一個 main ;; $$("main").length ==> 1
+兩篇文章都有標題 ;; $$("main article h2").map(h => h.textContent) ==> ["第一篇", "第二篇"]
+有頁尾 ;; text("footer") ==> "© 小蛇"
+沒有 div ;; $$("div").length ==> 0
+=== table | 對齊的資料 | 歪斜魔王
+有列有欄的資料用表格（排版不要用表格，那是 CSS 的事）：
+
+```run
+<table>
+  <caption>分數</caption>
+  <thead><tr><th scope="col">隊伍</th><th scope="col">分數</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">蛇隊</th><td>92</td></tr>
+  </tbody>
+</table>
+```
+
+`<th>` 是標題格，`scope` 說明它管的是整欄（col）還是整列（row）。`colspan="2"` 讓一格橫跨兩欄。
+--- task
+做一張「比賽時程」表：有 `<caption>`；標題列兩欄「時間」「活動」；資料兩列：`09:00 報到`、`10:00 開場`；`<tfoot>` 有一格橫跨兩欄，寫「地點：台北」。標題都要有 `scope="col"`。
+--- start
+<table>
+</table>
+--- sol
+<table>
+  <caption>比賽時程</caption>
+  <thead>
+    <tr><th scope="col">時間</th><th scope="col">活動</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>09:00</td><td>報到</td></tr>
+    <tr><td>10:00</td><td>開場</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><td colspan="2">地點：台北</td></tr>
+  </tfoot>
+</table>
+--- hints
+順序是 caption、thead、tbody、tfoot。
+橫跨兩欄：<td colspan="2">
+--- tests
+有表格名稱 ;; text("table caption") ==> "比賽時程"
+標題格 ;; $$('thead th[scope="col"]').map(t => t.textContent.trim()) ==> ["時間", "活動"]
+資料 ;; $$("tbody tr").map(r => [...r.cells].map(c => c.textContent.trim())) ==> [["09:00", "報到"], ["10:00", "開場"]]
+頁尾橫跨兩欄 ;; [$("tfoot tr").cells.length, $("tfoot tr").cells[0].colSpan, text("tfoot")] ==> [1, 2, "地點：台北"]
+### 表單館 | 聽使用者說話
+=== form | 有名字的欄位 | 無名蟲
+```run
+<form>
+  <label for="nick">暱稱</label>
+  <input id="nick" name="nick">
+  <button>送出</button>
+</form>
+```
+
+- **每個欄位都要有 `<label>`**：`for` 對到欄位的 `id`，點文字就能選到欄位。
+- `name` 是送出去時的鍵，沒寫就不會被送出。
+- `type` 會改變手機鍵盤和檢查方式：`email`、`tel`、`number`、`date`、`password`。
+- `placeholder` 打字後就消失，不能代替 label。
+--- task
+做登入表單：信箱（type email、name `email`）和密碼（type password、name `password`），都有對應的 label，加上一顆寫「登入」的按鈕。
+--- start
+<form>
+  信箱 <input>
+</form>
+--- sol
+<form>
+  <label for="email">信箱</label>
+  <input id="email" name="email" type="email">
+  <label for="password">密碼</label>
+  <input id="password" name="password" type="password">
+  <button>登入</button>
+</form>
+--- hints
+label 的 for 和 input 的 id 要一模一樣。
+--- tests
+信箱欄位 ;; !!$('form input[type="email"][name="email"]')
+密碼欄位 ;; !!$('form input[type="password"][name="password"]')
+都有標籤 ;; [label('[name="email"]'), label('[name="password"]')] ==> ["信箱", "密碼"]
+有登入按鈕 ;; $$("form button").some(b => b.textContent.trim() === "登入" && b.type === "submit")
+=== inputs | 選擇題 | 選擇困難蟲
+```run
+<fieldset>
+  <legend>飲料</legend>
+  <label><input type="radio" name="drink" value="tea" checked> 茶</label>
+  <label><input type="radio" name="drink" value="coffee"> 咖啡</label>
+</fieldset>
+<label><input type="checkbox" name="ice"> 加冰</label>
+<label>尺寸 <select name="size"><option value="m">中</option><option value="l">大</option></select></label>
+<label>備註 <textarea name="note" rows="2"></textarea></label>
+```
+
+單選鈕 `name` 一樣才算同一組。一組選項用 `<fieldset>` 包起來，`<legend>` 是這題的題目。
+--- task
+做報名表單：一組單選「角色」（name `role`，值 `front`、`back`、`design`，預設選 `front`，用 fieldset 和 legend）；下拉選單「T 恤尺寸」（name `size`，值 S、M、L，預設 M）；勾選「我同意規則」（name `agree`）；多行「自我介紹」（name `bio`）。全部都有標籤。
+--- start
+<form>
+</form>
+--- sol
+<form>
+  <fieldset>
+    <legend>角色</legend>
+    <label><input type="radio" name="role" value="front" checked> 前端</label>
+    <label><input type="radio" name="role" value="back"> 後端</label>
+    <label><input type="radio" name="role" value="design"> 設計</label>
+  </fieldset>
+  <label>T 恤尺寸
+    <select name="size">
+      <option>S</option>
+      <option selected>M</option>
+      <option>L</option>
+    </select>
+  </label>
+  <label><input type="checkbox" name="agree"> 我同意規則</label>
+  <label>自我介紹 <textarea name="bio"></textarea></label>
+</form>
+--- hints
+單選預設用 checked，下拉預設用 selected。
+<option> 沒寫 value 時，值就是裡面的文字。
+--- tests
+角色有三個選項 ;; $$('fieldset input[type="radio"][name="role"]').map(i => i.value) ==> ["front", "back", "design"]
+這題有題目 ;; text("fieldset legend").includes("角色")
+預設送出的資料 ;; Object.fromEntries(new FormData($("form"))) ==> { role: "front", size: "M", bio: "" }
+有同意勾選 ;; $('input[name="agree"]').type ==> "checkbox"
+全部有標籤 ;; $$("input, select, textarea").every(e => label(e))
+=== validation | 瀏覽器幫你把關 | 亂填魔王
+不用寫程式，HTML 就能擋掉很多錯誤：
+
+```run
+<form>
+  <label>帳號 <input name="id" required minlength="4" pattern="[a-z0-9]+" title="小寫英文和數字"></label>
+  <label>年齡 <input name="age" type="number" min="13" max="99"></label>
+  <button>送出</button>
+</form>
+```
+
+按下送出，不合格就會停下來提示。這只是方便使用者，**後端還是要再檢查一次**，因為任何人都能繞過瀏覽器。
+--- task
+做一個隊伍報名表單：隊名 `team` 必填、2 到 20 個字；人數 `size` 必填、1 到 5 的數字；信箱 `email` 必填、要是信箱格式；代碼 `code` 可以不填，有填就要是 3 個大寫英文字母。都要有標籤，加一顆送出按鈕。
+--- start
+<form>
+  <label>隊名 <input name="team"></label>
+</form>
+--- sol
+<form>
+  <label>隊名 <input name="team" required minlength="2" maxlength="20"></label>
+  <label>人數 <input name="size" type="number" min="1" max="5" required></label>
+  <label>信箱 <input name="email" type="email" required></label>
+  <label>代碼 <input name="code" pattern="[A-Z]{3}" title="三個大寫英文字母"></label>
+  <button>報名</button>
+</form>
+--- hints
+三個大寫字母：pattern="[A-Z]{3}"。
+數字範圍用 min 和 max，文字長度用 minlength 和 maxlength。
+--- tests
+空的不能送 ;; $("form").checkValidity() ==> false
+正確的可以送 ;; (await type('[name="team"]', "蛇隊"), await type('[name="size"]', "3"), await type('[name="email"]', "a@b.co"), $("form").checkValidity()) ==> true
+人數 6 不行 ;; (await type('[name="size"]', "6"), $('[name="size"]').checkValidity()) ==> false
+信箱格式 ;; (await type('[name="email"]', "abc"), $('[name="email"]').checkValidity()) ==> false
+隊名長度限制 ;; [$('[name="team"]').minLength, $('[name="team"]').maxLength] ==> [2, 20]
+代碼格式 ;; [await type('[name="code"]', "ab"), $('[name="code"]').checkValidity(), await type('[name="code"]', "ABC"), $('[name="code"]').checkValidity()].filter(x => x !== undefined) ==> [false, true]
+都有標籤和按鈕 ;; $$("input").every(e => label(e)) && !!$("form button")
+### 完工 | 給所有人用的網頁
+=== a11y | 閉上眼睛也能用 | 隔牆蟲
+有人用朗讀軟體，有人只用鍵盤。幾個關鍵：
+
+- 能按的東西用 `<button>`，不要用 `<div onclick>`：鍵盤按不到它。
+- 只有圖示的按鈕，用 `aria-label` 說明。
+- 標題不要跳級：`<h1>` 之後是 `<h2>`，不是 `<h4>`。
+- 會自動更新的訊息加 `role="status"`，朗讀軟體會主動念出來。
+- 裝飾的 SVG 加 `aria-hidden="true"`。
+
+```run
+<button aria-label="關閉">×</button>
+<details><summary>常見問題</summary><p>不用寫程式就能展開。</p></details>
+```
+--- task
+修好這一頁：關閉鈕要是真的 `<button>`，朗讀出「關閉」；標題不能跳級；儲存訊息要會被念出來；搜尋欄要有標籤（可以用 aria-label，念作「搜尋」）；裝飾的 svg 要被跳過。
+--- start
+<h1>設定</h1>
+<div class="close">×</div>
+<h4>個人資料</h4>
+<input type="search" placeholder="搜尋">
+<svg width="20" height="20"><circle cx="10" cy="10" r="8"/></svg>
+<p id="msg">已儲存</p>
+--- sol
+<h1>設定</h1>
+<button class="close" aria-label="關閉">×</button>
+<h2>個人資料</h2>
+<input type="search" placeholder="搜尋" aria-label="搜尋">
+<svg width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8"/></svg>
+<p id="msg" role="status">已儲存</p>
+--- hints
+× 對朗讀軟體是「乘號」，所以要 aria-label="關閉"。
+h1 的下一層是 h2。
+--- tests
+真的按鈕 ;; $(".close").tagName ==> "BUTTON"
+念得出關閉 ;; attr(".close", "aria-label") ==> "關閉"
+標題沒有跳級 ;; $$("h1,h2,h3,h4,h5,h6").map(h => h.tagName) ==> ["H1", "H2"]
+搜尋欄有標籤 ;; label('input[type="search"]') ==> "搜尋"
+裝飾被跳過 ;; attr("svg", "aria-hidden") ==> "true"
+訊息會念出來 ;; attr("#msg", "role") ==> "status"
+=== final | 黑客松活動頁 | 骨架大魔王
+把全部用上，做一個真的能用的活動報名頁。先寫大區塊，再填細節。
+--- task
+做一個完整網頁：
+1. 完整骨架：`lang`、charset、viewport、`<title>`，還有 `<meta name="description">`。
+2. `<header>` 有 `<h1>` 和 `<nav>`，導覽至少兩個 `#` 連結，都連得到真的存在的區塊。
+3. `<main>` 有至少兩個 `<section>`，每個都有 `<h2>`。
+4. 時程表 `<table>` 有 caption 和 `<th scope>`。
+5. 報名 `<form>`：至少三個有標籤的欄位，兩個以上必填，有按鈕。
+6. `<footer>`。標題不跳級。
+--- start
+<!DOCTYPE html>
+<html>
+<head>
+</head>
+<body>
+</body>
+</html>
+--- sol
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>蛇年黑客松</title>
+  <meta name="description" content="48 小時，做出你的第一個作品。">
+</head>
+<body>
+  <header>
+    <h1>蛇年黑客松</h1>
+    <nav>
+      <a href="#schedule">時程</a>
+      <a href="#signup">報名</a>
+    </nav>
+  </header>
+  <main>
+    <section id="schedule">
+      <h2>時程</h2>
+      <table>
+        <caption>第一天</caption>
+        <tr><th scope="col">時間</th><th scope="col">活動</th></tr>
+        <tr><td>09:00</td><td>報到</td></tr>
+      </table>
+    </section>
+    <section id="signup">
+      <h2>報名</h2>
+      <form>
+        <label>姓名 <input name="name" required></label>
+        <label>信箱 <input name="email" type="email" required></label>
+        <label>想做的題目 <textarea name="idea"></textarea></label>
+        <button>送出報名</button>
+      </form>
+    </section>
+  </main>
+  <footer>主辦：蛇隊</footer>
+</body>
+</html>
+--- hints
+先把骨架和 header、main、footer 寫好，按一次執行看看過了幾項。
+導覽的 href="#schedule" 要對到某個 id="schedule"。
+--- tests
+骨架完整 ;; !!document.documentElement.lang && !!$("meta[charset]") && !!$("meta[name=viewport]") && document.title.length > 0
+有頁面描述 ;; ($('meta[name="description"]')?.content ?? "").length > 5
+導覽連得到 ;; $$('header nav a[href^="#"]').length >= 2 && $$('header nav a[href^="#"]').every(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+區塊都有標題 ;; $$("main section").length >= 2 && $$("main section").every(s => s.querySelector("h2"))
+時程表 ;; !!$("table caption") && $$("table th[scope]").length >= 2
+報名表單 ;; $$("form input, form select, form textarea").length >= 3 && $$("form input, form select, form textarea").every(e => label(e)) && $$("form [required]").length >= 2 && !!$("form button")
+有頁尾、標題不跳級 ;; !!$("footer") && $$("h1").length === 1 && $$("h1,h2,h3,h4,h5,h6").map(h => +h.tagName[1]).every((n, i, a) => i === 0 ? n === 1 : n <= a[i - 1] + 1)

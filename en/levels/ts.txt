@@ -1,0 +1,489 @@
+### Label Town | Putting labels on data
+=== basics | Agree on what it is first | Mix-up Bug
+TypeScript is "JavaScript with labels". It checks types while you write, so mistakes are caught **before the program runs**.
+
+```run
+const name: string = "Slink";
+let hp: number = 100;
+const tags: string[] = ["js", "ts"];
+function heal(n: number): number {
+  return hp + n;
+}
+console.log(heal(5), name, tags);
+```
+
+- What follows the colon is the type. Common ones: `string`, `number`, `boolean`, `Type[]`.
+- When it is obvious you can leave it out, and TypeScript works it out.
+- The game checks in `strict` mode, like real projects.
+--- task
+Add types to both parameters and the return value of `area`. Then declare `sizes`, an array of numbers containing `[1, 2, 3]`.
+--- start
+function area(w, h) {
+  return w * h;
+}
+--- sol
+function area(w: number, h: number): number {
+  return w * h;
+}
+const sizes: number[] = [1, 2, 3];
+--- hints
+The type of a parameter goes after its name: w: number.
+The return type goes after the closing bracket: ): number {
+--- tests
+Works out the area ;; area(2, 3) ==> 6
+Array of numbers ;; typeOf("sizes") ==> "number[]"
+Text is refused ;; types('area("2", 3)') ==> "TS2345"
+Numbers are fine ;; types("area(1, 2).toFixed()") ==> "ok"
+=== objects | Describing the shape of an object | Amoeba Bug
+```run
+interface User {
+  readonly id: number;     // cannot be changed
+  name: string;
+  nickname?: string;       // may be missing
+}
+type Point = { x: number; y: number };
+
+const u: User = { id: 1, name: "Amy" };
+console.log(u.nickname?.toUpperCase() ?? "no nickname");
+```
+
+For describing objects, `interface` and `type` are almost the same. Missing fields, extra fields and typos are all caught.
+--- task
+Define `interface Product`: `id` a readonly number, `name` text, `price` a number, `note` optional text. Write `label(p: Product): string`, which returns `name $price`, followed by ` (note)` if there is a note.
+--- start
+interface Product {
+}
+
+function label(p: Product): string {
+  return "";
+}
+--- sol
+interface Product {
+  readonly id: number;
+  name: string;
+  price: number;
+  note?: string;
+}
+
+function label(p: Product): string {
+  return `${p.name} $${p.price}` + (p.note ? ` (${p.note})` : "");
+}
+--- hints
+Add a question mark for optional: note?: string.
+You can type the dollar sign in a template string directly: `${p.name} $${p.price}`
+--- tests
+Without a note ;; label({ id: 1, name: "tea", price: 30 }) ==> "tea $30"
+With a note ;; label({ id: 1, name: "tea", price: 30, note: "hot" }) ==> "tea $30 (hot)"
+Missing price is refused ;; types('const a: Product = { id: 1, name: "x" }') ==> "TS2741"
+id cannot be changed ;; types('const a: Product = { id: 1, name: "x", price: 1 }; a.id = 2') ==> "TS2540"
+note is optional ;; types('const a: Product = { id: 1, name: "x", price: 1 }') ==> "ok"
+=== union | Only one of these | Wavering Bug
+`|` means "or". Used with fixed words, it limits the choices completely:
+
+```run
+type Size = "S" | "M" | "L";
+let s: Size = "M";
+function show(x: string | number) {
+  if (typeof x === "string") return x.toUpperCase();  // here x must be a string
+  return x.toFixed(1);                                // here it must be a number
+}
+console.log(s, show("a"), show(3));
+```
+
+After a check, TypeScript narrows the possibilities by itself. This is called **narrowing**.
+--- task
+Define `type Status = "todo" | "doing" | "done"`. Write `next(s: Status): Status`: todo → doing → done, and done stays done. Write `len(x: string | string[] | null): number`, which returns the length, or 0 for null.
+--- start
+type Status = string;
+
+function next(s: Status): Status {
+  return s;
+}
+function len(x: string | string[] | null): number {
+  return x.length;
+}
+--- sol
+type Status = "todo" | "doing" | "done";
+
+function next(s: Status): Status {
+  return s === "todo" ? "doing" : "done";
+}
+function len(x: string | string[] | null): number {
+  if (x === null) return 0;
+  return x.length;
+}
+--- hints
+Deal with null first: if (x === null) return 0; After that x cannot be null.
+--- tests
+Moves the status on ;; [next("todo"), next("doing"), next("done")] ==> ["doing", "done", "done"]
+Length ;; [len("abc"), len(["a"]), len(null)] ==> [3, 1, 0]
+Typos are refused ;; types('next("finish")') ==> "TS2345"
+=== discriminated | State machine | Splitting Boss
+The most useful trick in real programs: give each case a fixed `kind`, then handle them separately with `switch`.
+
+```run
+type Shape =
+  | { kind: "circle"; r: number }
+  | { kind: "rect"; w: number; h: number };
+
+function area(s: Shape): number {
+  switch (s.kind) {
+    case "circle": return Math.PI * s.r ** 2;   // only r exists here
+    case "rect": return s.w * s.h;
+  }
+}
+console.log(area({ kind: "rect", w: 2, h: 3 }));
+```
+
+If you add another shape later, TypeScript marks every place that forgot to handle it.
+--- task
+Define `type State` with three cases: `{ status: "loading" }`, `{ status: "error"; message: string }`, `{ status: "success"; data: string[] }`. Write `view(s: State): string`, which returns `"Loading"`, `"Error: message"` or `"N items"`.
+--- start
+type State = { status: string };
+
+function view(s: State): string {
+  return "";
+}
+--- sol
+type State =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "success"; data: string[] };
+
+function view(s: State): string {
+  switch (s.status) {
+    case "loading":
+      return "Loading";
+    case "error":
+      return `Error: ${s.message}`;
+    case "success":
+      return `${s.data.length} items`;
+  }
+}
+--- hints
+Join the three object types with |.
+After switch (s.status), each case can safely use the fields it should have.
+--- tests
+Loading ;; view({ status: "loading" }) ==> "Loading"
+Error ;; view({ status: "error", message: "offline" }) ==> "Error: offline"
+Success ;; view({ status: "success", data: ["a", "b"] }) ==> "2 items"
+Success must have data ;; types('view({ status: "success" })') ==> "TS2345"
+Loading has no data ;; types('const s: State = { status: "loading" }; s.data') ==> "TS2339"
+### Generic Highlands | One program, many types
+=== generics | Leaving a blank | Shape-Changer Bug
+Want a function that works for any type without losing the checks? Use **generics**: leave a blank `T` and fill it in when you use it.
+
+```run
+function first<T>(xs: T[]): T | undefined {
+  return xs[0];
+}
+const a = first([1, 2]);       // a is number | undefined
+const b = first(["x"]);        // b is string | undefined
+console.log(a, b);
+```
+
+`any` would work too, but it switches the checks off, and later typos go unnoticed.
+--- task
+Write `last<T>`, which returns the last item (`undefined` for an empty array). Write `groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]>`, which groups things by key. Do not use `any`.
+--- start
+function last(xs: any[]): any {
+  return xs[xs.length - 1];
+}
+--- sol
+function last<T>(xs: T[]): T | undefined {
+  return xs[xs.length - 1];
+}
+function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
+  const out: Record<string, T[]> = {};
+  for (const item of items) {
+    const k = key(item);
+    (out[k] ??= []).push(item);
+  }
+  return out;
+}
+--- hints
+Record<string, T[]> is an object whose keys are text and whose values are arrays of T.
+(out[k] ??= []).push(item): start with an empty array if there is none.
+--- tests
+Last item ;; [last([1, 2, 3]), last([])] ==> [3, undefined]
+Grouping ;; groupBy(["a", "bb", "c"], (s) => String(s.length)) ==> { "1": ["a", "c"], "2": ["bb"] }
+Knows it is a number ;; typeOf("last([1, 2])") ==> "number | undefined"
+Type survives grouping ;; typeOf("groupBy([1], String)") ==> "Record<string, number[]>"
+No any ;; !/\bany\b/.test(SRC)
+=== keyof | Only keys that really exist | Fake Key Bug
+`extends` limits what T can be, and `keyof` gives the names of all keys:
+
+```run
+function get<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key];
+}
+const u = { name: "Amy", age: 20 };
+console.log(get(u, "age") + 1);     // knows it is a number
+```
+
+Writing `get(u, "agee")` is underlined in red at once.
+--- task
+Write `pluck(items, key)`: take the same field from a list of objects, for example `pluck(users, "age")` is `number[]`. Write `longest(a, b)`: given two things with a `length`, return the longer one (a if equal). The return type must match what was passed in.
+--- start
+function pluck(items: object[], key: string) {
+}
+function longest(a: string, b: string) {
+  return a;
+}
+--- sol
+function pluck<T, K extends keyof T>(items: T[], key: K): T[K][] {
+  return items.map((i) => i[key]);
+}
+function longest<T extends { length: number }>(a: T, b: T): T {
+  return b.length > a.length ? b : a;
+}
+--- hints
+The return type is "an array of T's field K": T[K][].
+T extends { length: number } means T must at least have a length.
+--- tests
+Takes out the field ;; pluck([{ a: 1, b: "x" }, { a: 2, b: "y" }], "b") ==> ["x", "y"]
+Type is right ;; typeOf('pluck([{ a: 1, b: "x" }], "a")') ==> "number[]"
+Unknown keys are refused ;; types('pluck([{ a: 1 }], "zz")') ==> "TS2345"
+Compares lengths ;; [longest("ab", "abc"), longest([1, 2], [3])] ==> ["abc", [1, 2]]
+Numbers have no length ;; types("longest(1, 2)") ==> "TS2345"
+=== utility | A Swiss army knife for types | Rework Boss
+No need to rewrite similar types. Built-in tools make new ones from old ones:
+
+| Tool | Effect |
+|---|---|
+| `Partial<T>` | everything becomes optional |
+| `Pick<T, "a" \| "b">` | keep only these |
+| `Omit<T, "id">` | remove these |
+| `Record<K, V>` | keys are K, values are V |
+| `ReturnType<typeof fn>` | what the function returns |
+
+```run
+interface Task { id: number; title: string; done: boolean }
+type NewTask = Omit<Task, "id">;
+const t: NewTask = { title: "make slides", done: false };
+console.log(t);
+```
+--- task
+There is `interface User { id: number; name: string; email: string; password: string }`. Use utility types to define `CreateUser` (no id), `UpdateUser` (no id, everything else optional) and `PublicUser` (no password). Write `toPublic(u: User): PublicUser`, which really removes the password.
+--- start
+interface User { id: number; name: string; email: string; password: string }
+
+function toPublic(u: User) {
+  return u;
+}
+--- sol
+interface User { id: number; name: string; email: string; password: string }
+type CreateUser = Omit<User, "id">;
+type UpdateUser = Partial<Omit<User, "id">>;
+type PublicUser = Omit<User, "password">;
+
+function toPublic(u: User): PublicUser {
+  const { password, ...rest } = u;
+  return rest;
+}
+--- hints
+Tools can be stacked: Partial<Omit<User, "id">>.
+After const { password, ...rest } = u; rest has no password.
+--- tests
+Password is really gone ;; toPublic({ id: 1, name: "a", email: "e", password: "p" }) ==> { id: 1, name: "a", email: "e" }
+Creating needs no id ;; types('const x: CreateUser = { name: "a", email: "e", password: "p" }') ==> "ok"
+Missing fields are refused when creating ;; types('const x: CreateUser = { name: "a" }') !== "ok"
+Update can give just one ;; types('const x: UpdateUser = { name: "a" }') ==> "ok"
+Update cannot change id ;; types('const x: UpdateUser = { id: 3 }') ==> "TS2353"
+Public data has no password ;; types('const x = {} as PublicUser; x.password') ==> "TS2339"
+### The Border | Never trust what comes from outside
+=== unknown | A suspicious package | Stowaway Bug
+Types exist only while you write code. They are gone when it runs. So for what `JSON.parse` or an API gives you, **TypeScript does not know what it is either**.
+
+Receive it as `unknown`, and use it only after checking:
+
+```run
+function isUser(x: unknown): x is { name: string } {     // type guard
+  return typeof x === "object" && x !== null && "name" in x && typeof x.name === "string";
+}
+const data: unknown = JSON.parse('{"name": "Amy"}');
+if (isUser(data)) console.log(data.name);
+```
+
+`x is Type` tells TypeScript: if this returns true, x is that type.
+--- task
+`type Order = { id: number; items: string[] }`. Write a type guard `isOrder(x: unknown): x is Order`, where every item must be text. Write `parseOrder(text: string): Order | null`, which returns null if the JSON is broken or the shape is wrong.
+--- start
+type Order = { id: number; items: string[] };
+
+function parseOrder(text: string): Order | null {
+  return JSON.parse(text);
+}
+--- sol
+type Order = { id: number; items: string[] };
+
+function isOrder(x: unknown): x is Order {
+  return typeof x === "object" && x !== null
+    && "id" in x && typeof x.id === "number"
+    && "items" in x && Array.isArray(x.items) && x.items.every((i) => typeof i === "string");
+}
+function parseOrder(text: string): Order | null {
+  try {
+    const data: unknown = JSON.parse(text);
+    return isOrder(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+--- hints
+Order matters: first make sure it is an object and not null, then use "id" in x.
+Array.isArray(x.items) && x.items.every((i) => typeof i === "string")
+--- tests
+A correct order ;; parseOrder('{"id": 1, "items": ["tea"]}') ==> { id: 1, items: ["tea"] }
+Broken JSON ;; parseOrder("{") ==> null
+Wrong types ;; [parseOrder('{"id": "1", "items": []}'), parseOrder('{"id": 1, "items": [2]}'), parseOrder("null")] ==> [null, null, null]
+The guard narrows the type ;; types("declare const z: unknown; if (isOrder(z)) z.items.join()") ==> "ok"
+=== result | Failure as part of the type | Invisible Bug
+When a function may fail, its type does not show that it throws. Another way is to put both success and failure in the return value, so the caller **cannot reach the data without checking**:
+
+```run
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function divide(a: number, b: number): Result<number> {
+  return b === 0 ? { ok: false, error: "cannot divide by 0" } : { ok: true, value: a / b };
+}
+const r = divide(6, 2);
+if (r.ok) console.log(r.value);
+else console.log(r.error);
+```
+--- task
+Define the generic `Result<T>` (as above). Write `toNumber(s: string): Result<number>`, which fails if it is not a number or is blank (error is `"not a number"`). Write `map<T, U>(r: Result<T>, f: (v: T) => U): Result<U>`: on success convert the value, on failure pass it on as it is.
+--- start
+type Result<T> = { value: T };
+--- sol
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function toNumber(s: string): Result<number> {
+  const n = Number(s);
+  if (s.trim() === "" || Number.isNaN(n)) return { ok: false, error: "not a number" };
+  return { ok: true, value: n };
+}
+function map<T, U>(r: Result<T>, f: (v: T) => U): Result<U> {
+  return r.ok ? { ok: true, value: f(r.value) } : r;
+}
+--- hints
+Number("") is 0, so check for blank separately: s.trim() === "".
+When r.ok is false, you can return r directly as a Result<U>.
+--- tests
+Success ;; toNumber("42") ==> { ok: true, value: 42 }
+Failure ;; [toNumber("abc"), toNumber(" ")] ==> [{ ok: false, error: "not a number" }, { ok: false, error: "not a number" }]
+Convert ;; map(toNumber("2"), (n) => "x".repeat(n)) ==> { ok: true, value: "xx" }
+Failure is passed on ;; map(toNumber("?"), (n) => n + 1) ==> { ok: false, error: "not a number" }
+No access without checking ;; types('toNumber("1").value') ==> "TS2339"
+=== async | A network with types | Fog Bug
+The return type of an async function is `Promise<T>`. The `json()` from `fetch` is `any`, so give it a type right away.
+
+```run
+interface Weather { city: string; temp: number }
+async function getJSON<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json() as Promise<T>;
+}
+const w = await getJSON<Weather>("https://api.dojo.test/weather?city=Taipei");
+console.log(w.temp);
+```
+
+`as` means "trust me" and checks nothing. For data that matters, still verify it with a guard or zod.
+--- task
+The API `https://api.dojo.test/users` returns an array of users, each with `id`, `name`, `city`. Define `interface User` and write `usersIn(city: string): Promise<string[]>`, which returns the names of people living in that city.
+--- start
+async function usersIn(city: string) {
+}
+--- sol
+interface User { id: number; name: string; city: string }
+
+async function usersIn(city: string): Promise<string[]> {
+  const res = await fetch("https://api.dojo.test/users");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const users: User[] = await res.json();
+  return users.filter((u) => u.city === city).map((u) => u.name);
+}
+--- hints
+const users: User[] = await res.json();
+filter by city first, then map to names.
+--- tests
+People in Taipei ;; await usersIn("Taipei") ==> ["Slink"]
+Nobody ;; await usersIn("Mars") ==> []
+Return type is right ;; typeOf('usersIn("a")') ==> "Promise<string[]>"
+=== mapped | Types that transform | Mirror Boss
+Types can also "visit each key" to build a new type. This is how the utility types are written:
+
+```
+type Partial<T> = { [K in keyof T]?: T[K] };
+type Flags<T> = { [K in keyof T]: boolean };
+```
+
+`typeof variable` gets a type from a value, and `as const` makes the value's type as exact as possible:
+
+```run
+const ROLES = ["admin", "member"] as const;
+type Role = (typeof ROLES)[number];      // "admin" | "member"
+const r: Role = "admin";
+console.log(ROLES.includes(r));
+```
+--- task
+There is a setting `LEVELS = { low: 1, mid: 5, high: 9 }`. Make it unchangeable with `as const`, and create `type Level` (`"low" | "mid" | "high"`) from it instead of typing it by hand. Define `type Errors<T>`: every key of T becomes optional text. Write `score(l: Level): number`.
+--- start
+const LEVELS = { low: 1, mid: 5, high: 9 };
+type Level = string;
+--- sol
+const LEVELS = { low: 1, mid: 5, high: 9 } as const;
+type Level = keyof typeof LEVELS;
+type Errors<T> = { [K in keyof T]?: string };
+
+function score(l: Level): number {
+  return LEVELS[l];
+}
+--- hints
+type Level = keyof typeof LEVELS;
+type Errors<T> = { [K in keyof T]?: string };
+--- tests
+Looks up the score ;; [score("low"), score("high")] ==> [1, 9]
+Typos are refused ;; types('score("max")') ==> "TS2345"
+Settings cannot be changed ;; types("LEVELS.low = 3") ==> "TS2540"
+Errors can give just one ;; types('const e: Errors<{ a: number; b: number }> = { a: "too small" }') ==> "ok"
+Values of Errors are text ;; types("const e: Errors<{ a: number }> = { a: 1 }") ==> "TS2322"
+=== final | A type-safe event centre | Type Boss
+The last level. "The event name decides the data type" is a pattern found all over good libraries.
+--- task
+Write a generic class `Emitter<Events>`, where `Events` describes the data each event carries, for example `{ login: { name: string }; tick: number }`.
+`on(event, fn)`: register, returning a function that cancels. `emit(event, data)`: call them in the order registered, returning how many received it. A wrong event name or data type must be refused while writing the code. Do not use `any`.
+--- start
+class Emitter<Events> {
+}
+--- sol
+class Emitter<Events> {
+  private handlers: { [K in keyof Events]?: ((data: Events[K]) => void)[] } = {};
+
+  on<K extends keyof Events>(event: K, fn: (data: Events[K]) => void): () => void {
+    const list = this.handlers[event] ?? [];
+    this.handlers[event] = [...list, fn];
+    return () => {
+      this.handlers[event] = (this.handlers[event] ?? []).filter((f) => f !== fn);
+    };
+  }
+
+  emit<K extends keyof Events>(event: K, data: Events[K]): number {
+    const list = this.handlers[event] ?? [];
+    list.forEach((f) => f(data));
+    return list.length;
+  }
+}
+--- hints
+on<K extends keyof Events>(event: K, fn: (data: Events[K]) => void): () => void
+Use a mapped type for storage: { [K in keyof Events]?: ((data: Events[K]) => void)[] }
+To cancel, filter that function out.
+--- tests
+Received ;; (() => { const e = new Emitter(); const got = []; e.on("a", (x) => got.push(x)); e.emit("a", 1); e.emit("a", 2); return got; })() ==> [1, 2]
+Can be cancelled ;; (() => { const e = new Emitter(); const off = e.on("a", () => {}); off(); return e.emit("a", 1); })() ==> 0
+Fine with no listeners ;; new Emitter().emit("zz", 1) ==> 0
+Data type must be right ;; types('new Emitter<{ tick: number }>().emit("tick", "x")') ==> "TS2345"
+Event name must be right ;; types('new Emitter<{ tick: number }>().emit("tock", 1)') ==> "TS2345"
+Listeners know the type ;; types('new Emitter<{ login: { name: string } }>().on("login", (d) => d.name.trim())') ==> "ok"
+No any ;; !/\bany\b/.test(SRC)

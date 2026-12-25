@@ -1,0 +1,489 @@
+### 標籤鎮 | 替資料貼標籤
+=== basics | 先說好是什麼 | 混淆蟲
+TypeScript 是「有標籤的 JavaScript」。寫的時候就先檢查型別，錯誤在**執行之前**就抓出來。
+
+```run
+const name: string = "小蛇";
+let hp: number = 100;
+const tags: string[] = ["js", "ts"];
+function heal(n: number): number {
+  return hp + n;
+}
+console.log(heal(5), name, tags);
+```
+
+- 冒號後面是型別。常用的有 `string`、`number`、`boolean`、`型別[]`。
+- 很明顯的可以不寫，TypeScript 會自己推斷。
+- 遊戲的檢查用 `strict` 模式，跟真實專案一樣。
+--- task
+替 `area` 的兩個參數和回傳值加上型別，再宣告一個 `sizes`，是數字陣列，內容 `[1, 2, 3]`。
+--- start
+function area(w, h) {
+  return w * h;
+}
+--- sol
+function area(w: number, h: number): number {
+  return w * h;
+}
+const sizes: number[] = [1, 2, 3];
+--- hints
+參數的型別寫在名字後面：w: number。
+回傳型別寫在右括號後面：): number {
+--- tests
+會算面積 ;; area(2, 3) ==> 6
+數字陣列 ;; typeOf("sizes") ==> "number[]"
+給文字會被擋 ;; types('area("2", 3)') ==> "TS2345"
+給數字沒問題 ;; types("area(1, 2).toFixed()") ==> "ok"
+=== objects | 描述物件的形狀 | 變形蟲
+```run
+interface User {
+  readonly id: number;     // 不能改
+  name: string;
+  nickname?: string;       // 可以沒有
+}
+type Point = { x: number; y: number };
+
+const u: User = { id: 1, name: "Amy" };
+console.log(u.nickname?.toUpperCase() ?? "沒有暱稱");
+```
+
+`interface` 和 `type` 描述物件時幾乎一樣。少給欄位、多打欄位、打錯字，都會被抓到。
+--- task
+定義 `interface Product`：`id` 唯讀數字、`name` 文字、`price` 數字、`note` 可有可無的文字。寫 `label(p: Product): string`，回傳 `名稱 $價格`，有 note 就接上 `（note）`。
+--- start
+interface Product {
+}
+
+function label(p: Product): string {
+  return "";
+}
+--- sol
+interface Product {
+  readonly id: number;
+  name: string;
+  price: number;
+  note?: string;
+}
+
+function label(p: Product): string {
+  return `${p.name} $${p.price}` + (p.note ? `（${p.note}）` : "");
+}
+--- hints
+可有可無加問號：note?: string。
+樣板字串裡的錢字號直接打就好：`${p.name} $${p.price}`
+--- tests
+沒有 note ;; label({ id: 1, name: "茶", price: 30 }) ==> "茶 $30"
+有 note ;; label({ id: 1, name: "茶", price: 30, note: "熱" }) ==> "茶 $30（熱）"
+少 price 會被擋 ;; types('const a: Product = { id: 1, name: "x" }') ==> "TS2741"
+id 不能改 ;; types('const a: Product = { id: 1, name: "x", price: 1 }; a.id = 2') ==> "TS2540"
+note 可以不給 ;; types('const a: Product = { id: 1, name: "x", price: 1 }') ==> "ok"
+=== union | 只能是這幾種 | 搖擺蟲
+`|` 是「或」。搭配固定的字，就能把選項限制死：
+
+```run
+type Size = "S" | "M" | "L";
+let s: Size = "M";
+function show(x: string | number) {
+  if (typeof x === "string") return x.toUpperCase();  // 這裡 x 一定是 string
+  return x.toFixed(1);                                // 這裡一定是 number
+}
+console.log(s, show("a"), show(3));
+```
+
+檢查過之後 TypeScript 會自動縮小範圍，叫**型別縮小（narrowing）**。
+--- task
+定義 `type Status = "todo" | "doing" | "done"`。寫 `next(s: Status): Status`，todo → doing → done，done 還是 done。寫 `len(x: string | string[] | null): number`，回傳長度，null 是 0。
+--- start
+type Status = string;
+
+function next(s: Status): Status {
+  return s;
+}
+function len(x: string | string[] | null): number {
+  return x.length;
+}
+--- sol
+type Status = "todo" | "doing" | "done";
+
+function next(s: Status): Status {
+  return s === "todo" ? "doing" : "done";
+}
+function len(x: string | string[] | null): number {
+  if (x === null) return 0;
+  return x.length;
+}
+--- hints
+先處理 null：if (x === null) return 0; 後面 x 就不會是 null。
+--- tests
+推進狀態 ;; [next("todo"), next("doing"), next("done")] ==> ["doing", "done", "done"]
+長度 ;; [len("abc"), len(["a"]), len(null)] ==> [3, 1, 0]
+打錯字會被擋 ;; types('next("finish")') ==> "TS2345"
+=== discriminated | 狀態機 | 分裂魔王
+真實程式最好用的一招：每種情況放一個固定的 `kind`，再用 `switch` 分開處理。
+
+```run
+type Shape =
+  | { kind: "circle"; r: number }
+  | { kind: "rect"; w: number; h: number };
+
+function area(s: Shape): number {
+  switch (s.kind) {
+    case "circle": return Math.PI * s.r ** 2;   // 這裡只有 r
+    case "rect": return s.w * s.h;
+  }
+}
+console.log(area({ kind: "rect", w: 2, h: 3 }));
+```
+
+以後多加一種形狀，忘記處理的地方 TypeScript 會全部標出來。
+--- task
+定義 `type State`，三種：`{ status: "loading" }`、`{ status: "error"; message: string }`、`{ status: "success"; data: string[] }`。寫 `view(s: State): string`：分別回傳 `"載入中"`、`"錯誤：訊息"`、`"共 N 筆"`。
+--- start
+type State = { status: string };
+
+function view(s: State): string {
+  return "";
+}
+--- sol
+type State =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "success"; data: string[] };
+
+function view(s: State): string {
+  switch (s.status) {
+    case "loading":
+      return "載入中";
+    case "error":
+      return `錯誤：${s.message}`;
+    case "success":
+      return `共 ${s.data.length} 筆`;
+  }
+}
+--- hints
+用 | 把三個物件型別接起來。
+switch (s.status) 之後，每個 case 裡就能安全地拿到該有的欄位。
+--- tests
+載入中 ;; view({ status: "loading" }) ==> "載入中"
+錯誤 ;; view({ status: "error", message: "斷線" }) ==> "錯誤：斷線"
+成功 ;; view({ status: "success", data: ["a", "b"] }) ==> "共 2 筆"
+成功一定要有 data ;; types('view({ status: "success" })') ==> "TS2345"
+載入中沒有 data ;; types('const s: State = { status: "loading" }; s.data') ==> "TS2339"
+### 泛型高原 | 一份程式、很多型別
+=== generics | 留一個空格 | 百變蟲
+想寫一個什麼型別都能用的函式，又不想失去檢查？用**泛型**：先留一個空格 `T`，用的時候再填。
+
+```run
+function first<T>(xs: T[]): T | undefined {
+  return xs[0];
+}
+const a = first([1, 2]);       // a 是 number | undefined
+const b = first(["x"]);        // b 是 string | undefined
+console.log(a, b);
+```
+
+用 `any` 也會動，但等於關掉檢查，之後打錯字都不會提醒。
+--- task
+寫 `last<T>` 回傳最後一個（空陣列是 `undefined`）；寫 `groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]>` 把東西依鍵分組。不可以用 `any`。
+--- start
+function last(xs: any[]): any {
+  return xs[xs.length - 1];
+}
+--- sol
+function last<T>(xs: T[]): T | undefined {
+  return xs[xs.length - 1];
+}
+function groupBy<T>(items: T[], key: (item: T) => string): Record<string, T[]> {
+  const out: Record<string, T[]> = {};
+  for (const item of items) {
+    const k = key(item);
+    (out[k] ??= []).push(item);
+  }
+  return out;
+}
+--- hints
+Record<string, T[]> 是「鍵是文字、值是 T 陣列」的物件。
+(out[k] ??= []).push(item)：沒有就先給空陣列。
+--- tests
+最後一個 ;; [last([1, 2, 3]), last([])] ==> [3, undefined]
+分組 ;; groupBy(["a", "bb", "c"], (s) => String(s.length)) ==> { "1": ["a", "c"], "2": ["bb"] }
+知道是數字 ;; typeOf("last([1, 2])") ==> "number | undefined"
+分組後型別還在 ;; typeOf("groupBy([1], String)") ==> "Record<string, number[]>"
+沒有 any ;; !/\bany\b/.test(SRC)
+=== keyof | 只准用真的有的鍵 | 偽鑰蟲
+`extends` 可以限制 T 的範圍，`keyof` 拿到所有鍵的名字：
+
+```run
+function get<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key];
+}
+const u = { name: "Amy", age: 20 };
+console.log(get(u, "age") + 1);     // 知道是 number
+```
+
+寫 `get(u, "agee")` 會直接被標紅線。
+--- task
+寫 `pluck(items, key)`：從一串物件拿出同一個欄位，例如 `pluck(users, "age")` 是 `number[]`。寫 `longest(a, b)`：兩個有 `length` 的東西，回傳比較長的（一樣長回傳 a），回傳型別要跟傳入的一樣。
+--- start
+function pluck(items: object[], key: string) {
+}
+function longest(a: string, b: string) {
+  return a;
+}
+--- sol
+function pluck<T, K extends keyof T>(items: T[], key: K): T[K][] {
+  return items.map((i) => i[key]);
+}
+function longest<T extends { length: number }>(a: T, b: T): T {
+  return b.length > a.length ? b : a;
+}
+--- hints
+回傳型別是「T 的 K 欄位的陣列」：T[K][]。
+T extends { length: number } 代表 T 至少要有 length。
+--- tests
+拿出欄位 ;; pluck([{ a: 1, b: "x" }, { a: 2, b: "y" }], "b") ==> ["x", "y"]
+型別正確 ;; typeOf('pluck([{ a: 1, b: "x" }], "a")') ==> "number[]"
+沒有的鍵會被擋 ;; types('pluck([{ a: 1 }], "zz")') ==> "TS2345"
+比長度 ;; [longest("ab", "abc"), longest([1, 2], [3])] ==> ["abc", [1, 2]]
+數字沒有 length ;; types("longest(1, 2)") ==> "TS2345"
+=== utility | 型別的瑞士刀 | 重工魔王
+不用把差不多的型別重寫一遍，內建工具可以從舊的變出新的：
+
+| 工具 | 效果 |
+|---|---|
+| `Partial<T>` | 全部變成可有可無 |
+| `Pick<T, "a" \| "b">` | 只留這幾個 |
+| `Omit<T, "id">` | 去掉這幾個 |
+| `Record<K, V>` | 鍵是 K、值是 V |
+| `ReturnType<typeof fn>` | 函式回傳什麼 |
+
+```run
+interface Task { id: number; title: string; done: boolean }
+type NewTask = Omit<Task, "id">;
+const t: NewTask = { title: "寫簡報", done: false };
+console.log(t);
+```
+--- task
+有 `interface User { id: number; name: string; email: string; password: string }`。用工具型別定義：`CreateUser`（沒有 id）、`UpdateUser`（沒有 id、其他都可有可無）、`PublicUser`（沒有 password）。寫 `toPublic(u: User): PublicUser`，真的把密碼拿掉。
+--- start
+interface User { id: number; name: string; email: string; password: string }
+
+function toPublic(u: User) {
+  return u;
+}
+--- sol
+interface User { id: number; name: string; email: string; password: string }
+type CreateUser = Omit<User, "id">;
+type UpdateUser = Partial<Omit<User, "id">>;
+type PublicUser = Omit<User, "password">;
+
+function toPublic(u: User): PublicUser {
+  const { password, ...rest } = u;
+  return rest;
+}
+--- hints
+工具可以疊起來用：Partial<Omit<User, "id">>。
+const { password, ...rest } = u; 之後 rest 就沒有密碼。
+--- tests
+密碼真的不見 ;; toPublic({ id: 1, name: "a", email: "e", password: "p" }) ==> { id: 1, name: "a", email: "e" }
+建立時不用 id ;; types('const x: CreateUser = { name: "a", email: "e", password: "p" }') ==> "ok"
+建立時少欄位會被擋 ;; types('const x: CreateUser = { name: "a" }') !== "ok"
+更新可以只給一個 ;; types('const x: UpdateUser = { name: "a" }') ==> "ok"
+更新不能改 id ;; types('const x: UpdateUser = { id: 3 }') ==> "TS2353"
+公開資料沒有密碼 ;; types('const x = {} as PublicUser; x.password') ==> "TS2339"
+### 邊境 | 不能相信外面來的東西
+=== unknown | 可疑的包裹 | 偷渡蟲
+型別只在寫程式時存在，執行時就消失了。所以 `JSON.parse` 或 API 給你的東西，**TypeScript 也不知道是什麼**。
+
+用 `unknown` 收下來，檢查過才能用：
+
+```run
+function isUser(x: unknown): x is { name: string } {     // 型別守衛
+  return typeof x === "object" && x !== null && "name" in x && typeof x.name === "string";
+}
+const data: unknown = JSON.parse('{"name": "Amy"}');
+if (isUser(data)) console.log(data.name);
+```
+
+`x is 型別` 告訴 TypeScript：回傳 true 的話，x 就是那個型別。
+--- task
+`type Order = { id: number; items: string[] }`。寫型別守衛 `isOrder(x: unknown): x is Order`，每個 item 都要是文字。寫 `parseOrder(text: string): Order | null`，JSON 壞掉或形狀不對都回傳 null。
+--- start
+type Order = { id: number; items: string[] };
+
+function parseOrder(text: string): Order | null {
+  return JSON.parse(text);
+}
+--- sol
+type Order = { id: number; items: string[] };
+
+function isOrder(x: unknown): x is Order {
+  return typeof x === "object" && x !== null
+    && "id" in x && typeof x.id === "number"
+    && "items" in x && Array.isArray(x.items) && x.items.every((i) => typeof i === "string");
+}
+function parseOrder(text: string): Order | null {
+  try {
+    const data: unknown = JSON.parse(text);
+    return isOrder(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+--- hints
+順序很重要：先確定是物件而且不是 null，再用 "id" in x。
+Array.isArray(x.items) && x.items.every((i) => typeof i === "string")
+--- tests
+正確的訂單 ;; parseOrder('{"id": 1, "items": ["茶"]}') ==> { id: 1, items: ["茶"] }
+壞掉的 JSON ;; parseOrder("{") ==> null
+型別不對 ;; [parseOrder('{"id": "1", "items": []}'), parseOrder('{"id": 1, "items": [2]}'), parseOrder("null")] ==> [null, null, null]
+守衛會縮小型別 ;; types("declare const z: unknown; if (isOrder(z)) z.items.join()") ==> "ok"
+=== result | 把失敗寫進型別 | 隱形蟲
+函式可能會失敗時，從型別看不出來它會丟錯。另一種做法是把成功和失敗都放進回傳值，呼叫的人**不檢查就拿不到資料**：
+
+```run
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function divide(a: number, b: number): Result<number> {
+  return b === 0 ? { ok: false, error: "不能除以 0" } : { ok: true, value: a / b };
+}
+const r = divide(6, 2);
+if (r.ok) console.log(r.value);
+else console.log(r.error);
+```
+--- task
+定義泛型 `Result<T>`（如上）。寫 `toNumber(s: string): Result<number>`，不是數字或空白就失敗（error 是 `"不是數字"`）。寫 `map<T, U>(r: Result<T>, f: (v: T) => U): Result<U>`：成功就轉換值，失敗原樣傳下去。
+--- start
+type Result<T> = { value: T };
+--- sol
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function toNumber(s: string): Result<number> {
+  const n = Number(s);
+  if (s.trim() === "" || Number.isNaN(n)) return { ok: false, error: "不是數字" };
+  return { ok: true, value: n };
+}
+function map<T, U>(r: Result<T>, f: (v: T) => U): Result<U> {
+  return r.ok ? { ok: true, value: f(r.value) } : r;
+}
+--- hints
+Number("") 是 0，所以空白要另外檢查：s.trim() === ""。
+r.ok 是 false 的時候，r 就能直接當 Result<U> 回傳。
+--- tests
+成功 ;; toNumber("42") ==> { ok: true, value: 42 }
+失敗 ;; [toNumber("abc"), toNumber(" ")] ==> [{ ok: false, error: "不是數字" }, { ok: false, error: "不是數字" }]
+轉換 ;; map(toNumber("2"), (n) => "x".repeat(n)) ==> { ok: true, value: "xx" }
+失敗會傳下去 ;; map(toNumber("?"), (n) => n + 1) ==> { ok: false, error: "不是數字" }
+沒檢查不能拿 ;; types('toNumber("1").value') ==> "TS2339"
+=== async | 有型別的網路 | 迷霧蟲
+async 函式的回傳型別是 `Promise<T>`。`fetch` 拿回來的 `json()` 是 `any`，記得馬上給它型別。
+
+```run
+interface Weather { city: string; temp: number }
+async function getJSON<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json() as Promise<T>;
+}
+const w = await getJSON<Weather>("https://api.dojo.test/weather?city=台北");
+console.log(w.temp);
+```
+
+`as` 是「相信我」，並沒有真的檢查。重要的資料還是要用守衛或 zod 驗證。
+--- task
+API `https://api.dojo.test/users` 回傳使用者陣列，每位有 `id`、`name`、`city`。定義 `interface User`，寫 `usersIn(city: string): Promise<string[]>`，回傳住在那個城市的人名。
+--- start
+async function usersIn(city: string) {
+}
+--- sol
+interface User { id: number; name: string; city: string }
+
+async function usersIn(city: string): Promise<string[]> {
+  const res = await fetch("https://api.dojo.test/users");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const users: User[] = await res.json();
+  return users.filter((u) => u.city === city).map((u) => u.name);
+}
+--- hints
+const users: User[] = await res.json();
+先 filter 城市，再 map 出名字。
+--- tests
+台北的人 ;; await usersIn("台北") ==> ["小蛇"]
+沒有人 ;; await usersIn("火星") ==> []
+回傳型別正確 ;; typeOf('usersIn("a")') ==> "Promise<string[]>"
+=== mapped | 會變身的型別 | 鏡像魔王
+型別也能「走過每個鍵」做出新的型別，工具型別就是這樣寫出來的：
+
+```
+type Partial<T> = { [K in keyof T]?: T[K] };
+type Flags<T> = { [K in keyof T]: boolean };
+```
+
+`typeof 變數` 可以從值拿到型別，`as const` 讓值變成最精確的型別：
+
+```run
+const ROLES = ["admin", "member"] as const;
+type Role = (typeof ROLES)[number];      // "admin" | "member"
+const r: Role = "admin";
+console.log(ROLES.includes(r));
+```
+--- task
+有一份設定 `LEVELS = { low: 1, mid: 5, high: 9 }`。用 `as const` 讓它不能改，從它產生 `type Level`（`"low" | "mid" | "high"`），不要自己手打。定義 `type Errors<T>`：T 的每個鍵都變成可有可無的文字。寫 `score(l: Level): number`。
+--- start
+const LEVELS = { low: 1, mid: 5, high: 9 };
+type Level = string;
+--- sol
+const LEVELS = { low: 1, mid: 5, high: 9 } as const;
+type Level = keyof typeof LEVELS;
+type Errors<T> = { [K in keyof T]?: string };
+
+function score(l: Level): number {
+  return LEVELS[l];
+}
+--- hints
+type Level = keyof typeof LEVELS;
+type Errors<T> = { [K in keyof T]?: string };
+--- tests
+查分數 ;; [score("low"), score("high")] ==> [1, 9]
+打錯會被擋 ;; types('score("max")') ==> "TS2345"
+設定不能改 ;; types("LEVELS.low = 3") ==> "TS2540"
+Errors 可以只給一個 ;; types('const e: Errors<{ a: number; b: number }> = { a: "太小" }') ==> "ok"
+Errors 的值是文字 ;; types("const e: Errors<{ a: number }> = { a: 1 }") ==> "TS2322"
+=== final | 型別安全的事件中心 | 型別魔王
+最後一關。這種「事件名稱決定資料型別」的寫法，在好的函式庫裡到處都是。
+--- task
+寫泛型類別 `Emitter<Events>`，`Events` 描述每個事件帶的資料，例如 `{ login: { name: string }; tick: number }`。
+`on(event, fn)`：登記，回傳取消的函式；`emit(event, data)`：照登記順序呼叫，回傳有幾個人收到。事件名稱打錯、資料型別不對，都要在寫程式時就被擋下來。不可以用 `any`。
+--- start
+class Emitter<Events> {
+}
+--- sol
+class Emitter<Events> {
+  private handlers: { [K in keyof Events]?: ((data: Events[K]) => void)[] } = {};
+
+  on<K extends keyof Events>(event: K, fn: (data: Events[K]) => void): () => void {
+    const list = this.handlers[event] ?? [];
+    this.handlers[event] = [...list, fn];
+    return () => {
+      this.handlers[event] = (this.handlers[event] ?? []).filter((f) => f !== fn);
+    };
+  }
+
+  emit<K extends keyof Events>(event: K, data: Events[K]): number {
+    const list = this.handlers[event] ?? [];
+    list.forEach((f) => f(data));
+    return list.length;
+  }
+}
+--- hints
+on<K extends keyof Events>(event: K, fn: (data: Events[K]) => void): () => void
+存放的型別用映射：{ [K in keyof Events]?: ((data: Events[K]) => void)[] }
+取消就是把那個函式 filter 掉。
+--- tests
+收得到 ;; (() => { const e = new Emitter(); const got = []; e.on("a", (x) => got.push(x)); e.emit("a", 1); e.emit("a", 2); return got; })() ==> [1, 2]
+可以取消 ;; (() => { const e = new Emitter(); const off = e.on("a", () => {}); off(); return e.emit("a", 1); })() ==> 0
+沒人聽也沒事 ;; new Emitter().emit("zz", 1) ==> 0
+資料型別要對 ;; types('new Emitter<{ tick: number }>().emit("tick", "x")') ==> "TS2345"
+事件名稱要對 ;; types('new Emitter<{ tick: number }>().emit("tock", 1)') ==> "TS2345"
+聽的人知道型別 ;; types('new Emitter<{ login: { name: string } }>().on("login", (d) => d.name.trim())') ==> "ok"
+沒有 any ;; !/\bany\b/.test(SRC)
